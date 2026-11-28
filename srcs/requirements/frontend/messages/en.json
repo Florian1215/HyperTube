@@ -4,7 +4,8 @@
     "movies": "Movies",
     "series": "Series",
     "profile": "Profile",
-    "admin": "Admin",
+    "downloads": "Downloads",
+    "users": "Users",
     "settings": "Settings",
     "account": "Account",
     "logout": "Logout",
@@ -360,5 +361,37 @@
     "banner": "New update {version}",
     "title": "Update {version}",
     "close": "Hide"
+  },
+  "adminPanel": {
+    "statuses": {
+      "not-downloaded": "Not downloaded",
+      "downloading": "Downloading",
+      "transcoding": "Transcoding",
+      "completed": "Completed",
+      "error": "Error"
+    },
+    "noDownloads": "No download.",
+    "media": "Media",
+    "requestedBy": "Requested by",
+    "requestedAt": "Requested on",
+    "size": "Size",
+    "status": "Status",
+    "lastWatched": "Last watched {date}",
+    "user": "User",
+    "joined": "Joined",
+    "watched": "Watched",
+    "social": "Social",
+    "downloads": "Downloads",
+    "lastActivity": "Last activity",
+    "admin": "Admin",
+    "canFeature": "Can feature",
+    "inactive": "Inactive",
+    "lastLogin": "Last login {date}",
+    "neverLoggedIn": "Never logged in",
+    "movies": "movies",
+    "episodes": "episodes",
+    "inWatchlist": "in watchlist",
+    "following": "following",
+    "followers": "followers"
   }
 }

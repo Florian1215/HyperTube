@@ -1,0 +1,60 @@
+import React, {useState} from "react";
+import {useLocale, useTranslations} from "next-intl";
+import {useAdminDownloads} from "@/services/admin.service";
+import {iAdminDownload, tDownloadStatus} from "@/types/admin";
+import computeTotalPage from "@/utils/computeTotalPage";
+import Pagination from "@/components/ui/Pagination";
+import SmallText from "@/components/ui/SmallText";
+import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
+
+const STATUS_CLASSNAMES: Record<tDownloadStatus, string> = {
+    "not-downloaded": "bg-dwhite-light text-dblack",
+    downloading: "bg-blue text-black",
+    transcoding: "bg-yellow text-black",
+    completed: "bg-green text-black",
+    error: "bg-red text-black",
+};
+
+/** Every download of the site, like the Django admin list: who asked for it, when, and its status. */
+export default function AdminDownloads() {
+    const [index, setIndex] = useState(1);
+    const t = useTranslations("adminPanel");
+    const {data: downloads} = useAdminDownloads(index);
+
+    if (downloads && downloads.results.length === 0)
+        return (<SmallText>{t("noDownloads")}</SmallText>);
+    return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
+        <AdminTable loading={!downloads} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status")]}>
+            {downloads?.results.map((download) => <DownloadRow key={download.id} download={download}/>)}
+        </AdminTable>
+    </Pagination>);
+}
+
+function DownloadRow({download}: {download: iAdminDownload}) {
+    const t = useTranslations("adminPanel");
+    const locale = useLocale();
+    const {media} = download;
+    const episode = episodeCode(download.season_number, download.episode_number);
+    const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
+
+    return (<AdminRow>
+        <AdminCell className="w-0"><MediaThumbnail media={media} href={href}/></AdminCell>
+        <AdminCell className="max-w-80">
+            <p className="font-semibold uppercase truncate">{media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
+            <p className="text-xs text-gray truncate" title={download.torrent_title}>{download.torrent_title}</p>
+            <p className="text-xs text-gray uppercase">{[download.quality, download.language].filter(Boolean).join(" · ")}</p>
+        </AdminCell>
+        <AdminCell><UserCell user={download.requested_by}/></AdminCell>
+        <AdminCell className="whitespace-nowrap">
+            <p>{formatDateTime(download.created_at, locale)}</p>
+            <p className="text-xs text-gray">{t("lastWatched", {date: formatDateTime(download.last_watched_at, locale)})}</p>
+        </AdminCell>
+        <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
+        <AdminCell className="max-w-64">
+            <span className={`inline-block rounded-xs px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap ${STATUS_CLASSNAMES[download.status]}`}>
+                {t(`statuses.${download.status}`)}{download.status === "downloading" ? ` ${Math.round(download.progress)}%` : ""}
+            </span>
+            {download.error && <p className="text-xs text-red mt-1 line-clamp-2 break-all" title={download.error}>{download.error}</p>}
+        </AdminCell>
+    </AdminRow>);
+}

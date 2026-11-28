@@ -1,0 +1,51 @@
+import {iUser} from "@/types/user";
+import {tMedia} from "@/types/utils";
+
+export type tDownloadStatus = "not-downloaded" | "downloading" | "transcoding" | "completed" | "error";
+
+export interface iAdminMedia {
+    id: number
+    type: tMedia
+    title: string
+    year: string
+    backdrop_url: string
+}
+
+export interface iAdminDownload {
+    id: string
+    media: iAdminMedia
+    torrent_title: string
+    quality: string
+    season_number: number | null
+    episode_number: number | null
+    requested_by: iUser | null
+    language: string
+    status: tDownloadStatus
+    progress: number
+    error: string | null
+    size: number | null
+    created_at: string
+    last_watched_at: string
+}
+
+export interface iAdminUser extends iUser {
+    email: string
+    is_active: boolean
+    is_admin: boolean
+    can_feature: boolean
+    last_login: string | null
+    movies_watched: number
+    episodes_watched: number
+    watchlist_count: number
+    following_count: number
+    followers_count: number
+    downloads_count: number
+    last_activity: {
+        date: string
+        complete: boolean
+        pourcent: number
+        media: iAdminMedia
+        season_number: number | null
+        episode_number: number | null
+    } | null
+}

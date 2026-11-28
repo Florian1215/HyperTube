@@ -4,7 +4,8 @@
     "movies": "Filme",
     "series": "Serien",
     "profile": "Profil",
-    "admin": "Verwaltung",
+    "downloads": "Downloads",
+    "users": "Benutzer",
     "settings": "Einstellungen",
     "account": "Konto",
     "logout": "Abmelden",
@@ -360,5 +361,37 @@
     "banner": "Neues Update {version}",
     "title": "Update {version}",
     "close": "Ausblenden"
+  },
+  "adminPanel": {
+    "statuses": {
+      "not-downloaded": "Nicht heruntergeladen",
+      "downloading": "Wird heruntergeladen",
+      "transcoding": "Wird konvertiert",
+      "completed": "Fertig",
+      "error": "Fehler"
+    },
+    "noDownloads": "Kein Download.",
+    "media": "Medium",
+    "requestedBy": "Angefragt von",
+    "requestedAt": "Angefragt am",
+    "size": "Größe",
+    "status": "Status",
+    "lastWatched": "Zuletzt angesehen am {date}",
+    "user": "Benutzer",
+    "joined": "Registriert",
+    "watched": "Gesehen",
+    "social": "Sozial",
+    "downloads": "Downloads",
+    "lastActivity": "Letzte Aktivität",
+    "admin": "Admin",
+    "canFeature": "Darf empfehlen",
+    "inactive": "Inaktiv",
+    "lastLogin": "Letzte Anmeldung {date}",
+    "neverLoggedIn": "Nie angemeldet",
+    "movies": "Filme",
+    "episodes": "Episoden",
+    "inWatchlist": "auf der Watchlist",
+    "following": "folgt",
+    "followers": "Follower"
   }
 }

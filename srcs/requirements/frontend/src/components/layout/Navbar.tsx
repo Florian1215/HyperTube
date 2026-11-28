@@ -33,7 +33,7 @@ export default function Navbar() {
 
     const menuItems: iMenuItem[] = user ? [
         {name: t("profile"), href: `/users/${user.id}`},
-        ...(hasPerm(user, "admin") ? [{name: t("admin"), href: "/admin/", external: true}] : []),
+        ...(hasPerm(user, "admin") ? [{name: t("downloads"), href: "/downloads"}, {name: t("users"), href: "/users"}] : []),
         {name: t("settings"), href: "/settings"},
         {name: t("logout"), action: logout, danger: true, icon: (selected) => <ExitDoorIcon selected={selected} color="current"/>},
     ] : [

@@ -5,11 +5,14 @@ from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityAp
     UserContinueWatchingApiView, UserComingSoonApiView
 
 from medias.urls import get_media_path
+from users.admin_api import AdminDownloadsApiView, AdminUsersApiView
 
 router = DefaultRouter()
 router.register('users', UserViewSet)
 
 urlpatterns = [
+    path('admin-panel/downloads/', AdminDownloadsApiView.as_view(), name='admin-downloads'),
+    path('admin-panel/users/', AdminUsersApiView.as_view(), name='admin-users'),
     path('', include(router.urls)),
     path('users/<int:user_id>/history/', UserHistoryApiView.as_view(), name='user-history'),
     path('users/<int:user_id>/continue-watching/', UserContinueWatchingApiView.as_view(), name='user-continue-watching'),

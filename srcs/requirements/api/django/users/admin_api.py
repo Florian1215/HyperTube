@@ -1,0 +1,168 @@
+"""Read-only admin pages of the site (downloads and users), the equivalent of the Django admin lists."""
+import re
+
+from django.db.models import Count, OuterRef, Q, Subquery
+from django.utils.translation import get_language_from_request
+from rest_framework import generics, serializers
+
+from torrents.models import DownloadMedia
+from users.models import User, UserHistory
+from users.permissions import IsSiteAdmin
+from users.serializers import UserSerializer
+
+STREAM_EPISODE_RE = re.compile(r'/(?:s(\d+))?e(\d+)$')
+
+
+def media_title(media, lang):
+    """The title in the asked language when it is already stored (no TMDB call for a whole list), else the original one."""
+    for language in media.languages.all():
+        if language.lang == lang:
+            return language.title
+    return media.original_title
+
+
+class AdminMediaSerializer(serializers.Serializer):
+    def to_representation(self, media):
+        return {
+            'id': media.tmdb_id,
+            'type': media.type,
+            'title': media_title(media, self.context['lang']),
+            'year': media.year,
+            'backdrop_url': media.backdrop_url,
+        }
+
+
+class AdminDownloadSerializer(serializers.ModelSerializer):
+    media = AdminMediaSerializer(source='torrent.media')
+    torrent_title = serializers.CharField(source='torrent.title')
+    quality = serializers.CharField(source='torrent.quality')
+    progress = serializers.FloatField(source='torrent.progress')
+    requested_by = UserSerializer()
+    season_number = serializers.SerializerMethodField()
+    episode_number = serializers.SerializerMethodField()
+    size = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DownloadMedia
+        fields = ['id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
+                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at']
+
+    @staticmethod
+    def get_episode_match(obj):
+        return STREAM_EPISODE_RE.search(obj.id)
+
+    def get_season_number(self, obj):
+        match = self.get_episode_match(obj)
+        if not match:
+            return None
+        return int(match.group(1)) if match.group(1) else obj.torrent.season_number
+
+    def get_episode_number(self, obj):
+        match = self.get_episode_match(obj)
+        return int(match.group(2)) if match else None
+
+    @staticmethod
+    def get_size(obj):
+        # same as the Django admin: computed from the files once, then stored for completed downloads
+        if obj.size is not None:
+            return obj.size
+        try:
+            size = obj.compute_size()
+        except OSError:
+            return None
+        if obj.status == 'completed':
+            DownloadMedia.objects.filter(id=obj.id).update(size=size)
+        return size
+
+
+class AdminDownloadsApiView(generics.ListAPIView):
+    permission_classes = [IsSiteAdmin]
+    serializer_class = AdminDownloadSerializer
+    filter_backends = []
+
+    def get_queryset(self):
+        return DownloadMedia.objects.select_related('torrent__media', 'requested_by') \
+            .prefetch_related('torrent__media__languages').order_by('-created_at')
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2]}
+
+
+class AdminUserSerializer(UserSerializer):
+    email = serializers.EmailField()
+    is_active = serializers.BooleanField()
+    is_admin = serializers.SerializerMethodField()
+    can_feature = serializers.SerializerMethodField()
+    last_login = serializers.DateTimeField()
+    movies_watched = serializers.IntegerField()
+    episodes_watched = serializers.IntegerField()
+    watchlist_count = serializers.IntegerField()
+    following_count = serializers.IntegerField()
+    followers_count = serializers.IntegerField()
+    downloads_count = serializers.IntegerField()
+    last_activity = serializers.SerializerMethodField()
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ['email', 'is_active', 'is_admin', 'can_feature', 'last_login', 'movies_watched',
+                                               'episodes_watched', 'watchlist_count', 'following_count',
+                                               'followers_count', 'downloads_count', 'last_activity']
+
+    @staticmethod
+    def get_is_admin(obj):
+        return obj.perm == 'admin'
+
+    @staticmethod
+    def get_can_feature(obj):
+        """Can put a media forward on the home page (the admins can too)."""
+        return obj.is_active and obj.has_perm('medias.can_recommend_medias')
+
+    def get_last_activity(self, obj):
+        history = self.context['last_activity'].get(obj.id)
+        if history is None:
+            return None
+        episode = history.episode
+        return {
+            'date': history.updated_at,
+            'complete': history.complete,
+            'pourcent': history.pourcent,
+            'media': AdminMediaSerializer(history.media, context=self.context).data,
+            'season_number': episode.season.season_number if episode else None,
+            'episode_number': episode.episode_number if episode else None,
+        }
+
+
+def count(relation, **filters):
+    return Count(relation, filter=Q(**{f'{relation}__{key}': value for key, value in filters.items()}) if filters else None,
+                 distinct=True)
+
+
+class AdminUsersApiView(generics.ListAPIView):
+    permission_classes = [IsSiteAdmin]
+    serializer_class = AdminUserSerializer
+    filter_backends = []
+
+    def get_queryset(self):
+        last_activity = UserHistory.objects.filter(user=OuterRef('pk')).order_by('-updated_at')
+        return User.objects.annotate(
+            movies_watched=count('history', complete=True, episode__isnull=True),
+            episodes_watched=count('history', complete=True, episode__isnull=False),
+            watchlist_count=count('watchlist'),
+            following_count=count('following'),
+            followers_count=count('followers'),
+            downloads_count=count('downloads'),
+            last_activity_id=Subquery(last_activity.values('id')[:1]),
+            last_activity_at=Subquery(last_activity.values('updated_at')[:1]),
+        ).order_by('-is_active', '-last_activity_at', '-created_at').prefetch_related('user_permissions', 'groups')
+
+    def get_serializer_context(self):
+        context = {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2], 'last_activity': {}}
+        return context
+
+    def get_serializer(self, *args, **kwargs):
+        # the last activity of the users of the page, fetched in one query
+        if args:
+            ids = [user.last_activity_id for user in args[0] if user.last_activity_id]
+            histories = UserHistory.objects.filter(id__in=ids) \
+                .select_related('media', 'episode__season').prefetch_related('media__languages')
+            kwargs['context'] = {**self.get_serializer_context(), 'last_activity': {h.user_id: h for h in histories}}
+        return super().get_serializer(*args, **kwargs)

@@ -1,6 +1,7 @@
 "use client";
 
 import React, {useEffect, useRef, useState} from "react";
+import formatRelativeDate from "@/utils/formatRelativeDate";
 import {useLocale, useTranslations} from "next-intl";
 import SmallText from "@/components/ui/SmallText";
 import {Link} from "@/i18n/navigation";
@@ -60,19 +61,6 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
         </div>
         {menu}
     </div>);
-}
-
-function formatRelativeDate(date: string, locale: string) {
-    const days = Math.round((new Date(date).getTime() - Date.now()) / 86400000);
-    const formatter = new Intl.RelativeTimeFormat(locale, {numeric: "auto"});
-
-    if (days > -7)
-        return formatter.format(days, "day");
-    if (days > -30)
-        return formatter.format(Math.round(days / 7), "week");
-    if (days > -365)
-        return formatter.format(Math.round(days / 30), "month");
-    return formatter.format(Math.round(days / 365), "year");
 }
 
 export function getActivityKey(activity: iMediaActivity) {

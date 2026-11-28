@@ -1,0 +1,61 @@
+import React from "react";
+import {Link} from "@/i18n/navigation";
+import LoadingImage from "@/components/ui/LoadingImage";
+import ProfilePicture from "@/components/ProfilePicture";
+import {iAdminMedia} from "@/types/admin";
+import {iUser} from "@/types/user";
+
+const LOADING_ROWS = 6;
+
+/** A read-only list of the admin pages; scrolls horizontally on small screens. */
+export function AdminTable({headers, children, loading}: {headers: string[], children: React.ReactNode, loading: boolean}) {
+    return (<div className="w-full overflow-x-auto">
+        <table className="w-full min-w-3xl text-left border-separate border-spacing-y-2">
+            <thead>
+                <tr>{headers.map((header, i) => <th key={i} className="font-condensed uppercase tracking-wide text-lg sm:text-xl font-normal px-3 pb-1 whitespace-nowrap">{header}</th>)}</tr>
+            </thead>
+            <tbody>
+                {loading ?
+                    [...Array(LOADING_ROWS)].map((_, i) => <tr key={i}>
+                        <td colSpan={headers.length} className="h-16 sm:h-20"><div className="custom-loading rounded-xs"/></td>
+                    </tr>) :
+                    children}
+            </tbody>
+        </table>
+    </div>);
+}
+
+export function AdminRow({children}: {children: React.ReactNode}) {
+    return (<tr className="bg-dwhite-light/40 [&>td:first-child]:rounded-l-xs [&>td:last-child]:rounded-r-xs">{children}</tr>);
+}
+
+export function AdminCell({children, className = ""}: {children?: React.ReactNode, className?: string}) {
+    return (<td className={`px-3 py-2 align-middle text-sm ${className}`}>{children}</td>);
+}
+
+export function MediaThumbnail({media, href}: {media: iAdminMedia, href: string}) {
+    return (<Link href={href} className="block relative w-24 sm:w-32 aspect-video shrink-0 overflow-hidden rounded-xs border">
+        {media.backdrop_url ?
+            <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
+            <div className="size-full bg-gray"/>}
+    </Link>);
+}
+
+export function UserCell({user}: {user: iUser | null}) {
+    if (!user)
+        return (<span className="text-gray">—</span>);
+    return (<Link href={`/users/${user.id}`} className="flex items-center gap-2 hover:text-accent w-max">
+        <ProfilePicture user={user} size={3}/>
+        <span className="font-semibold">{user.username}</span>
+    </Link>);
+}
+
+export function formatDateTime(date: string, locale: string) {
+    return new Date(date).toLocaleString(locale, {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+}
+
+export function episodeCode(season: number | null, episode: number | null) {
+    if (episode === null)
+        return null;
+    return `S${String(season ?? 0).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
+}
