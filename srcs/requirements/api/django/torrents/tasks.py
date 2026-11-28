@@ -12,7 +12,7 @@ from rest_framework.exceptions import APIException
 
 from config.errors import TORRENT_NOT_FOUND
 from config.settings import DOWNLOAD_RETENTION, TORRENT_DIR, TRANSCODE_URL
-from torrents.fetch import fetch_torrents, get_or_fetch_torrent
+from torrents.fetch import get_or_fetch_torrent
 from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentRequest
 
 
@@ -85,6 +85,25 @@ def read_video(handle, info, video, path, torrent, stream_id):
     set_status(torrent, stream_id, 'transcoding')
 
 
+# C411 answers 403 'Torrent not available for download' for a removed or moderated torrent, 404/410 when it's gone
+UNAVAILABLE_STATUSES = (403, 404, 410)
+
+
+def drop_unavailable_torrent(torrent, stream_id, download_dir):
+    """The .torrent can't be downloaded anymore: it's removed so it isn't offered again,
+    unless other downloads of the same pack are still kept."""
+    print(f'Torrent {torrent.id}: not available on C411 anymore', flush=True)
+    if torrent.downloaded.exclude(id=stream_id).exists():
+        set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
+        return
+    shutil.rmtree(download_dir, ignore_errors=True)
+    try:
+        torrent.delete()
+    except FileDeletionError as exc:
+        print(f'Torrent {torrent.id}: {exc}', flush=True)
+        set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
+
+
 @shared_task
 def download_and_transcode(torrent_id, lang, episode_number=None, season_number=None):
     torrent = Torrent.objects.get(id=torrent_id)
@@ -102,10 +121,9 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         # -----------------------------
         torrent_path = download_dir / 'source.torrent'
         response = requests.get(torrent.url, timeout=30)
-        if response.status_code == 404:
-            set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
-            shutil.rmtree(download_dir, ignore_errors=True)
-            fetch_torrents(torrent.media, torrent.season_number)
+        if response.status_code in UNAVAILABLE_STATUSES:
+            drop_unavailable_torrent(torrent, stream_id, download_dir)
+            return
         response.raise_for_status()
         torrent_path.write_bytes(response.content)
         torrent_path.chmod(0o777)

@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 SEASON_EPISODE_RE = re.compile(r'(?<![A-Za-z0-9])(?:S|Saison[ .]?)(\d{1,2})(?:[ .]?E(\d{1,3})|(?!\d))', re.IGNORECASE)
 SEASON_RANGE_RE = re.compile(r'(?<![A-Za-z0-9])S(\d{1,2})[ ._]?(?:-|à|a|to)[ ._]?S?(\d{1,2})(?!\d)', re.IGNORECASE)
 COMPLETE_RE = re.compile(r'(?<![A-Za-z])(?:INT[EÉ]GRALE?|COMPLETE)(?![A-Za-z])', re.IGNORECASE)
+# disc images (DVD/Blu-ray ISO, BDMV folders) hold no video file that can be streamed to the transcoder
+DISC_IMAGE_RE = re.compile(r'(?<![A-Za-z0-9])(?:ISO|BDMV|VIDEO_TS)(?![A-Za-z0-9])', re.IGNORECASE)
 
 
 def normalize(text):
@@ -128,6 +130,8 @@ def fetch_torrents(media, season_number=None):
         torrents_data = C411Client.search_medias(media.tmdb_id, season_number, tv=is_series)
     found = []
     for t in torrents_data:
+        if DISC_IMAGE_RE.search(t['title']):
+            continue
         torrent_episode = None
         if is_series and season_number is None:
             if not is_complete_pack(media, t['title']):
