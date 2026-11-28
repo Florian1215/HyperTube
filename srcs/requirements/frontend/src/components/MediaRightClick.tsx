@@ -16,7 +16,7 @@ import hasPerm from "@/utils/hasPerm";
 
 const CLOSE_MENUS_EVENT = "close-media-menus";
 
-export default function MediaRightClick({user, media, contextMenu, setContextMenu, seasonNumber, episodeNumber, progress = media}: {user: iUser, media: iMedia, contextMenu?: iAxe, setContextMenu: (val?: iAxe) => void, seasonNumber?: number, episodeNumber?: number, progress?: Pick<iProgress, "complete" | "pourcent"> & {progress?: number}}) {
+export default function MediaRightClick({user, media, contextMenu, setContextMenu, seasonNumber, episodeNumber, progress = media}: {user: iUser, media: iMedia, contextMenu?: iAxe, setContextMenu: (val?: iAxe) => void, seasonNumber?: number, episodeNumber?: number, progress?: Pick<iProgress, "complete" | "pourcent"> & {progress?: number, watched_at?: string | null}}) {
     const {addNotification} = useNotification();
     const t = useTranslations("media");
     const tError = useTranslations("notifications.error");
@@ -56,15 +56,17 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
                 setContextMenu(undefined);
                 void toggleWatchlist(media);
             }}>{t(media.in_watchlist ? "removeFromWatchlist" : "addToWatchlist")}</MenuAction>
-            {progress.complete ?
-                <MenuAction Icon={(size: number) => <EyeIcon size={size} crossed={true}/>} onClick={() => handleAction(() => deleteMediaProgress(media?.id, media.type, seasonNumber, episodeNumber))}>{t("setAsNotWatched")}</MenuAction> :
-                <MenuAction Icon={EyeIcon} onClick={() => handleAction(() => updateMediaProgress(media?.id, media.type, 0, 100, true, (progress.progress ?? 0) > 0, seasonNumber, episodeNumber))}>{t("setAsWatched")}</MenuAction>
-            }
             {(media.type === "movies" || episodeNumber !== undefined) && <MenuAction Icon={EditIcon} onClick={() => {
                 setContextMenu(undefined);
                 openModal({type: "log-media", logMedia: {media, seasonNumber, episodeNumber, rewatch: progress.complete}});
             }}>{t("logMedia", {type: episodeNumber !== undefined ? "episode" : "movie"})}</MenuAction>}
             {hasPerm(user, "medias.can_recommend_medias") && <MenuAction Icon={({size}: {size: number}) => <StarIcon size={size} color="dblack"/>} onClick={() => void openFeatureModal()}>{t("setFeature")}</MenuAction>}
+            {progress.complete ?
+                (progress.watched_at ?
+                    <MenuAction Icon={TrashIcon} onClick={() => handleAction(() => deleteMediaProgress(media?.id, media.type, seasonNumber, episodeNumber))}>{t("deleteLog", {type: episodeNumber !== undefined ? "episode" : "movie"})}</MenuAction> :
+                    <MenuAction Icon={(size: number) => <EyeIcon size={size} crossed={true}/>} onClick={() => handleAction(() => deleteMediaProgress(media?.id, media.type, seasonNumber, episodeNumber))}>{t("setAsNotWatched")}</MenuAction>) :
+                <MenuAction Icon={EyeIcon} onClick={() => handleAction(() => updateMediaProgress(media?.id, media.type, 0, 100, true, (progress.progress ?? 0) > 0, seasonNumber, episodeNumber))}>{t("setAsWatched")}</MenuAction>
+            }
             {!progress.complete && progress.pourcent > 0 && progress.pourcent < 100 && <MenuAction Icon={TrashIcon} onClick={() => handleAction(() => deleteMediaProgress(media?.id, media.type, seasonNumber, episodeNumber))}>{t("clearProgression")}</MenuAction>}
         </div>);
     return null;

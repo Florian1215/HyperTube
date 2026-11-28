@@ -76,6 +76,7 @@
     "clearProgression": "Effacer la progression",
     "setAsWatched": "Marquer comme vu",
     "setAsNotWatched": "Marquer comme non vu",
+    "deleteLog": "Supprimer le log {type, select, episode {de cet épisode} other {de ce film}}",
     "rewatch": "Revisionnage",
     "addToWatchlist": "Ajouter à la watchlist",
     "removeFromWatchlist": "Retirer de la watchlist",
