@@ -43,6 +43,17 @@ server {
         proxy_send_timeout 3600s;
     }
 
+    # Images and videos dropped in the admin markdown editor of the updates:
+    # videos are uploaded raw (up to 500 MB, checked by the API) and converted there
+    location = /admin/updates/update/upload-image/ {
+        client_max_body_size 500m;
+        set $api http://api:8000;
+        proxy_pass $api;
+        proxy_request_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
     location = /admin {
         return 301 /admin/;
     }
