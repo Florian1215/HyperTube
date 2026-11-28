@@ -18,10 +18,12 @@ services:
   nginx:
     image: nginx:1.29-alpine
     restart: unless-stopped
+    environment:
+      HTTP_PORT: ${HTTP_PORT:-8080}
     ports:
-      - "${NGINX_PORT:-8080}:80"
+      - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
     volumes:
-      - ./requirements/nginx/dev:/etc/nginx/conf.d:ro
+      - ./requirements/nginx/dev:/etc/nginx/templates:ro
     networks:
       - frontend_network
     depends_on:
@@ -109,7 +111,7 @@ services:
     networks:
       - backend_network
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready --dbname=$$POSTGRES_DB --username=$$POSTGRES_USER"]
       interval: 3s

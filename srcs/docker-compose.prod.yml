@@ -19,10 +19,12 @@ services:
   nginx:
     image: nginx:1.29-alpine
     restart: unless-stopped
+    environment:
+      HTTP_PORT: ${HTTP_PORT:-8080}
     ports:
-      - "${NGINX_PORT:-8080}:80"
+      - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
     volumes:
-      - ./requirements/nginx/prod:/etc/nginx/conf.d:ro
+      - ./requirements/nginx/prod:/etc/nginx/templates:ro
       - static-volume:/staticfiles:ro
     networks:
       - frontend_network
