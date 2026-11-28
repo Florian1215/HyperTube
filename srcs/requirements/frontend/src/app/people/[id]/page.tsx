@@ -13,7 +13,6 @@ import useFormatDate from "@/utils/formatDate";
 import ExpandableText from "@/components/ui/ExpandableText";
 import Label from "@/components/ui/Label";
 import LoadingImage from "@/components/ui/LoadingImage";
-import LoadingText from "@/components/LoadingText";
 import MediaCard from "@/components/MediaCard";
 import {GAP, PAGE_PX} from "@/utils/spacing";
 import Pagination from "@/components/ui/Pagination";
@@ -21,6 +20,11 @@ import PeopleWatchedCount from "@/components/PeopleWatchedCount";
 import SmallText from "@/components/ui/SmallText";
 import Tabs from "@/components/ui/Tabs";
 import PageMeta from "@/components/PageMeta";
+
+// shared by the person info and its loading placeholder, so both have the same layout on mobile and desktop
+const INFO_CLASSNAME = "flex flex-col sm:flex-row gap-4 sm:gap-8 items-center sm:items-start w-full max-w-4xl mx-auto";
+const PICTURE_CLASSNAME = "relative border w-4/5 sm:w-62 aspect-3/2 sm:aspect-5/6 shrink-0 overflow-hidden";
+const TEXT_CLASSNAME = "flex flex-col gap-2 xl:gap-4 min-w-0 items-center sm:items-start text-center sm:text-left mt-4 sm:mt-8 max-w-9/10";
 
 const DEPARTMENT_ROLES: Record<string, tPersonRole> = {Acting: "cast", Directing: "directing", Writing: "writing", Creator: "writing"};
 
@@ -67,8 +71,9 @@ export default function Page() {
 
     return (<div className={`flex flex-col gap-6 sm:gap-12 xl:gap-16 ${PAGE_PX} mt-8 sm:mt-12`}>
         {meta}
-        {person ? <PersonInfo person={person}/> : <LoadingText center={true}/>}
-        {counts && roles.length > 0 && <Tabs tabs={roles.map((role) => t(role))} counts={roles.map((role) => counts[role])} activeTab={roles.indexOf(activeRole)} onChange={switchTab}/>}
+        {person ? <PersonInfo person={person}/> : <PersonInfoLoading/>}
+        {/* until the counts are known, every role is shown without its count */}
+        {roles.length > 0 && <Tabs tabs={roles.map((role) => t(role))} counts={counts && roles.map((role) => counts[role])} activeTab={Math.max(roles.indexOf(activeRole), 0)} onChange={switchTab}/>}
         {medias && medias.results.length === 0 ?
             <SmallText>{t("noMedias")}</SmallText> :
             <Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(medias)} variableMT={true}>
@@ -95,8 +100,8 @@ function PersonInfo({person}: {person: iPerson}) {
         ["died", deathday],
     ];
 
-    return (<div className="flex flex-col sm:flex-row gap-4 sm:gap-8 items-center sm:items-start w-full max-w-4xl mx-auto">
-        <div className="relative border w-4/5 sm:w-62 aspect-3/2 sm:aspect-5/6 shrink-0 overflow-hidden">
+    return (<div className={INFO_CLASSNAME}>
+        <div className={PICTURE_CLASSNAME}>
             {
                 person.picture ?
                     <LoadingImage className="size-full object-cover" src={person.picture} alt={person.name} height={750} width={500} loading="eager"/> :
@@ -104,7 +109,7 @@ function PersonInfo({person}: {person: iPerson}) {
             }
             <div className="custom-noise"/>
         </div>
-        <div className="flex flex-col gap-2 xl:gap-4 min-w-0 items-center sm:items-start text-center sm:text-left mt-4 sm:mt-8 max-w-9/10">
+        <div className={TEXT_CLASSNAME}>
             <div>
                 <h3>{person.name}</h3>
                 <div className="flex items-center justify-center sm:justify-start gap-3">
@@ -119,6 +124,26 @@ function PersonInfo({person}: {person: iPerson}) {
                 </React.Fragment>))}
             </dl>
             {person.biography.length > 0 && <ExpandableText lines={3}>{person.biography}</ExpandableText>}
+        </div>
+    </div>);
+}
+
+function PersonInfoLoading() {
+    return (<div className={INFO_CLASSNAME}>
+        <div className={PICTURE_CLASSNAME}>
+            <div className="custom-loading"/>
+        </div>
+        <div className={`${TEXT_CLASSNAME} w-full`}>
+            <div className="flex flex-col items-center sm:items-start gap-2 w-full">
+                <div className="h-9 sm:h-14 w-3/4 sm:w-96 max-w-full"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-4 sm:h-5 w-28"><div className="custom-loading rounded-xs"/></div>
+            </div>
+            <div className="h-4 sm:h-5 w-64 max-w-full"><div className="custom-loading rounded-xs"/></div>
+            <div className="flex flex-col items-center sm:items-start gap-1.5 w-full">
+                <div className="h-4 w-full"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-4 w-full"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-4 w-2/3"><div className="custom-loading rounded-xs"/></div>
+            </div>
         </div>
     </div>);
 }

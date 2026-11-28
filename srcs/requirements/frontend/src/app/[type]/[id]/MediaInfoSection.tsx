@@ -35,7 +35,7 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
     }
 
     if (!media)
-        return (<LoadingText center={true} />);
+        return (<LoadingText center={true} fixedWidth="max-w-1/2"/>);
 
     const directors = media.crew.filter(p => p.job === "Director");
     const creators = media.crew.filter(p => p.job === "Creator");

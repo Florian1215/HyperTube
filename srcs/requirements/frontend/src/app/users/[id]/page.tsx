@@ -15,10 +15,13 @@ import {TabMovies, TabSeries, TabWatchlist} from "@/app/users/[id]/TabMedia";
 import TabComments from "@/app/users/[id]/TabComments";
 import ProfilePicture from "@/components/ProfilePicture";
 import Tabs from "@/components/ui/Tabs";
+import MediasGrid from "@/components/MediasGrid";
 import FollowButton from "@/components/FollowButton";
 import PageMeta from "@/components/PageMeta";
 import {UserContextMenu} from "@/components/UserRightClick";
 import useModal from "@/contexts/ModalContext";
+
+const PAGE_CLASSNAME = `flex flex-col gap-6 sm:gap-12 xl:gap-16 ${PAGE_PX} mt-8 sm:mt-12`;
 
 const tabs: tTab = [{name: "movies", comp: TabMovies}, {name: "series", comp: TabSeries}, {name: "watchlist", comp: TabWatchlist}, {name: "comments", comp: TabComments}];
 
@@ -53,8 +56,10 @@ export default function Page() {
         }
     }, [error, handleError]);
 
-    if (errorNode || !user)
+    if (errorNode)
         return (<>{meta}{errorNode}</>);
+    if (!user)
+        return (<>{meta}<UserPageLoading isSelf={String(authUser?.id) === userId} tabNames={tabs.map((tab) => t(tab.name))} activeTab={activeTab}/></>);
 
     const ActiveTab = tabs[activeTab].comp;
     const memberSince = new Intl.DateTimeFormat(locale, {day: "2-digit", month: "2-digit", year: "numeric"}).format(new Date(user.created_at)).replace(/[\/-]/g, ".");
@@ -68,7 +73,7 @@ export default function Page() {
         }
     }
 
-    return (<div className={`flex flex-col gap-6 sm:gap-12 xl:gap-16 ${PAGE_PX} mt-8 sm:mt-12`}>
+    return (<div className={PAGE_CLASSNAME}>
         {meta}
         <div className="flex flex-col gap-4 items-center mb-6">
             <UserContextMenu user={user}><div className="flex items-center gap-6 justify-center">
@@ -89,6 +94,26 @@ export default function Page() {
         </div>
         <Tabs tabs={tabs.map((tab) => t(tab.name))} counts={tabs.map((tab) => counts[tab.name])} activeTab={activeTab} onChange={switchTab}/>
         <ActiveTab user={user}/>
+        <div />
+    </div>);
+}
+
+/** Same layout as the loaded profile: picture, username, member since, follows, follow button, tabs and the media grid. */
+function UserPageLoading({isSelf, tabNames, activeTab}: {isSelf: boolean, tabNames: string[], activeTab: number}) {
+    return (<div className={PAGE_CLASSNAME}>
+        <div className="flex flex-col gap-4 items-center mb-6">
+            <div className="flex items-center gap-6 justify-center">
+                <div className="size-20 sm:size-26 rounded-full border overflow-hidden shrink-0"><div className="custom-loading"/></div>
+                <div className="flex flex-col items-start gap-2">
+                    <div className="h-9 sm:h-14 w-40 sm:w-56"><div className="custom-loading rounded-xs"/></div>
+                    <div className="h-4 sm:h-5 w-36 sm:w-44"><div className="custom-loading rounded-xs"/></div>
+                    <div className="h-4 w-32"><div className="custom-loading rounded-xs"/></div>
+                </div>
+            </div>
+            {!isSelf && <div className="h-8 w-32"><div className="custom-loading rounded-sm"/></div>}
+        </div>
+        <Tabs tabs={tabNames} activeTab={activeTab} onChange={() => {}}/>
+        <MediasGrid/>
         <div />
     </div>);
 }

@@ -74,11 +74,11 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
                 <div className="custom-loading"/>
             </div>
             <div className="pb-2 pt-4">
-                <LoadingText/>
+                <LoadingText fixedWidth="max-w-3/10"/>
             </div>
             <div className="flex flex-col gap-1 mb-4">
-                <div className="h-4"><div className="custom-loading"/></div>
-                <div className="h-4 w-2/3"><div className="custom-loading"/></div>
+                <div className="h-4"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-4 w-2/3"><div className="custom-loading rounded-xs"/></div>
             </div>
         </div>}
     </div>);
