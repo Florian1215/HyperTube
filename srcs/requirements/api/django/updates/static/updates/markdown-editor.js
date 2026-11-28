@@ -21,8 +21,10 @@
             spellChecker: false,
             status: ['upload-image', 'lines', 'words'],
             uploadImage: true,
-            imageAccept: 'image/png, image/jpeg, image/gif, image/webp',
-            imageMaxSize: 20 * 1024 * 1024,
+            // videos are converted to an animated WebP by the server
+            imageAccept: 'image/png, image/jpeg, image/gif, image/webp, video/mp4, video/quicktime, video/webm, video/x-matroska, video/x-msvideo, .m4v, .mkv',
+            imageMaxSize: 500 * 1024 * 1024,
+            imageTexts: {sbInit: 'Attach images or videos by drag and dropping or pasting them (videos become an animated WebP).', sbOnDragEnter: 'Drop the file to upload it.', sbOnDrop: 'Uploading (and converting videos) #images_names#...', sbProgress: 'Uploading #file_name#: #progress#%', sbOnUploaded: 'Uploaded #image_name#', sizeUnits: ' B, KB, MB'},
             toolbar: ['bold', 'italic', 'heading', '|', 'unordered-list', 'ordered-list', 'quote', 'link', 'upload-image', '|', 'preview', 'side-by-side', 'fullscreen', '|', 'guide'],
             imageUploadFunction: function (file, onSuccess, onError) {
                 const data = new FormData();
