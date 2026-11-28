@@ -69,10 +69,13 @@ function NavLink({href, name, selected, icon, onClick}: {href: string, name: str
     </Link>);
 }
 
+const MENU_CLOSE_DELAY = 200;
+
 function AccountMenu({label, items, onClick, hasMenu, children}: {label: string, items: iMenuItem[], onClick: () => void, hasMenu: boolean, children: (selected: boolean) => React.ReactNode}) {
     const [isOpen, setIsOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     const pointerType = useRef<string | null>(null);
+    const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const itemClassName = "uppercase text-xl font-hairline whitespace-nowrap";
 
     useEffect(() => {
@@ -86,12 +89,17 @@ function AccountMenu({label, items, onClick, hasMenu, children}: {label: string,
         return () => document.removeEventListener("pointerdown", closeMenu);
     }, [isOpen]);
 
+    useEffect(() => () => clearTimeout(closeTimer.current), []);
+
     return (<div ref={ref} className="relative flex items-center" onPointerEnter={(e) => {
-        if (e.pointerType === "mouse")
-            setIsOpen(true);
+        if (e.pointerType !== "mouse")
+            return;
+        clearTimeout(closeTimer.current);
+        setIsOpen(true);
     }} onPointerLeave={(e) => {
+        // a short delay, so the pointer can leave the menu for a moment without closing it
         if (e.pointerType === "mouse")
-            setIsOpen(false);
+            closeTimer.current = setTimeout(() => setIsOpen(false), MENU_CLOSE_DELAY);
     }}>
         <button className="flex items-center" aria-label={label} aria-haspopup="menu" aria-expanded={isOpen} onPointerDown={(e) => {
             pointerType.current = e.pointerType;
