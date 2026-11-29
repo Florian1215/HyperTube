@@ -1,6 +1,7 @@
 import React from "react";
 import {Link} from "@/i18n/navigation";
 import LoadingImage from "@/components/ui/LoadingImage";
+import HoverEffect from "@/components/ui/HoverEffect";
 import ProfilePicture from "@/components/ProfilePicture";
 import {iAdminMedia} from "@/types/admin";
 import {iUser} from "@/types/user";
@@ -33,11 +34,14 @@ export function AdminCell({children, className = ""}: {children?: React.ReactNod
     return (<td className={`px-3 py-2 align-middle text-sm ${className}`}>{children}</td>);
 }
 
+/** Same hover effect as the media cards: the image follows the cursor. */
 export function MediaThumbnail({media, href}: {media: iAdminMedia, href: string}) {
-    return (<Link href={href} className="block relative w-24 sm:w-32 aspect-video shrink-0 overflow-hidden rounded-xs border">
-        {media.backdrop_url ?
-            <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
-            <div className="size-full bg-gray"/>}
+    return (<Link href={href} className="block relative w-24 sm:w-32 aspect-video shrink-0 group hover:z-10">
+        <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-xs">
+            {media.backdrop_url ?
+                <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
+                <div className="size-full bg-gray"/>}
+        </HoverEffect>
     </Link>);
 }
 
