@@ -35,7 +35,7 @@ export const metadata: Metadata = {
             {url: "/favicon.ico", sizes: "32x32"},
             {url: "/favicon-96.png", sizes: "96x96", type: "image/png"},
         ],
-        apple: {url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png"},
+        apple: {url: "/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png"},
     },
     manifest: "/site.webmanifest",
 };
