@@ -80,6 +80,9 @@ export default function Search({modal = false}: {modal?: boolean}) {
         });
     }, [mediasPages]);
     const loadMore = useCallback(() => void fetchNextPage({cancelRefetch: false}), [fetchNextPage]);
+    // the genre filter of the list matches nothing: nothing more is loaded, only "no results" is shown
+    const [filterEmpty, setFilterEmpty] = useState(false);
+    const hasMoreMedias = !isError && !!hasNextPage && !filterEmpty;
     const {data: people, isError: isPeopleError} = usePeopleSearch(searchValue.trim(), hasResults && isPeopleSearch, page);
     const {data: users, isError: isUsersError} = useUsersSearch(searchValue.trim(), hasResults && isUsersSearch, authUser?.id, page);
     const found = isUsersSearch ? users : people;
@@ -211,10 +214,10 @@ export default function Search({modal = false}: {modal?: boolean}) {
             }
             </div>
         </Pagination>}
-        {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={!isError && hasNextPage} loading={isFetchingNextPage} onLoadMore={loadMore}
+        {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={hasMoreMedias} loading={isFetchingNextPage && !filterEmpty} onLoadMore={loadMore}
                 loader={viewType === "grid" && debouncedSearch !== SEARCH_FRIENDS ? <MediasGrid className="mt-4 xl:mt-6"/> : <LoadingText/>}>
             <div ref={resultsRef} data-search-results>
-                <Results t={t} medias={isError ? [] : medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={!isError && hasNextPage}/>
+                <Results t={t} medias={isError ? [] : medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/>
             </div>
         </InfiniteScroll>}
     </>);
@@ -261,7 +264,7 @@ function PeopleResults({t, people}: {t: tT, people?: iPeople[]}) {
     </div>);
 }
 
-function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore}: {t: tT, medias?: iMedia[], search: string, viewType: tViewType, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre: undefined | iGenre, hasMore: boolean}) {
+function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore, onFilterEmptyChange}: {t: tT, medias?: iMedia[], search: string, viewType: tViewType, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre: undefined | iGenre, hasMore: boolean, onFilterEmptyChange: (empty: boolean) => void}) {
     const locale = useLocale();
 
     if (medias && medias.length === 0)
@@ -286,5 +289,5 @@ function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore}
 
     if (viewType === "grid")
         return (<MediasGrid mediaSets={medias}/>);
-    return (<MediasList mediaSets={medias} sort={sort} changeSort={changeSort} genre={genre}/>);
+    return (<MediasList mediaSets={medias} sort={sort} changeSort={changeSort} genre={genre} onFilterEmptyChange={onFilterEmptyChange}/>);
 }

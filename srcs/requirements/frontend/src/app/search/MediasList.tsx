@@ -1,4 +1,4 @@
-import React, {useState} from "react";
+import React, {useEffect, useState} from "react";
 import useModal from "@/contexts/ModalContext";
 import {iGenre} from "@/types/genre";
 import useResponsiveSize from "@/hooks/useResponsiveSize";
@@ -13,7 +13,7 @@ import MediaCardList from "@/app/search/MediaCardList";
 import {iSort, tSort} from "@/types/utils";
 import SmallText from "@/components/ui/SmallText";
 
-export default function MediasList({mediaSets, sort, changeSort, genre} : {mediaSets?: iMedia[], sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre: undefined | iGenre}) {
+export default function MediasList({mediaSets, sort, changeSort, genre, onFilterEmptyChange} : {mediaSets?: iMedia[], sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre: undefined | iGenre, onFilterEmptyChange?: (empty: boolean) => void}) {
     const {openModal} = useModal();
     const {user} = useAuth();
     const [filterGenre, setFilterGenre] = useState<iGenre[]>(genre === undefined ? [] : [genre])
@@ -49,6 +49,13 @@ export default function MediasList({mediaSets, sort, changeSort, genre} : {media
             })
     }
 
+
+    // the genres are filtered on the loaded pages only: the search stops loading more when none match
+    const filterEmpty = filterGenre.length > 0 && size === "xl" && !!sortedMedias && sortedMedias.length === 0;
+    useEffect(() => {
+        onFilterEmptyChange?.(filterEmpty);
+    }, [filterEmpty, onFilterEmptyChange]);
+    useEffect(() => () => onFilterEmptyChange?.(false), [onFilterEmptyChange]);
 
     const openGenreModal = () => openModal({type: "filter-genre", filterGenre: [filterGenre, setFilterGenre]})
     const handleSort = (sortOption: tSort) => {
@@ -112,10 +119,13 @@ function SelectedGenre({genres, deleteGenre, openGenreModal}: {genres: iGenre[],
     const showGenres = genres.slice(0, 2);
     const t = useTranslations("search");
 
-    const GenreTag = (id: number, name: string, onClick: () => void) => <button key={id} className="rounded-md border flex items-center">
-        <span onClick={openGenreModal}  className="font-hairline tracking-wider text-sm px-2 whitespace-nowrap">{name}</span>
-        <CloseButton size={20} className="border-l px-1" onClickAction={onClick}/>
-    </button>;
+    // the separator is outside the close button: only the cross moves on hover
+    const GenreTag = (id: number, name: string, onClick: () => void) => <div key={id} className="rounded-md border flex items-center">
+        <span onClick={openGenreModal} className="font-hairline tracking-wider text-sm px-2 whitespace-nowrap cursor-pointer">{name}</span>
+        <span className="border-l self-stretch flex items-center">
+            <CloseButton size={20} className="px-1" onClickAction={onClick}/>
+        </span>
+    </div>;
 
     return (<div className="flex gap-2">
         {showGenres.map((genre, index) => GenreTag(index, genre.name, () => deleteGenre([genre])))}
