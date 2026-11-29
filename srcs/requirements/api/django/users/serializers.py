@@ -94,7 +94,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     @staticmethod
     def validate_username(value):
-        if User.objects.filter(username=value).exists():
+        # 'nino' can't be created when 'Nino' exists: the login ignores the case
+        if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError(USER_ALREADY_TAKEN)
         return value
 

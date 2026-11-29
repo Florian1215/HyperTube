@@ -1,10 +1,23 @@
 import random
 
-from django.contrib.auth.models import AbstractUser, Permission
+from django.contrib.auth.models import AbstractUser, Permission, UserManager as BaseUserManager
 from django.db import models
 
 
+class UserManager(BaseUserManager):
+    def get_by_natural_key(self, username):
+        """The login ignores the case: 'nino' and 'Nino' are the same account.
+        The exact name first: accounts created before could differ only by their case."""
+        users = self.filter(username__iexact=username)
+        user = users.filter(username=username).first() or users.order_by('id').first()
+        if user is None:
+            raise self.model.DoesNotExist
+        return user
+
+
 class User(AbstractUser):
+    objects = UserManager()
+
     COLOR_CHOICES = [
         ('yellow', 'Yellow'),
         ('pink', 'Pink'),
