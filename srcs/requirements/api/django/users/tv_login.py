@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from config.errors import TV_CODE_INVALID
+from users.last_login import set_last_login
 from users.models import TvLogin
 
 CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -59,6 +60,7 @@ class TvLoginStatusView(APIView):
                 login.save(update_fields=['polled_at'])
                 return Response({'status': 'pending'})
             refresh = RefreshToken.for_user(login.user)
+            set_last_login(login.user_id)
             login.delete()
         return Response({'status': 'approved', 'access': str(refresh.access_token), 'refresh': str(refresh)})
 

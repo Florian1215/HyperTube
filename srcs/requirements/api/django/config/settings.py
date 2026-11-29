@@ -225,4 +225,6 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
+    # the login with a username and a password sets last_login, like the Django admin login
+    'UPDATE_LAST_LOGIN': True,
 }
