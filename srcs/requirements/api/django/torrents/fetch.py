@@ -7,6 +7,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from config.errors import TORRENT_NOT_FOUND, MEDIA_NOT_FOUND
 from config.exceptions import external_service
+from config.notify import notify
 from medias.fetch import get_or_fetch_media
 from series.fetch import get_or_fetch_season
 from torrents.services.c411 import C411Client
@@ -126,8 +127,15 @@ KEPT_STATUSES = ['downloading', 'transcoding', 'completed']
 def fetch_torrents(media, season_number=None):
     """The torrents of a movie, of a season, or of the whole series when no season is given."""
     is_series = media.type == 'series'
-    with external_service('C411', TORRENT_NOT_FOUND):
-        torrents_data = C411Client.search_medias(media.tmdb_id, season_number, tv=is_series)
+    try:
+        with external_service('C411', TORRENT_NOT_FOUND):
+            torrents_data = C411Client.search_medias(media.tmdb_id, season_number, tv=is_series)
+    except NotFound:
+        target = f'{media.original_title} (TMDB {media.tmdb_id})' + (f', season {season_number}' if season_number is not None else '')
+        # the requested torrents are checked every day: one alert a day for the same media
+        notify('C411: no torrent found', target, throttle_key=f'c411-empty:{media.type}:{media.tmdb_id}:{season_number}',
+               priority=2, tags=('mag',), throttle_seconds=24 * 60 * 60)
+        raise
     found = []
     for t in torrents_data:
         if DISC_IMAGE_RE.search(t['title']):
@@ -164,3 +172,4 @@ def fetch_torrents(media, season_number=None):
             torrent.delete()
         except FileDeletionError as exc:
             logger.error('Torrent %s: %s', torrent.id, exc)
+            notify('Files not deleted: stale torrent', f'{torrent.title} ({torrent.id})\n{exc}')

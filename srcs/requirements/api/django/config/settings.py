@@ -44,6 +44,10 @@ TRANSCODE_PORT = environ.get('TRANSCODE_PORT', 5024)
 
 TRANSCODE_URL = f"http://{environ.get('TRANSCODE_HOST', 'host.docker.internal')}:{TRANSCODE_PORT}"
 
+# alerts when TMDB, C411 or the transcode server fail: disabled without a topic
+NTFY_URL = environ.get('NTFY_URL', 'https://ntfy.sh')
+NTFY_TOPIC = environ.get('NTFY_TOPIC', '')
+
 DEBUG = environ.get('DEBUG', 'False').lower() == 'true'
 APPEND_SLASH = False
 PER_PAGE = 18

@@ -22,4 +22,7 @@ def reset_interrupted_downloads(**kwargs):
     Torrent.objects.filter(downloaded__in=interrupted).update(status='error', error=error)
     count = interrupted.update(status='error', error=error)
     if count:
+        from config.notify import notify
+
         print(f'{count} interrupted download(s) marked as error', flush=True)
+        notify('Downloads interrupted', f'{count} download(s) cut off by a worker restart, marked as error')

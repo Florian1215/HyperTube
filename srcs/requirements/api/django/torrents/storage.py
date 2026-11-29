@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from config.errors import NOT_ENOUGH_DISK_SPACE
 from config.exceptions import InsufficientStorage
+from config.notify import notify
 from config.settings import DATA_DIR
 from torrents.models import DownloadMedia, FileDeletionError
 
@@ -47,8 +48,12 @@ def ensure_disk_space(torrent, episode_number=None):
             download.delete()
         except FileDeletionError as exc:
             logger.error('Download %s: %s', download.id, exc)
+            notify('Files not deleted: making room', f'{download} ({download.id})\n{exc}')
             continue
         logger.warning('Download %s: deleted to make room', download.id)
+        notify('Download deleted to make room', f'{download} ({download.id})', priority=2, tags=('wastebasket',))
         if get_free_space() >= needed:
             return
+    notify('Not enough disk space', f'{torrent.title} ({torrent.id})\n'
+           f'needed {needed / GB:.1f} GB, free {get_free_space() / GB:.1f} GB', throttle_key='disk-space', priority=5)
     raise InsufficientStorage(NOT_ENOUGH_DISK_SPACE)

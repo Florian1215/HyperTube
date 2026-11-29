@@ -10,7 +10,9 @@ from django.utils import timezone
 import libtorrent as lt
 from rest_framework.exceptions import APIException
 
-from config.errors import TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE
+from config.errors import DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, \
+    VIDEO_FILE_NOT_FOUND
+from config.notify import notify
 from config.settings import DOWNLOAD_RETENTION, TORRENT_DIR, TRANSCODE_URL
 from torrents.fetch import get_or_fetch_torrent
 from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentRequest
@@ -24,8 +26,20 @@ def set_status(torrent, stream_id, status, error=None):
 IN_PROGRESS = ['downloading', 'transcoding']
 
 
+# a download with no new data in this time is stopped: a torrent without seeders would wait forever
+STALL_TIMEOUT = 15 * 60
+
+
+class DownloadError(Exception):
+    """The download itself failed: no video in the torrent, an invalid .torrent, no data received."""
+
+
 class TranscodeError(Exception):
-    """The transcode server failed or could not be reached: its message is the one shown to the user."""
+    """The transcode server failed or could not be reached: its message is the one shown to the user,
+    its detail the whole error sent to ntfy."""
+    def __init__(self, message, detail=''):
+        super().__init__(message)
+        self.detail = detail
 
 
 def get_transcode_error(response):
@@ -69,20 +83,31 @@ def find_video_file(files, season_number=None, episode_number=None, complete=Fal
         else:
             videos = []
     if not videos:
-        raise RuntimeError('File not found')
+        raise DownloadError(VIDEO_FILE_NOT_FOUND)
     return max(videos, key=lambda f: f[2])
 
 
-def read_video(handle, info, video, path, torrent, stream_id):
+def read_video(handle, info, video, path, torrent, stream_id, state):
+    """The video, read while it downloads. A stalled download sets state['error'] before raising it:
+    requests may hide the exception of the body behind its own."""
     index, _, size = video
     offset = info.files().file_offset(index)
     piece_length = info.piece_length()
     position = 0
     last_update = 0
+    last_done = -1
+    last_progress = time.monotonic()
     while position < size:
         if time.monotonic() - last_update > 2:
             last_update = time.monotonic()
-            progress = handle.status().progress * 100
+            status = handle.status()
+            if status.total_wanted_done != last_done:
+                last_done = status.total_wanted_done
+                last_progress = last_update
+            elif last_update - last_progress > STALL_TIMEOUT:
+                state['error'] = DownloadError(DOWNLOAD_STALLED.format(minutes=STALL_TIMEOUT // 60))
+                raise state['error']
+            progress = status.progress * 100
             Torrent.objects.filter(id=torrent.id).update(progress=progress)
             print(f'Torrent {torrent.id}: {progress:.1f}%', flush=True)
         piece = (offset + position) // piece_length
@@ -109,6 +134,8 @@ def drop_unavailable_torrent(torrent, stream_id, download_dir):
     """The .torrent can't be downloaded anymore: it's removed so it isn't offered again,
     unless other downloads of the same pack are still kept."""
     print(f'Torrent {torrent.id}: not available on C411 anymore', flush=True)
+    notify('C411: torrent removed', f'{torrent.title} ({torrent.id})\nnot available for download anymore, removed from the list',
+           priority=3, tags=('wastebasket',))
     if torrent.downloaded.exclude(id=stream_id).exists():
         set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
         return
@@ -117,6 +144,7 @@ def drop_unavailable_torrent(torrent, stream_id, download_dir):
         torrent.delete()
     except FileDeletionError as exc:
         print(f'Torrent {torrent.id}: {exc}', flush=True)
+        notify('Files not deleted: removed torrent', f'{torrent.title} ({torrent.id})\n{exc}')
         set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
 
 
@@ -149,7 +177,10 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         # -----------------------------
         session = lt.session()
         session.listen_on(6881, 6891)
-        info = lt.torrent_info(str(torrent_path))
+        try:
+            info = lt.torrent_info(str(torrent_path))
+        except RuntimeError as exc:
+            raise DownloadError(INVALID_TORRENT_FILE.format(error=exc)) from exc
         storage = info.files()
         files = [(i, storage.file_path(i), storage.file_size(i)) for i in range(storage.num_files())]
         if torrent.is_complete_pack:
@@ -166,23 +197,43 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         # -----------------------------
         # 3. Télécharger et transcoder en parallèle
         # -----------------------------
+        state = {}
         try:
             res = requests.post(
                 f'{TRANSCODE_URL}/transcode',
                 params={'preferred_language': lang, 'torrent_id': stream_id},
-                data=read_video(handle, info, video, download_dir / video[1], torrent, stream_id),
+                data=read_video(handle, info, video, download_dir / video[1], torrent, stream_id, state),
             )
-        except (requests.ConnectionError, requests.Timeout) as exc:
-            raise TranscodeError(TRANSCODE_SERVER_UNREACHABLE) from exc
+        except Exception as exc:
+            if 'error' in state:
+                raise state['error'] from exc
+            if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+                raise TranscodeError(TRANSCODE_SERVER_UNREACHABLE, str(exc)) from exc
+            raise
         if not res.ok:
-            raise TranscodeError(get_transcode_error(res))
+            raise TranscodeError(get_transcode_error(res), f'HTTP {res.status_code}\n{res.text}')
         session.remove_torrent(handle)
         remove_source_video(torrent, stream_id, download_dir / video[1])
         set_status(torrent, stream_id, 'completed')
         DownloadMedia.objects.filter(id=stream_id).update(size=DownloadMedia(id=stream_id).compute_size())
     except Exception as exc:
         set_status(torrent, stream_id, 'error', str(exc))
+        notify_download_error(torrent, stream_id, exc)
         raise
+
+
+def notify_download_error(torrent, stream_id, exc):
+    """The failures of the transcode server and of the .torrent download from C411 are sent to ntfy."""
+    if isinstance(exc, TranscodeError):
+        if str(exc) == TRANSCODE_SERVER_UNREACHABLE:
+            # every download fails the same way while it's down: one alert is enough
+            notify('Transcode server down', f'{torrent.title} ({stream_id})\n{exc.detail}', throttle_key='transcode:down', priority=5)
+        else:
+            notify('Transcode error', f'{torrent.title} ({stream_id})\n{exc}\n\n{exc.detail}')
+    elif isinstance(exc, requests.RequestException):
+        notify('C411 error: .torrent download', f'{type(exc).__name__}: {exc}\n{torrent.title} ({torrent.id})', throttle_key='C411:torrent-download')
+    elif isinstance(exc, DownloadError):
+        notify('Download error', f'{torrent.title} ({stream_id})\n{exc}')
 
 
 @shared_task
@@ -193,6 +244,7 @@ def delete_expired_downloads():
             download.delete()
         except FileDeletionError as exc:
             print(f'Download {download.id}: expired, {exc}', flush=True)
+            notify('Files not deleted: expired download', f'{download} ({download.id})\n{exc}')
             continue
         print(f'Download {download.id}: expired, deleted', flush=True)
 
