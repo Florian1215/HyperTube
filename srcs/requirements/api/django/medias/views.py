@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from config.cache import is_requestable
-from config.errors import MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, TORRENT_NOT_REQUESTABLE
+from config.errors import MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, TORRENT_NOT_FOUND, TORRENT_NOT_REQUESTABLE
 from medias.context import LangHistoryContext
 from medias.fetch import get_media_collection, get_or_fetch_media, fetch_search, set_custom_backdrops
 from medias.models import Media
@@ -19,8 +19,9 @@ from medias.serializers import MediaDetailSerializer, MediaSerializer, MediaFeat
 from series.fetch import get_or_fetch_season
 from series.models import Episode
 from torrents.fetch import get_or_fetch_torrent, to_int
-from torrents.models import TorrentRequest
+from torrents.models import DefaultTorrent, Torrent, TorrentRequest
 from users.models import UserHistory, UserWatchlist
+from users.permissions import IsSiteAdmin
 
 
 class MediaApiView(LangHistoryContext, generics.RetrieveAPIView):
@@ -118,6 +119,14 @@ class MediaWatchlistApiView(generics.GenericAPIView):
         return Response({'in_watchlist': False})
 
 
+def get_default_target(media, params):
+    """A movie has one default torrent, a series one per episode."""
+    if media.type != 'series':
+        return {'media': media, 'season_number': None, 'episode_number': None}
+    return {'media': media, 'season_number': to_int(params.get('season_number')),
+            'episode_number': to_int(params.get('episode_number'))}
+
+
 class MediaTorrentsApiView(generics.ListAPIView):
     serializer_class = MediaTorrentSerializer
 
@@ -125,6 +134,35 @@ class MediaTorrentsApiView(generics.ListAPIView):
         params = self.request.query_params
         return get_or_fetch_torrent(self.request, **self.kwargs, season_number=params.get('season_number'),
                                     episode_number=params.get('episode_number'))
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        media = Media.objects.filter(tmdb_id=self.kwargs['media_id'], type=self.kwargs['type']).first()
+        default = None
+        if media is not None and (media.type != 'series' or self.request.query_params.get('episode_number') is not None):
+            default = DefaultTorrent.objects.filter(**get_default_target(media, self.request.query_params)).first()
+        context['default_torrent_id'] = default.torrent_id if default else None
+        return context
+
+
+class MediaDefaultTorrentApiView(generics.GenericAPIView):
+    permission_classes = [IsSiteAdmin]
+
+    def get_target(self):
+        media = get_or_fetch_media(self.request, self.kwargs['media_id'], self.kwargs['type'])
+        return get_default_target(media, self.request.query_params)
+
+    def put(self, request, *args, **kwargs):
+        target = self.get_target()
+        torrent = Torrent.objects.filter(id=request.data.get('torrent_id'), media=target['media']).first()
+        if torrent is None:
+            raise NotFound(TORRENT_NOT_FOUND)
+        DefaultTorrent.objects.update_or_create(**target, defaults={'torrent': torrent})
+        return Response({'torrent_id': torrent.id})
+
+    def delete(self, request, *args, **kwargs):
+        DefaultTorrent.objects.filter(**self.get_target()).delete()
+        return Response({'torrent_id': None})
 
 
 class MediaTorrentRequestApiView(generics.GenericAPIView):

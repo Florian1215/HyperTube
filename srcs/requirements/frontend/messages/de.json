@@ -116,7 +116,11 @@
       "chooseBackdrop": "Wählen Sie ein Hintergrundbild",
       "feature": "Diesen Film vorstellen"
     },
-    "commented": "Hat kommentiert"
+    "commented": "Hat kommentiert",
+    "startError": "Fehler: {error}",
+    "startErrorUnknown": "Ein unbekannter Fehler ist aufgetreten.",
+    "retryOtherTorrent": "Versuchen Sie es mit einem anderen Torrent erneut.",
+    "transcodeUnreachable": "Der Transcode-Server ist nicht verfügbar, bitte versuchen Sie es später erneut."
   },
   "people": {
     "cast": "Schauspieler",
@@ -291,7 +295,10 @@
       },
       "autoSelected": "Automatische Auswahl",
       "choose": "Auswählen",
-      "download": "Torrent herunterladen"
+      "download": "Torrent herunterladen",
+      "default": "Standard-Torrent",
+      "setDefault": "Als Standard-Torrent festlegen",
+      "removeDefault": "Standard-Torrent entfernen"
     }
   },
   "validationErrors": {

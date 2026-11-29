@@ -196,7 +196,8 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
     });
 }
 
-type tTorrentStream = {id: string, status: iTorrent["status"], stream: string};
+/** error: why the download failed, when its status is "error" */
+export type tTorrentStream = {id: string, status: iTorrent["status"], stream: string, error: string | null, error_code: "transcode_unreachable" | null};
 
 export function torrentStreaming(torrentId: string, episode_number?: number, season_number?: number) {
     return apiClient<tTorrentStream>(`torrents/${torrentId}/`, undefined, {method: "POST", body: JSON.stringify({episode_number, season_number})});
@@ -228,6 +229,16 @@ export function useTorrents(media?: iMedia, season_number?: number, episode_numb
         },
         media !== undefined && (!isSerie || season_number !== undefined)
     );
+}
+
+export function updateDefaultTorrent(media: Pick<iMedia, "id" | "type">, torrentId: string | null, season_number?: number, episode_number?: number) {
+    let endpoint = `${media.type}/${media.id}/torrents/default/`;
+
+    if (media.type === "series")
+        endpoint += `?season_number=${season_number}&episode_number=${episode_number}`;
+    if (torrentId === null)
+        return apiClient<{torrent_id: null}>(endpoint, undefined, {method: "DELETE"});
+    return apiClient<{torrent_id: string}>(endpoint, undefined, {method: "PUT", body: JSON.stringify({torrent_id: torrentId})});
 }
 
 type tTorrentRequest = {requested: boolean};

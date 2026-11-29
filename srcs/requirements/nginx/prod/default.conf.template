@@ -8,6 +8,14 @@ map $http_x_forwarded_proto $forwarded_proto {
     ''      $scheme;
 }
 
+# Caddy reaches nginx through the Docker Desktop gateway: trust the
+# X-Forwarded-For it sends so $remote_addr is the visitor's IP
+set_real_ip_from 192.168.65.0/24;
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 127.0.0.1;
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+
 server {
     listen ${HTTP_PORT};
     server_name _;

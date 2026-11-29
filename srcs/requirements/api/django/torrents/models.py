@@ -94,6 +94,23 @@ class DownloadMedia(models.Model):
         return sum(f.stat().st_size for f in stream_dir.rglob('*') if f.is_file())
 
 
+class DefaultTorrent(models.Model):
+    """The torrent chosen by an admin to replace the automatic selection of a movie or an episode."""
+    media = models.ForeignKey(Media, on_delete=models.CASCADE, related_name='default_torrents')
+    season_number = models.IntegerField(default=None, null=True)
+    episode_number = models.IntegerField(default=None, null=True)
+    torrent = models.ForeignKey(Torrent, on_delete=models.CASCADE, related_name='defaults')
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['media', 'season_number', 'episode_number'], nulls_distinct=False,
+                                    name='unique_default_torrent'),
+        ]
+
+    def __str__(self):
+        return f'{self.media} - {self.torrent}'
+
+
 class TorrentRequest(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='torrent_requests')
     media = models.ForeignKey(Media, on_delete=models.CASCADE, related_name='torrent_requests')

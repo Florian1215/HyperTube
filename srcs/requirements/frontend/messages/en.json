@@ -116,7 +116,11 @@
       "chooseBackdrop": "Choose a backdrop",
       "feature": "Feature this film"
     },
-    "commented": "Commented"
+    "commented": "Commented",
+    "startError": "Error: {error}",
+    "startErrorUnknown": "An unknown error occurred.",
+    "retryOtherTorrent": "Try again with another torrent.",
+    "transcodeUnreachable": "The transcode server is down, please try again later."
   },
   "people": {
     "cast": "Actor",
@@ -291,7 +295,10 @@
       },
       "autoSelected": "Automatic selection",
       "choose": "Select",
-      "download": "Download the torrent"
+      "download": "Download the torrent",
+      "default": "Default torrent",
+      "setDefault": "Set as default torrent",
+      "removeDefault": "Remove default torrent"
     }
   },
   "validationErrors": {

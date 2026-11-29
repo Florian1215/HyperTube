@@ -10,7 +10,7 @@ from django.utils import timezone
 import libtorrent as lt
 from rest_framework.exceptions import APIException
 
-from config.errors import TORRENT_NOT_FOUND
+from config.errors import TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE
 from config.settings import DOWNLOAD_RETENTION, TORRENT_DIR, TRANSCODE_URL
 from torrents.fetch import get_or_fetch_torrent
 from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentRequest
@@ -22,6 +22,22 @@ def set_status(torrent, stream_id, status, error=None):
 
 
 IN_PROGRESS = ['downloading', 'transcoding']
+
+
+class TranscodeError(Exception):
+    """The transcode server failed or could not be reached: its message is the one shown to the user."""
+
+
+def get_transcode_error(response):
+    """The error sent by the transcode server: the last line of an ffmpeg output says what went wrong."""
+    try:
+        error = str(response.json().get('error') or '')
+    except ValueError:
+        error = response.text
+    lines = [line.strip() for line in error.splitlines() if line.strip()]
+    if not lines:
+        return TRANSCODE_FAILED.format(error=f'HTTP {response.status_code}')
+    return TRANSCODE_FAILED.format(error=lines[-1][:300])
 
 
 def remove_source_video(torrent, stream_id, video_path):
@@ -150,12 +166,16 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         # -----------------------------
         # 3. Télécharger et transcoder en parallèle
         # -----------------------------
-        res = requests.post(
-            f'{TRANSCODE_URL}/transcode',
-            params={'preferred_language': lang, 'torrent_id': stream_id},
-            data=read_video(handle, info, video, download_dir / video[1], torrent, stream_id),
-        )
-        res.raise_for_status()
+        try:
+            res = requests.post(
+                f'{TRANSCODE_URL}/transcode',
+                params={'preferred_language': lang, 'torrent_id': stream_id},
+                data=read_video(handle, info, video, download_dir / video[1], torrent, stream_id),
+            )
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            raise TranscodeError(TRANSCODE_SERVER_UNREACHABLE) from exc
+        if not res.ok:
+            raise TranscodeError(get_transcode_error(res))
         session.remove_torrent(handle)
         remove_source_video(torrent, stream_id, download_dir / video[1])
         set_status(torrent, stream_id, 'completed')

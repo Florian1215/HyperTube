@@ -97,6 +97,7 @@ export interface iTorrent {
     created_at: string
     is_season_pack: boolean
     is_complete_pack: boolean
+    is_default: boolean
 }
 
 export interface iProgress {

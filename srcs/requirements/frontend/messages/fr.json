@@ -116,7 +116,11 @@
       "chooseBackdrop": "Choisir un arrière-plan",
       "feature": "Mettre en avant"
     },
-    "commented": "A commenté"
+    "commented": "A commenté",
+    "startError": "Erreur : {error}",
+    "startErrorUnknown": "Une erreur inconnue est survenue.",
+    "retryOtherTorrent": "Réessayez avec un autre torrent.",
+    "transcodeUnreachable": "Le serveur Transcode n'est pas disponible, veuillez réessayer plus tard."
   },
   "people": {
     "cast": "Acteur",
@@ -291,7 +295,10 @@
       },
       "autoSelected": "Sélection automatique",
       "choose": "Choisir",
-      "download": "Télécharger le torrent"
+      "download": "Télécharger le torrent",
+      "default": "Torrent par défaut",
+      "setDefault": "Définir comme torrent par défaut",
+      "removeDefault": "Retirer le torrent par défaut"
     }
   },
   "validationErrors": {

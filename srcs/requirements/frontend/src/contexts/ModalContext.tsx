@@ -19,6 +19,7 @@ export interface ModalState {
     torrents?: iTorrent[]
     bestTorrentId?: string
     setTorrentId?: (selectTorrentId: string) => void
+    setDefaultTorrent?: (torrentId: string | null) => Promise<boolean>
     noClose?: boolean
     reload?: () => void
     appId?: number

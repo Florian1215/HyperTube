@@ -2,7 +2,7 @@
 
 import React, {useEffect, useRef, useState} from "react";
 import {useParams, useSearchParams} from "next/navigation";
-import {torrentStreaming, torrentStreamStatus, updateTorrentRequest, useMedia, useTorrentRequest, useTorrents} from "@/services/medias.service";
+import {tTorrentStream, torrentStreaming, torrentStreamStatus, updateDefaultTorrent, updateTorrentRequest, useMedia, useTorrentRequest, useTorrents} from "@/services/medias.service";
 import useHandleError from "@/hooks/useHandleError";
 import MediaHero from "@/components/MediaHero";
 import getBestTorrent from "@/utils/getBestTorrent";
@@ -25,12 +25,22 @@ import MovieCollectionSection from "@/app/[type]/[id]/MovieCollectionSection";
 import {useSeason} from "@/services/series.service";
 import {iMovieDetails} from "@/types/movie";
 import useWatchlist from "@/hooks/useWatchlist";
-import {BookmarkIcon, PlayPauseIcon, StarIcon, TvIcon} from "@/components/Icons";
+import {BookmarkIcon, PlayPauseIcon, StarIcon, TorrentListIcon, TvIcon} from "@/components/Icons";
 import {useQueryClient} from "@tanstack/react-query";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
 
 const REQUESTABLE_DAYS = 365;
+
+/** The download failed: its detail, and its code when it's the same with every torrent. */
+class StreamError extends Error {
+    code: tTorrentStream["error_code"];
+
+    constructor(res: tTorrentStream) {
+        super(res.error ?? "");
+        this.code = res.error_code;
+    }
+}
 
 /** Episode images are stored small (w500): the hero takes the original size from TMDB. */
 function getFullSizeImage(url: string) {
@@ -60,11 +70,14 @@ export default function MediaPage() {
     const [streamPath, setStreamPath] = useState<string | undefined>();
     const {addNotification} = useNotification();
     const [errorStr, setError] = useState<undefined | string>();
+    // the stream could not be started: shown above the buttons, a click opens the torrent selection
+    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"]} | undefined>();
     const tError = useTranslations("notifications.error");
     const tSuccess = useTranslations("notifications.success");
     const locale = useLocale();
     const {openModal} = useModal();
     const t = useTranslations("media");
+    const tModal = useTranslations("modal.selectTorrent");
     const tMeta = useTranslations("meta");
     const meta = <PageMeta title={media?.title ?? tMeta("media", {type})} description={media ? (media.summary || tMeta("mediaDescription", {title: media.title})) : undefined}/>;
     const toggleWatchlist = useWatchlist();
@@ -100,7 +113,11 @@ export default function MediaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlEpisode?.season, urlEpisode?.episode, media]);
     const queryClient = useQueryClient();
-    const bestTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length);
+    // the torrents that failed to start for this movie / episode: the automatic selection picks another one
+    const [failedTorrents, setFailedTorrents] = useState<Record<string, string[]>>({});
+    const episodeKey = (s: number, e: number) => media?.type === "series" ? `${s}-${e}` : "movie";
+    const excludedIds = failedTorrents[episodeKey(watchedEpisode.season, watchedEpisode.episode)] ?? [];
+    const bestTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {excludedIds});
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
     const releaseDate = media?.type === "series" ? episodeDetails?.release_date : media?.release_date;
     const oldestRequestable = new Date();
@@ -173,7 +190,7 @@ export default function MediaPage() {
                     let res = await torrentStreaming(torrentId, episode, seasonNumber);
                     while (!cancelled && !(await fetch(`${API_URL}${res.stream}`)).ok) {
                         if (res.status === "error")
-                            throw new Error(res.status);
+                            throw new StreamError(res);
                         await new Promise((resolve) => setTimeout(resolve, 2000));
                         res = await torrentStreamStatus(torrentId, episode, seasonNumber);
                     }
@@ -184,10 +201,15 @@ export default function MediaPage() {
                 } catch (error) {
                     if (cancelled)
                         return;
-                    if (error instanceof ApiError)
-                        addNotification(error.message, "error");
-                    else
-                        addNotification(tError("unknown"), "error");
+                    // the detail of the error (API, download or transcode server), an empty one shows "unknown error"
+                    setStartError({message: error instanceof Error ? error.message : "", code: error instanceof StreamError ? error.code : null});
+                    // the transcode server is down: not the torrent's fault, it can be retried later
+                    if (error instanceof StreamError && error.code === "transcode_unreachable") {
+                        setTorrentId(undefined);
+                        return;
+                    }
+                    const key = episodeKey(watchedEpisode.season, watchedEpisode.episode);
+                    setFailedTorrents((failed) => ({...failed, [key]: [...(failed[key] ?? []).filter((id) => id !== torrentId), torrentId]}));
                     setTorrentId(undefined);
                     void queryClient.invalidateQueries({queryKey: ["torrents", media?.type ?? "", media?.id ?? ""]});
                 }
@@ -207,12 +229,14 @@ export default function MediaPage() {
         setTorrentId(undefined);
         setStreamPath(undefined);
         setError(undefined);
+        setStartError(undefined);
         setPreloadFollowing(false);
     }
 
     const startTorrent = (selectTorrentId: string) => {
         if (media?.type === "series")
             setSelectedEpisode(watchedEpisode);
+        setStartError(undefined);
         setTorrentId(selectTorrentId);
     }
 
@@ -237,9 +261,25 @@ export default function MediaPage() {
             addNotification(tError("torrentNotFound"), "error");
     }
 
+    const setDefaultTorrent = async (defaultTorrentId: string | null) => {
+        if (!media)
+            return false;
+        const isSerie = media.type === "series";
+        try {
+            await updateDefaultTorrent(media, defaultTorrentId, isSerie ? watchedEpisode.season : undefined, isSerie ? watchedEpisode.episode : undefined);
+            void queryClient.invalidateQueries({queryKey: ["torrents", media.type, media.id]});
+            return true;
+        } catch (error) {
+            addNotification(error instanceof ApiError ? error.message : tError("unknown"), "error");
+            return false;
+        }
+    }
+
     const handleRightClick = (e?: React.MouseEvent) => {
         e?.preventDefault();
-        openModal({type: "select-torrent", torrents: torrents?.results, bestTorrentId: bestTorrent?.id, setTorrentId: startTorrent});
+        const autoTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {useDefault: false, excludedIds});
+        openModal({type: "select-torrent", torrents: torrents?.results, bestTorrentId: autoTorrent?.id, setTorrentId: startTorrent,
+            setDefaultTorrent: hasPerm(user, "admin") ? setDefaultTorrent : undefined});
     };
 
     const toggleTorrentRequest = async () => {
@@ -287,16 +327,45 @@ export default function MediaPage() {
         } actionButton={() => {
             const className = "sm:my-2 xl:my-4 font-bold md:h-12";
             const classNameFlex = `${className} flex items-center gap-1 sm:gap-3.5`;
+            const selectTorrentClass = `${className} px-2! sm:px-3! flex items-center justify-center`;
+            const transcodeDown = startError?.code === "transcode_unreachable";
+            const errorButtonClass = "h-auto! py-1.5 sm:py-2 text-white! bg-red! enabled:hover:bg-red-hover!";
 
             if (startVideo || torrentId)
                 return undefined;
             return (<div className="relative flex flex-col z-30 items-center">
                 {media?.type === "series" && <EpisodeLabel season={watchedEpisode.season} episode={watchedEpisode.episode}/>}
+                {/* the banner always takes the width of the Watch, Feature and Watchlist buttons, even when some are hidden:
+                    an invisible copy of them gives the width, w-0 min-w-full keeps a long message from widening it */}
+                <div className="flex flex-col items-stretch">
+                {startError !== undefined && <>
+                    <div className="flex w-0 min-w-full mt-1">
+                        {/* the next torrent of the automatic selection: the failed ones are skipped */}
+                        {/* the transcode server is down: every torrent would fail the same way, nothing to click */}
+                        <Button variant="secondary" darkMode={false} onClick={transcodeDown ? undefined : (onClick ?? (() => handleRightClick()))}
+                                className={`flex-1 min-w-0 ${errorButtonClass} whitespace-normal! normal-case! font-medium flex flex-col items-center text-center text-xs! sm:text-sm! xl:text-base!`}>
+                            {transcodeDown ? <span>{t("transcodeUnreachable")}</span> : <>
+                                <span>{t("startError", {error: startError.message || t("startErrorUnknown")})}</span>
+                                <span>{t("retryOtherTorrent")}</span>
+                            </>}
+                        </Button>
+                    </div>
+                    <div aria-hidden={true} className="invisible h-0 overflow-hidden flex gap-2">
+                        <Button className={classNameFlex}><PlayPauseIcon size={20} className="size-3.5 sm:size-5"/><span>{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
+                        {!transcodeDown && <Button className={selectTorrentClass}><TorrentListIcon size={20} className="size-4 sm:size-5"/></Button>}
+                        <Button className={`${className} px-2! sm:px-4!`}><span className="hidden sm:block">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19}/></span></Button>
+                        <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden sm:block">{t("watchlist")}</span></Button>
+                    </div>
+                </>}
                 <div className="flex gap-2 justify-center my-1">
                     <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={20} className="size-3.5 sm:size-5" color={onClick ? "black" : "gray"}/><span>{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
+                    {startError !== undefined && !transcodeDown && <Button variant="secondary" darkMode={false} className={selectTorrentClass} onClick={() => handleRightClick()}>
+                        <span title={tModal("title")}><TorrentListIcon size={20} className="size-4 sm:size-5"/></span>
+                    </Button>}
                     {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden sm:block">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19} color="black"/></span></Button>}
                     {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden sm:block">{t("watchlist")}</span></Button>}
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block">{t("castToTv")}</span></Button>}
+                </div>
                 </div>
                 {unavailable && (requestable || torrentRequest?.requested) && <SmallText italic={false} className="mb-0 sm:mb-2 text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}

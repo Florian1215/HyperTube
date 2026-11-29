@@ -7,7 +7,7 @@ import {useTranslations} from "next-intl";
 import {iTorrent} from "@/types/media";
 import Button from "@/components/ui/Button/Button";
 import Pagination from "@/components/ui/Pagination";
-import {DownloadIcon, SortIcon} from "@/components/Icons";
+import {DownloadIcon, SortIcon, StarIcon} from "@/components/Icons";
 import IconButton from "@/components/ui/Button/IconButton";
 import {API_URL} from "@/services/apiClient";
 import {tT} from "@/types/utils";
@@ -29,6 +29,18 @@ export default function SelectTorrentModal() {
     }, [activeModal.torrents]);
 
     const bestTorrentId = activeModal.bestTorrentId;
+    const setDefaultTorrent = activeModal.setDefaultTorrent;
+    // the modal stays mounted: a choice made here only applies to the list it was made on
+    const [defaultChoice, setDefaultChoice] = useState<{torrents: iTorrent[], id: string | null}>();
+    const defaultId = defaultChoice?.torrents === torrents ? defaultChoice.id : (torrents.find((torrent) => torrent.is_default)?.id ?? null);
+
+    const toggleDefault = async (torrentId: string) => {
+        if (!setDefaultTorrent)
+            return;
+        const newId = defaultId === torrentId ? null : torrentId;
+        if (await setDefaultTorrent(newId))
+            setDefaultChoice({torrents, id: newId});
+    };
 
     const totalPage = useMemo(() => {
         return Math.ceil(torrents.length / itemPerPage);
@@ -84,6 +96,7 @@ export default function SelectTorrentModal() {
                 <table className="w-full text-sm">
                     <thead>
                     <tr>
+                        {setDefaultTorrent && <th/>}
                         {renderHeader("title", t("columns.title"))}
                         {renderHeader("status", t("columns.status"))}
                         {renderHeader("quality", t("columns.quality"))}
@@ -96,7 +109,9 @@ export default function SelectTorrentModal() {
 
                     <tbody>
                     {sortedTorrents.slice((index - 1) * itemPerPage, (index - 1) * itemPerPage + itemPerPage).map((torrent) => (
-                        <TorrentRow key={torrent.id} torrent={torrent} setTorrentId={activeModal.setTorrentId} closeModal={closeModal} t={t} autoSelected={torrent.id === bestTorrentId}/>
+                        <TorrentRow key={torrent.id} torrent={torrent} setTorrentId={activeModal.setTorrentId} closeModal={closeModal} t={t}
+                                    autoSelected={!defaultId && torrent.id === bestTorrentId} isDefault={torrent.id === defaultId}
+                                    toggleDefault={setDefaultTorrent ? () => void toggleDefault(torrent.id) : undefined}/>
                     ))}
                     </tbody>
                 </table>
@@ -105,13 +120,18 @@ export default function SelectTorrentModal() {
     </ModalLayout>);
 }
 
-function TorrentRow({torrent, setTorrentId, closeModal, t, autoSelected}: {torrent: iTorrent; setTorrentId?: (id: string) => void; closeModal: () => void; t: tT, autoSelected: boolean}) {
+function TorrentRow({torrent, setTorrentId, closeModal, t, autoSelected, isDefault, toggleDefault}: {torrent: iTorrent; setTorrentId?: (id: string) => void; closeModal: () => void; t: tT, autoSelected: boolean, isDefault: boolean, toggleDefault?: () => void}) {
     const className = "p-1 sm:px-3 sm:py-2 text-xs sm:text-sm whitespace-nowrap";
 
     return (<tr className={"border-t border-gray"}>
+        {toggleDefault && <td className={`${className} w-px`}>
+            <IconButton accent={true} className="flex items-center" title={t(isDefault ? "removeDefault" : "setDefault")} onClick={toggleDefault}>
+                <StarIcon size={20} color="current" filled={isDefault}/>
+            </IconButton>
+        </td>}
         <td className={`${className} max-w-60 sm:max-w-96`} title={torrent.title}>
             <p className="truncate">{torrent.title}</p>
-            {autoSelected && <p className="text-xs font-normal text-gray">{t("autoSelected")}</p>}
+            {(isDefault || autoSelected) && <p className="text-xs font-normal text-gray">{t(isDefault ? "default" : "autoSelected")}</p>}
         </td>
         <td className={className}>{torrent.status}</td>
         <td className={`${className} text-center`}>{torrent.quality}</td>

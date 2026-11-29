@@ -8,12 +8,20 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from config import settings
-from config.errors import TORRENT_NOT_FOUND
+from config.errors import TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
 from config.exceptions import external_service
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent
 from torrents.storage import ensure_disk_space
 from torrents.tasks import download_and_transcode
+
+
+def is_transcode_unreachable(error):
+    """The transcode server was down: also the raw connection errors saved before they had their own message."""
+    if not error:
+        return False
+    return error == TRANSCODE_SERVER_UNREACHABLE or (
+        '/transcode' in error and ('Connection refused' in error or 'Failed to establish a new connection' in error))
 
 
 class TorrentsApiView(APIView):
@@ -33,22 +41,25 @@ class TorrentsApiView(APIView):
         return None, None
 
     @staticmethod
-    def get_response(torrent, stream_id, download_status, code):
+    def get_response(torrent, stream_id, download_status, code, error=None):
         return Response({
             'id': torrent.id,
             'status': download_status,
             'stream': f'stream/{stream_id}/stream.m3u8',
+            # why the download failed, shown to the user
+            'error': error if download_status == 'error' else None,
+            # an error that is the same with every torrent: retrying with another one is useless
+            'error_code': 'transcode_unreachable' if download_status == 'error' and is_transcode_unreachable(error) else None,
         }, status=code)
 
     def get(self, request, *args, **kwargs):
         torrent = self.get_object()
         season_number, episode_number = self.get_episode(torrent, request.query_params)
         stream_id = torrent.get_stream_id(episode_number, season_number)
-        try:
-            download_status = DownloadMedia.objects.get(id=stream_id).status
-        except DownloadMedia.DoesNotExist:
-            download_status = 'not-downloaded'
-        return self.get_response(torrent, stream_id, download_status, status.HTTP_200_OK)
+        download = DownloadMedia.objects.filter(id=stream_id).first()
+        if download is None:
+            return self.get_response(torrent, stream_id, 'not-downloaded', status.HTTP_200_OK)
+        return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error)
 
     def post(self, request, *args, **kwargs):
         torrent = self.get_object()
