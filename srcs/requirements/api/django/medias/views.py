@@ -13,7 +13,7 @@ from medias.context import LangHistoryContext
 from medias.fetch import get_media_collection, get_or_fetch_media, fetch_search, set_custom_backdrops
 from medias.models import Media
 from medias.pagination import TMDBPagination
-from medias.permissions import CanRecommendMedia
+from medias.permissions import CanRecommendMedia, CanSetDefaultTorrent
 from medias.serializers import MediaDetailSerializer, MediaSerializer, MediaFeatureSerializer, MediaProgressSerializer, \
     MediaTorrentSerializer, MediaDirectStreamSerializer, CollectionPartSerializer
 from series.fetch import get_or_fetch_season
@@ -21,7 +21,6 @@ from series.models import Episode
 from torrents.fetch import get_or_fetch_torrent, to_int
 from torrents.models import DefaultTorrent, Torrent, TorrentRequest
 from users.models import UserHistory, UserWatchlist
-from users.permissions import IsSiteAdmin
 
 
 class MediaApiView(LangHistoryContext, generics.RetrieveAPIView):
@@ -146,7 +145,8 @@ class MediaTorrentsApiView(generics.ListAPIView):
 
 
 class MediaDefaultTorrentApiView(generics.GenericAPIView):
-    permission_classes = [IsSiteAdmin]
+    # the superusers have every permission
+    permission_classes = [CanSetDefaultTorrent]
 
     def get_target(self):
         media = get_or_fetch_media(self.request, self.kwargs['media_id'], self.kwargs['type'])

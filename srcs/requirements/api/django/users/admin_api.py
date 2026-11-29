@@ -93,6 +93,7 @@ class AdminUserSerializer(UserSerializer):
     is_active = serializers.BooleanField()
     is_admin = serializers.SerializerMethodField()
     can_feature = serializers.SerializerMethodField()
+    can_set_default_torrent = serializers.SerializerMethodField()
     last_login = serializers.DateTimeField()
     movies_watched = serializers.IntegerField()
     episodes_watched = serializers.IntegerField()
@@ -103,7 +104,7 @@ class AdminUserSerializer(UserSerializer):
     last_activity = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
-        fields = UserSerializer.Meta.fields + ['email', 'is_active', 'is_admin', 'can_feature', 'last_login', 'movies_watched',
+        fields = UserSerializer.Meta.fields + ['email', 'is_active', 'is_admin', 'can_feature', 'can_set_default_torrent', 'last_login', 'movies_watched',
                                                'episodes_watched', 'watchlist_count', 'following_count',
                                                'followers_count', 'downloads_count', 'last_activity']
 
@@ -115,6 +116,11 @@ class AdminUserSerializer(UserSerializer):
     def get_can_feature(obj):
         """Can put a media forward on the home page (the admins can too)."""
         return obj.is_active and obj.has_perm('medias.can_recommend_medias')
+
+    @staticmethod
+    def get_can_set_default_torrent(obj):
+        """Can choose the torrent played by default (the admins can too)."""
+        return obj.is_active and obj.has_perm('torrents.can_set_default_torrent')
 
     def get_last_activity(self, obj):
         history = self.context['last_activity'].get(obj.id)

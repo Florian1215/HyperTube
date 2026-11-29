@@ -392,6 +392,7 @@
     "lastActivity": "Dernière activité",
     "admin": "Admin",
     "canFeature": "Peut mettre en avant",
+    "canSetDefaultTorrent": "Peut choisir les torrents par défaut",
     "inactive": "Inactif",
     "lastLogin": "Dernière connexion {date}",
     "neverLoggedIn": "Jamais connecté",

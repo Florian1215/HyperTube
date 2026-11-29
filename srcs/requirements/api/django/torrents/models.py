@@ -106,6 +106,9 @@ class DefaultTorrent(models.Model):
             models.UniqueConstraint(fields=['media', 'season_number', 'episode_number'], nulls_distinct=False,
                                     name='unique_default_torrent'),
         ]
+        permissions = [
+            ('can_set_default_torrent', 'Can choose the default torrent of a movie or an episode'),
+        ]
 
     def __str__(self):
         return f'{self.media} - {self.torrent}'

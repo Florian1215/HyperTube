@@ -33,6 +33,7 @@ export interface iAdminUser extends iUser {
     is_active: boolean
     is_admin: boolean
     can_feature: boolean
+    can_set_default_torrent: boolean
     last_login: string | null
     movies_watched: number
     episodes_watched: number

@@ -279,7 +279,7 @@ export default function MediaPage() {
         e?.preventDefault();
         const autoTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {useDefault: false, excludedIds});
         openModal({type: "select-torrent", torrents: torrents?.results, bestTorrentId: autoTorrent?.id, setTorrentId: startTorrent,
-            setDefaultTorrent: hasPerm(user, "admin") ? setDefaultTorrent : undefined});
+            setDefaultTorrent: hasPerm(user, "torrents.can_set_default_torrent") ? setDefaultTorrent : undefined});
     };
 
     const toggleTorrentRequest = async () => {

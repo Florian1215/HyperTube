@@ -38,6 +38,7 @@ function UserRow({user}: {user: iAdminUser}) {
                 <div className="flex flex-wrap gap-x-2 gap-y-1 items-center">
                     {user.is_admin && <span className="text-xs uppercase text-gray">{t("admin")}</span>}
                     {user.can_feature && !user.is_admin && <span className="text-xs uppercase text-gray">{t("canFeature")}</span>}
+                    {user.can_set_default_torrent && !user.is_admin && <span className="text-xs uppercase text-gray">{t("canSetDefaultTorrent")}</span>}
                     {!user.is_active && <span className="rounded-xs px-1.5 text-xs uppercase font-semibold bg-red text-black">{t("inactive")}</span>}
                 </div>
             </div>
