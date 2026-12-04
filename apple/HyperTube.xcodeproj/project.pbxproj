@@ -9,7 +9,6 @@
 /* Begin PBXFileReference section */
 		4E7A10000000000000000001 /* HyperTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HyperTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4E7A10000000000000000002 /* HyperTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HyperTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4E7A10000000000000000003 /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
 		4E7A10000000000000000004 /* HyperTube-Mac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "HyperTube-Mac.entitlements"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -72,7 +71,6 @@
 		4E7A1000000000000000000A /* Config */ = {
 			isa = PBXGroup;
 			children = (
-				4E7A10000000000000000003 /* Info-Debug.plist */,
 				4E7A10000000000000000004 /* HyperTube-Mac.entitlements */,
 			);
 			path = Config;
@@ -255,7 +253,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/Info-Debug.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = HyperTube;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -313,7 +310,6 @@
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/Info-Debug.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = HyperTube;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";

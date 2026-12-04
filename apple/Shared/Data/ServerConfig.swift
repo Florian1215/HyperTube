@@ -1,18 +1,15 @@
 import Foundation
 
 enum ServerConfig {
-    /// The debug builds talk to a local server, the release to the production.
-    /// A launch argument overrides it for a run (scheme > Run > Arguments): `-serverURL http://192.168.1.30:8080`
+    static let defaultServerURL = "https://hypertube.bajeanno.com"
+
+    /// Every build talks to the production. A launch argument (scheme > Run > Arguments: `-serverURL https://...`) or
+    /// the settings of the Mac app override it
     static let serverURL: String = {
         if let custom = UserDefaults.standard.string(forKey: "serverURL"), !custom.isEmpty {
             return custom.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         }
-        #if DEBUG
-        // The simulator reaches the Mac on localhost, use the LAN IP of the Mac for a real Apple TV
-        return "http://localhost:8080"
-        #else
-        return "https://hypertube.bajeanno.com"
-        #endif
+        return defaultServerURL
     }()
 
     static let apiURL = serverURL + "/api/v1/"

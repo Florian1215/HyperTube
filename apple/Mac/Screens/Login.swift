@@ -127,7 +127,7 @@ private struct GeneralSettings: View {
             }
             .pickerStyle(.inline)
             Section {
-                TextField(L("mac_server"), text: $server, prompt: Text(defaultServer))
+                TextField(L("mac_server"), text: $server, prompt: Text(ServerConfig.defaultServerURL))
                     .textContentType(.URL)
                     .autocorrectionDisabled()
             } footer: {
@@ -135,14 +135,6 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    private var defaultServer: String {
-        #if DEBUG
-        "http://localhost:8080"
-        #else
-        "https://hypertube.bajeanno.com"
-        #endif
     }
 }
 

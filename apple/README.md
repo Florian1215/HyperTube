@@ -12,13 +12,12 @@ One Xcode project, two targets sharing the API, the accounts, the models of the 
 
 1. Open `HyperTube.xcodeproj` in Xcode 26 or later.
 2. In each target > Signing & Capabilities, choose your team (bundle ids `com.hypertube.tv` and `com.hypertube.mac`).
-3. Start HyperTube (`make` at the root of the repo), choose the scheme `HyperTube TV` (Apple TV simulator, or an Apple TV
+3. Choose the scheme `HyperTube TV` (Apple TV simulator, or an Apple TV
    paired with Xcode in Window > Devices and Simulators) or `HyperTube Mac` (My Mac) and run.
 
-The debug builds talk to `http://localhost:8080` (the Mac itself, or seen from the simulator) over plain http
-(`Config/Info-Debug.plist` allows it), the release to the production `https://hypertube.bajeanno.com` over https only
-(`Data/ServerConfig.swift`). For a real Apple TV in debug, give the LAN IP of the Mac as a launch argument
-(Product > Scheme > Edit Scheme > Run > Arguments): `-serverURL http://192.168.1.30:8080`.
+Debug and release builds both talk to the production, `https://hypertube.bajeanno.com`, over https only
+(`Shared/Data/ServerConfig.swift`). To use another server for a run, give it as a launch argument
+(Product > Scheme > Edit Scheme > Run > Arguments): `-serverURL https://...`, or in the settings of the Mac app.
 
 From the command line:
 
@@ -41,7 +40,7 @@ nothing to add in Xcode.
 | `Shared/Resources/` | FT Calhern, and `Localizable.xcstrings`: English, French and German, generated from the `strings.xml` of the Android TV app (same keys) |
 | `TV/` | The views of the Apple TV: glass components and focus styles, one file per page, `AVPlayerViewController` |
 | `Mac/` | The views of the Mac: window, sidebar, menus, settings, one file per page, `AVPlayerView` |
-| `Config/` | `Info-Debug.plist` (plain http in debug) and the sandbox of the Mac app (network client only) |
+| `Config/` | The sandbox of the Mac app (network client only) |
 
 ## Mac
 
