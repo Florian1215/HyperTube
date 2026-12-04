@@ -2,7 +2,7 @@ import React, {useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {useQueryClient} from "@tanstack/react-query";
 import {deleteAdminDownload, useAdminDownloads} from "@/services/admin.service";
-import useModal from "@/contexts/ModalContext";
+import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
 import {iAdminDownload, tDownloadStatus} from "@/types/admin";
 import computeTotalPage from "@/utils/computeTotalPage";
@@ -38,17 +38,22 @@ export default function AdminDownloads() {
 function DownloadRow({download}: {download: iAdminDownload}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
-    const {openModal} = useModal();
+    const {execute} = useApiMutation();
     const queryClient = useQueryClient();
+    const [deleting, setDeleting] = useState(false);
     const {media} = download;
 
-    // on failure (files that cannot be removed) the error is shown by the modal and the download stays in the list
-    const handleDelete = () => openModal({type: "delete-confirmation", deleteObjId: download.id, deleteFunc: async () => {
-        await deleteAdminDownload(locale, download.id);
-        removeQuery(queryClient, ["admin-downloads"], download.id);
-        await queryClient.invalidateQueries({queryKey: ["admin-downloads"]});
-        await queryClient.invalidateQueries({queryKey: ["admin-users"]});
-    }});
+    // deleted right away, without confirmation; on failure (files that cannot be removed) a notification shows the error and the download stays in the list
+    const handleDelete = async () => {
+        setDeleting(true);
+        await execute(async () => {
+            await deleteAdminDownload(locale, download.id);
+            removeQuery(queryClient, ["admin-downloads"], download.id);
+            await queryClient.invalidateQueries({queryKey: ["admin-downloads"]});
+            await queryClient.invalidateQueries({queryKey: ["admin-users"]});
+        });
+        setDeleting(false);
+    };
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
 
@@ -72,7 +77,7 @@ function DownloadRow({download}: {download: iAdminDownload}) {
             {download.error && <p className="text-xs text-red mt-1 line-clamp-2 break-all" title={download.error}>{download.error}</p>}
         </AdminCell>
         <AdminCell className="w-0">
-            <IconButton onClick={handleDelete} hoverColor="red" title={t("deleteDownload")}>
+            <IconButton onClick={handleDelete} disabled={deleting} hoverColor="red" title={t("deleteDownload")}>
                 <TrashIcon color="current"/>
             </IconButton>
         </AdminCell>
