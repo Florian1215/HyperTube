@@ -168,8 +168,8 @@ function AccountSection() {
     const handleDeleteAccount = () => {
         if (!user)
             return;
-        openModal({type: "delete-confirmation", deleteObjId: user.id, deleteFunc: async (userId: number) => {
-            await deleteUser(locale, userId);
+        openModal({type: "delete-confirmation", deleteObjId: user.id, deleteFunc: async () => {
+            await deleteUser(locale, user.id);
             logout();
         }});
     };

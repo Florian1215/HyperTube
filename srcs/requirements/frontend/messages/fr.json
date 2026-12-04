@@ -377,6 +377,7 @@
       "completed": "Terminé",
       "error": "Erreur"
     },
+    "deleteDownload": "Supprimer le téléchargement",
     "noDownloads": "Aucun téléchargement.",
     "media": "Média",
     "requestedBy": "Demandé par",

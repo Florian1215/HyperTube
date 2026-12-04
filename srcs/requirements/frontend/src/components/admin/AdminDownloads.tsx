@@ -1,10 +1,15 @@
 import React, {useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
-import {useAdminDownloads} from "@/services/admin.service";
+import {useQueryClient} from "@tanstack/react-query";
+import {deleteAdminDownload, useAdminDownloads} from "@/services/admin.service";
+import useModal from "@/contexts/ModalContext";
+import {removeQuery} from "@/hooks/useApiQuery";
 import {iAdminDownload, tDownloadStatus} from "@/types/admin";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
+import IconButton from "@/components/ui/Button/IconButton";
+import {TrashIcon} from "@/components/Icons";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
 
 const STATUS_CLASSNAMES: Record<tDownloadStatus, string> = {
@@ -24,7 +29,7 @@ export default function AdminDownloads() {
     if (downloads && downloads.results.length === 0)
         return (<SmallText>{t("noDownloads")}</SmallText>);
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
-        <AdminTable loading={!downloads} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status")]}>
+        <AdminTable loading={!downloads} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status"), ""]}>
             {downloads?.results.map((download) => <DownloadRow key={download.id} download={download}/>)}
         </AdminTable>
     </Pagination>);
@@ -33,7 +38,17 @@ export default function AdminDownloads() {
 function DownloadRow({download}: {download: iAdminDownload}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
+    const {openModal} = useModal();
+    const queryClient = useQueryClient();
     const {media} = download;
+
+    // on failure (files that cannot be removed) the error is shown by the modal and the download stays in the list
+    const handleDelete = () => openModal({type: "delete-confirmation", deleteObjId: download.id, deleteFunc: async () => {
+        await deleteAdminDownload(locale, download.id);
+        removeQuery(queryClient, ["admin-downloads"], download.id);
+        await queryClient.invalidateQueries({queryKey: ["admin-downloads"]});
+        await queryClient.invalidateQueries({queryKey: ["admin-users"]});
+    }});
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
 
@@ -55,6 +70,11 @@ function DownloadRow({download}: {download: iAdminDownload}) {
                 {t(`statuses.${download.status}`)}{download.status === "downloading" ? ` ${Math.round(download.progress)}%` : ""}
             </span>
             {download.error && <p className="text-xs text-red mt-1 line-clamp-2 break-all" title={download.error}>{download.error}</p>}
+        </AdminCell>
+        <AdminCell className="w-0">
+            <IconButton onClick={handleDelete} hoverColor="red" title={t("deleteDownload")}>
+                <TrashIcon color="current"/>
+            </IconButton>
         </AdminCell>
     </AdminRow>);
 }

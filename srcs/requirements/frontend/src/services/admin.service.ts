@@ -11,6 +11,13 @@ export function useAdminDownloads(page: number, enabled = true) {
     );
 }
 
+/** Deletes the download and its files; an error is returned when the files cannot be removed (the download is kept). */
+export function deleteAdminDownload(locale: string, downloadId: string) {
+    // the ids of the episodes of a season pack contain slashes, kept as path segments
+    const path = downloadId.split("/").map(encodeURIComponent).join("/");
+    return apiClient<void>(`admin-panel/downloads/${path}/`, locale, {method: "DELETE"});
+}
+
 export function useAdminUsers(page: number, enabled = true) {
     return useApiQuery(
         ["admin-users", page],

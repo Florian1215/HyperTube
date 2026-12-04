@@ -13,8 +13,8 @@ export interface ModalState {
     genres?: number[];
     filterGenre?: [filterGenre: iGenre[], handleFilterGenre: (newGenres: iGenre[]) => void];
     setFilterGenre?: Dispatch<SetStateAction<iGenre[]>>
-    deleteObjId?: number
-    deleteFunc?: (objId: number) => Promise<void>;
+    deleteObjId?: number | string
+    deleteFunc?: (objId: number | string) => Promise<void>;
     token?: string
     torrents?: iTorrent[]
     bestTorrentId?: string

@@ -1,11 +1,13 @@
-"""Read-only admin pages of the site (downloads and users), the equivalent of the Django admin lists."""
+"""Admin pages of the site (downloads and users), the equivalent of the Django admin lists."""
 import re
 
+from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils.translation import get_language_from_request
-from rest_framework import generics, serializers
+from rest_framework import generics, serializers, status
+from rest_framework.response import Response
 
-from torrents.models import DownloadMedia
+from torrents.models import DownloadMedia, FileDeletionError
 from users.models import User, UserHistory
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
@@ -86,6 +88,22 @@ class AdminDownloadsApiView(generics.ListAPIView):
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2]}
+
+
+class AdminDownloadDeleteApiView(generics.DestroyAPIView):
+    """Deletes a download and its files, like the Django admin.
+
+    The delete signal raises inside the transaction when the files cannot be removed: the row is then kept.
+    """
+    permission_classes = [IsSiteAdmin]
+    queryset = DownloadMedia.objects.all()
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            with transaction.atomic():
+                return super().destroy(request, *args, **kwargs)
+        except FileDeletionError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
 
 
 class AdminUserSerializer(UserSerializer):

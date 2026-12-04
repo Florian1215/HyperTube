@@ -19,7 +19,7 @@ export default function DeleteConfirmationModal() {
         <div className="flex gap-2 w-full">
             <Button className="w-full" onClick={async () => {
                 if (activeModal.deleteFunc && activeModal.deleteObjId)
-                    await execute(() => activeModal.deleteFunc!(activeModal.deleteObjId ?? 0));
+                    await execute(() => activeModal.deleteFunc!(activeModal.deleteObjId!));
                 closeModal();
             }}>{t("confirm")}</Button>
             <Button variant="secondary" className="w-full" onClick={closeModal}>{t("cancel")}</Button>
