@@ -25,8 +25,15 @@ export default function AdminDownloads() {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");
     const {data: downloads} = useAdminDownloads(index);
+    // the last page that still has downloads: the count is lowered right away when one is deleted
+    const lastPage = downloads ? Math.max(1, Math.ceil(downloads.count / downloads.per_page)) : index;
+    const outOfRange = index > lastPage;
 
-    if (downloads && downloads.results.length === 0)
+    // every download of the current page was deleted: go back to the last page that still has some
+    if (outOfRange)
+        setIndex(lastPage);
+
+    if (downloads && downloads.results.length === 0 && !outOfRange)
         return (<SmallText>{t("noDownloads")}</SmallText>);
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
         <AdminTable loading={!downloads} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status"), ""]}>
