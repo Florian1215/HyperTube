@@ -47,7 +47,8 @@ def get_transcode_error(response):
     try:
         error = str(response.json().get('error') or '')
     except ValueError:
-        error = response.text
+        # not JSON: an HTML error page, of Flask or of a proxy, whose text is kept without its tags
+        error = re.sub(r'<[^>]+>', ' ', response.text)
     lines = [line.strip() for line in error.splitlines() if line.strip()]
     if not lines:
         return TRANSCODE_FAILED.format(error=f'HTTP {response.status_code}')
