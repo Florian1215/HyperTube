@@ -88,7 +88,8 @@ def find_video_file(files, season_number=None, episode_number=None, complete=Fal
 
 
 def read_video(handle, info, video, path, torrent, stream_id, state):
-    """The video, read while it downloads. A stalled download sets state['error'] before raising it:
+    """The video, read while it downloads. A stalled download (a missing piece waited for, with no data
+    received nor read for STALL_TIMEOUT) sets state['error'] before raising it:
     requests may hide the exception of the body behind its own."""
     index, _, size = video
     offset = info.files().file_offset(index)
@@ -122,6 +123,8 @@ def read_video(handle, info, video, path, torrent, stream_id, state):
             continue
         yield data
         position = end
+        # the transcoder reads at ffmpeg's pace: a slow transcode of a finished download isn't a stall
+        last_progress = time.monotonic()
     Torrent.objects.filter(id=torrent.id).update(progress=100)
     set_status(torrent, stream_id, 'transcoding')
 
