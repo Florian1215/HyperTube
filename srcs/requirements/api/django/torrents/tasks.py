@@ -13,9 +13,11 @@ from rest_framework.exceptions import APIException
 from config.errors import DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, \
     VIDEO_FILE_NOT_FOUND
 from config.notify import notify
-from config.settings import DOWNLOAD_RETENTION, TORRENT_DIR, TRANSCODE_URL
-from torrents.fetch import get_or_fetch_torrent
-from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentRequest
+from config.settings import DOWNLOAD_RETENTION, STREAM_DIR, TORRENT_DIR, TRANSCODE_URL
+from torrents.fetch import fetch_torrents, get_or_fetch_torrent
+from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentReplacement, TorrentRequest
+from torrents.selection import get_best_torrent
+from torrents.storage import ensure_disk_space
 
 
 def set_status(torrent, stream_id, status, error=None):
@@ -134,14 +136,22 @@ def read_video(handle, info, video, path, torrent, stream_id, state):
 UNAVAILABLE_STATUSES = (403, 404, 410)
 
 
-def drop_unavailable_torrent(torrent, stream_id, download_dir):
+# an expired torrent is replaced at most this many times in a row: C411 refusing every .torrent isn't an expiry
+MAX_REPLACEMENTS = 3
+
+
+def drop_unavailable_torrent(torrent, stream_id, download_dir, replaced=False):
     """The .torrent can't be downloaded anymore: it's removed so it isn't offered again,
-    unless other downloads of the same pack are still kept."""
+    unless other downloads of the same pack are still kept. Its download is removed too once replaced,
+    else it shows TORRENT_NOT_FOUND."""
     print(f'Torrent {torrent.id}: not available on C411 anymore', flush=True)
-    notify('C411: torrent removed', f'{torrent.title} ({torrent.id})\nnot available for download anymore, removed from the list',
-           priority=3, tags=('wastebasket',))
+    notify('C411: torrent removed', f'{torrent.title} ({torrent.id})\nnot available for download anymore, '
+           + ('replaced by another torrent' if replaced else 'removed from the list'), priority=3, tags=('wastebasket',))
     if torrent.downloaded.exclude(id=stream_id).exists():
-        set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
+        if replaced:
+            delete_download(stream_id)
+        else:
+            set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
         return
     shutil.rmtree(download_dir, ignore_errors=True)
     try:
@@ -149,11 +159,83 @@ def drop_unavailable_torrent(torrent, stream_id, download_dir):
     except FileDeletionError as exc:
         print(f'Torrent {torrent.id}: {exc}', flush=True)
         notify('Files not deleted: removed torrent', f'{torrent.title} ({torrent.id})\n{exc}')
-        set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
+        if not replaced:
+            set_status(torrent, stream_id, 'error', TORRENT_NOT_FOUND)
+
+
+def delete_download(stream_id):
+    try:
+        DownloadMedia.objects.filter(id=stream_id).delete()
+    except FileDeletionError as exc:
+        print(f'Download {stream_id}: {exc}', flush=True)
+
+
+def find_replacement(torrent, season_number=None, episode_number=None):
+    """The torrent the automatic selection picks once the expired one is gone, from a fresh C411 search."""
+    media = torrent.media
+    try:
+        # the list is searched again: the other torrents found with the expired one may have expired too
+        fetch_torrents(media, season_number if media.type == 'series' else None)
+    except APIException as exc:
+        print(f'Torrent {torrent.id}: search of a replacement, {exc}', flush=True)
+    try:
+        torrents = get_or_fetch_torrent(HttpRequest(), media.tmdb_id, media.type, season_number, episode_number)
+    except APIException as exc:
+        print(f'Torrent {torrent.id}: search of a replacement, {exc}', flush=True)
+        return None
+    return get_best_torrent([t for t in torrents if t.id != torrent.id], media, season_number, episode_number)
+
+
+def start_download(torrent, lang, user=None, episode_number=None, season_number=None, replacements=0):
+    """The download of a stream, started unless it's already running or done: (download, started)."""
+    stream_id = torrent.get_stream_id(episode_number, season_number)
+    if not DownloadMedia.objects.filter(id=stream_id).exclude(status='error').exists():
+        ensure_disk_space(torrent, episode_number)
+    download, start = DownloadMedia.objects.get_or_create(
+        id=stream_id, defaults={'torrent': torrent, 'language': lang, 'requested_by': user})
+    if not start:
+        start = DownloadMedia.objects.filter(id=stream_id, status='error').update(
+            status='downloading', language=lang, error=None, requested_by=user) == 1
+    if not start:
+        return download, False
+    try:
+        # stream dirs are created by the transcode service on the host: the API user may not own them,
+        # the transcode service clears the old files itself before writing new ones
+        (STREAM_DIR / stream_id / 'stream.m3u8').unlink(missing_ok=True)
+    except PermissionError:
+        pass
+    download_and_transcode.delay(torrent.id, lang, episode_number, season_number, replacements)
+    return download, True
+
+
+def replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_number, season_number, replacements):
+    """The .torrent expired on C411 (frequent): the download restarts with another torrent, without an error,
+    and the clients following the expired one are sent to the new download."""
+    replacement = None
+    if replacements < MAX_REPLACEMENTS:
+        replacement = find_replacement(torrent, season_number, episode_number)
+    if replacement is None:
+        drop_unavailable_torrent(torrent, stream_id, download_dir)
+        return
+    old = DownloadMedia.objects.filter(id=stream_id).first()
+    try:
+        download, _ = start_download(replacement, lang, old.requested_by if old else None,
+                                     episode_number, season_number, replacements + 1)
+    except APIException as exc:
+        # not enough disk space: shown like any download error
+        raise DownloadError(str(exc)) from exc
+    print(f'Torrent {torrent.id}: replaced by {replacement.id}', flush=True)
+    # the clients sent to the expired download follow the new one
+    TorrentReplacement.objects.filter(download_id=stream_id).update(download=download)
+    TorrentReplacement.objects.update_or_create(old_stream_id=stream_id, defaults={
+        'old_torrent_id': torrent.id, 'download': download,
+        'season_number': season_number, 'episode_number': episode_number,
+    })
+    drop_unavailable_torrent(torrent, stream_id, download_dir, replaced=True)
 
 
 @shared_task
-def download_and_transcode(torrent_id, lang, episode_number=None, season_number=None):
+def download_and_transcode(torrent_id, lang, episode_number=None, season_number=None, replacements=0):
     torrent = Torrent.objects.get(id=torrent_id)
     stream_id = torrent.get_stream_id(episode_number, season_number)
     download_dir = TORRENT_DIR / torrent.id
@@ -170,7 +252,7 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         torrent_path = download_dir / 'source.torrent'
         response = requests.get(torrent.url, timeout=30)
         if response.status_code in UNAVAILABLE_STATUSES:
-            drop_unavailable_torrent(torrent, stream_id, download_dir)
+            replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_number, season_number, replacements)
             return
         response.raise_for_status()
         torrent_path.write_bytes(response.content)

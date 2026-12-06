@@ -11,9 +11,8 @@ from config import settings
 from config.errors import TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
 from config.exceptions import external_service
 from torrents.fetch import to_int
-from torrents.models import DownloadMedia, Torrent
-from torrents.storage import ensure_disk_space
-from torrents.tasks import download_and_transcode
+from torrents.models import DownloadMedia, Torrent, TorrentReplacement
+from torrents.tasks import start_download
 
 
 def is_transcode_unreachable(error):
@@ -24,12 +23,29 @@ def is_transcode_unreachable(error):
         '/transcode' in error and ('Connection refused' in error or 'Failed to establish a new connection' in error))
 
 
+def optional_int(value):
+    return None if value is None or value == '' else to_int(value)
+
+
 class TorrentsApiView(APIView):
-    def get_object(self):
-        try:
-            return Torrent.objects.get(id=self.kwargs['torrent_id'])
-        except Torrent.DoesNotExist:
+    def get_target(self, data):
+        """The torrent and the (season, episode) to stream. A download whose torrent expired on C411 was restarted
+        with another torrent: the client still asking for the expired one gets the new download."""
+        torrent_id = self.kwargs['torrent_id']
+        torrent = Torrent.objects.filter(id=torrent_id).first()
+        if torrent is not None:
+            season_number, episode_number = self.get_episode(torrent, data)
+            stream_ids = [torrent.get_stream_id(episode_number, season_number)]
+        else:
+            # the expired torrent is gone: its stream id is one of those of a movie, a season or a whole series
+            season_number, episode_number = optional_int(data.get('season_number')), optional_int(data.get('episode_number'))
+            stream_ids = [torrent_id, f'{torrent_id}/e{episode_number}', f'{torrent_id}/s{season_number}e{episode_number}']
+        replacement = TorrentReplacement.objects.filter(old_stream_id__in=stream_ids).select_related('download__torrent').first()
+        if replacement is not None:
+            return replacement.download.torrent, replacement.season_number, replacement.episode_number
+        if torrent is None:
             raise NotFound(TORRENT_NOT_FOUND)
+        return torrent, season_number, episode_number
 
     @staticmethod
     def get_episode(torrent, data):
@@ -53,8 +69,7 @@ class TorrentsApiView(APIView):
         }, status=code)
 
     def get(self, request, *args, **kwargs):
-        torrent = self.get_object()
-        season_number, episode_number = self.get_episode(torrent, request.query_params)
+        torrent, season_number, episode_number = self.get_target(request.query_params)
         stream_id = torrent.get_stream_id(episode_number, season_number)
         download = DownloadMedia.objects.filter(id=stream_id).first()
         if download is None:
@@ -62,29 +77,16 @@ class TorrentsApiView(APIView):
         return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error)
 
     def post(self, request, *args, **kwargs):
-        torrent = self.get_object()
+        torrent, season_number, episode_number = self.get_target(request.data)
         if getattr(request.user, 'preferred_language', 'vo') == 'vo':
             lang = torrent.media.original_language
         else:
             lang = 'fr'
-        season_number, episode_number = self.get_episode(torrent, request.data)
         stream_id = torrent.get_stream_id(episode_number, season_number)
         user = request.user if request.user.is_authenticated else None
-        if not DownloadMedia.objects.filter(id=stream_id).exclude(status='error').exists():
-            ensure_disk_space(torrent, episode_number)
-        download, start = DownloadMedia.objects.get_or_create(id=stream_id, defaults={'torrent': torrent, 'language': lang, 'requested_by': user})
-        if not start:
-            start = DownloadMedia.objects.filter(id=stream_id, status='error').update(
-                status='downloading', language=lang, error=None, requested_by=user) == 1
-        if not start:
+        download, started = start_download(torrent, lang, user, episode_number, season_number)
+        if not started:
             return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK)
-        try:
-            # stream dirs are created by the transcode service on the host: the API user may not own them,
-            # the transcode service clears the old files itself before writing new ones
-            (settings.STREAM_DIR / stream_id / 'stream.m3u8').unlink(missing_ok=True)
-        except PermissionError:
-            pass
-        download_and_transcode.delay(torrent.id, lang, episode_number, season_number)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)
 
 

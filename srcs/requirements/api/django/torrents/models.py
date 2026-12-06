@@ -94,6 +94,20 @@ class DownloadMedia(models.Model):
         return sum(f.stat().st_size for f in stream_dir.rglob('*') if f.is_file())
 
 
+class TorrentReplacement(models.Model):
+    """A download whose .torrent expired on C411, restarted with another torrent: the clients still following
+    the old torrent are sent to the new download."""
+    old_stream_id = models.CharField(primary_key=True)
+    old_torrent_id = models.CharField(db_index=True)
+    download = models.ForeignKey(DownloadMedia, on_delete=models.CASCADE, related_name='replaces')
+    season_number = models.IntegerField(default=None, null=True)
+    episode_number = models.IntegerField(default=None, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.old_stream_id} -> {self.download_id}'
+
+
 class DefaultTorrent(models.Model):
     """The torrent chosen by an admin to replace the automatic selection of a movie or an episode."""
     media = models.ForeignKey(Media, on_delete=models.CASCADE, related_name='default_torrents')
