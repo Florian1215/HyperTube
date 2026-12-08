@@ -325,7 +325,7 @@ export default function MediaPage() {
             }
             return <div className={`size-full z-10 absolute ${onClick ? "custom-cursor-play" : ""}`} onClick={onClick}/>;}
         } actionButton={() => {
-            const className = "sm:my-2 xl:my-4 font-bold md:h-12";
+            const className = "font-bold md:h-12";
             const classNameFlex = `${className} flex items-center gap-1 sm:gap-3.5`;
             const selectTorrentClass = `${className} px-2! sm:px-3! flex items-center justify-center`;
             const transcodeDown = startError?.code === "transcode_unreachable";
@@ -333,8 +333,9 @@ export default function MediaPage() {
 
             if (startVideo || torrentId)
                 return undefined;
-            return (<div className="relative flex flex-col z-30 items-center">
-                {media?.type === "series" && <EpisodeLabel season={watchedEpisode.season} episode={watchedEpisode.episode}/>}
+            // the vertical spacing is on the block, not on the buttons, so the error banner and the message stay close to them
+            return (<div className="relative flex flex-col z-30 items-center sm:pb-2 xl:pb-4">
+                {media?.type === "series" && <EpisodeLabel season={watchedEpisode.season} episode={watchedEpisode.episode} className={startError === undefined ? "sm:mb-2 xl:mb-4" : ""}/>}
                 {/* the banner always takes the width of the Watch, Feature and Watchlist buttons, even when some are hidden:
                     an invisible copy of them gives the width, w-0 min-w-full keeps a long message from widening it */}
                 <div className="flex flex-col items-stretch">
@@ -367,7 +368,7 @@ export default function MediaPage() {
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
-                {unavailable && (requestable || torrentRequest?.requested) && <SmallText italic={false} className="mb-0 sm:mb-2 text-white">
+                {unavailable && (requestable || torrentRequest?.requested) && <SmallText italic={false} className="text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
                     {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent")}</TextButton>}
                 </SmallText>}
