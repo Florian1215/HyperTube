@@ -3,7 +3,6 @@ import Title from "@/components/Title";
 import {iEpisode, iSerieDetails} from "@/types/serie";
 import {useSeason} from "@/services/series.service";
 import LoadingImage from "@/components/ui/LoadingImage";
-import LoadingText from "@/components/LoadingText";
 import {useLocale, useTranslations} from "next-intl";
 import SmallText from "@/components/ui/SmallText";
 import useFormatDate from "@/utils/formatDate";
@@ -15,7 +14,7 @@ import {iUser} from "@/types/user";
 import ExpandableText from "@/components/ui/ExpandableText";
 import HorizontalScroll from "@/components/ui/HorizontalScroll";
 import RadioButton from "@/components/ui/Button/RadioButton";
-import MediaRow from "@/app/[type]/[id]/MediaRow";
+import MediaRow, {MediaRowLoading} from "@/app/[type]/[id]/MediaRow";
 import formatReleaseDate from "@/utils/formatReleaseDate";
 
 export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEpisode}: {serie: iSerieDetails, watchedEpisode: iWatchEpisode, setWatchedEpisode: (val: iWatchEpisode) => void}) {
@@ -70,16 +69,21 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
                 </tbody>
             </table>
         </div> : <div>
-            <div className="border h-50">
+            <div className="border h-50 rounded-md overflow-hidden">
                 <div className="custom-loading"/>
             </div>
-            <div className="pb-2 pt-4">
-                <LoadingText fixedWidth="max-w-3/10"/>
+            <div className="flex items-end pb-2 pt-4 gap-4">
+                <div className="h-12 w-40 py-1"><div className="custom-loading rounded-xs"/></div>
             </div>
-            <div className="flex flex-col gap-1 mb-4">
-                <div className="h-4"><div className="custom-loading rounded-xs"/></div>
-                <div className="h-4 w-2/3"><div className="custom-loading rounded-xs"/></div>
+            <div className="mb-4">
+                <div className="h-5 py-0.5"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-5 py-0.5 w-2/3"><div className="custom-loading rounded-xs"/></div>
             </div>
+            <table className="w-full table-fixed">
+                <tbody>
+                    {Array.from({length: 4}, (_, i) => <MediaRowLoading key={i}/>)}
+                </tbody>
+            </table>
         </div>}
     </div>);
 }

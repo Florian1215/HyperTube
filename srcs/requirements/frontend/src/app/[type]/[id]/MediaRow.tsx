@@ -58,3 +58,24 @@ export default function MediaRow({number, title, subtitle, overview, image, alt,
         </td>
     </tr>);
 }
+
+/** Placeholder with the same columns and line heights as a MediaRow. */
+export function MediaRowLoading() {
+    const bar = (className: string) => <div className={`flex items-center ${className}`}><div className="custom-loading rounded-xs"/></div>;
+
+    return (<tr>
+        <td className="w-2"/>
+        <td className="text-right pr-1 pl-0 sm:pl-4 w-9 sm:w-14">
+            {bar("h-7 sm:h-8 w-4 sm:w-5 ml-auto py-1")}
+        </td>
+        <td className="px-2 sm:px-4 w-36 sm:w-50 py-2 align-top">
+            <div className="aspect-10/7 border rounded-sm overflow-hidden"><div className="custom-loading"/></div>
+        </td>
+        <td className="align-top pt-5 pb-2">
+            {bar("h-5 sm:h-7 w-1/2 py-0.5 sm:py-1")}
+            {bar("h-4 sm:h-5 w-1/4 py-0.5")}
+            {bar("h-3.75 sm:h-4.5 w-full py-0.5")}
+            {bar("h-3.75 sm:h-4.5 w-2/3 py-0.5")}
+        </td>
+    </tr>);
+}
