@@ -178,10 +178,16 @@ function AnimateLogo({maxHeight}: {maxHeight: number}) {
     </div>);
 }
 
+/** Horizontal distance (px) a touch must travel to count as a swipe. */
+const SWIPE_THRESHOLD = 50;
+
 function SliderHero({medias}: {medias: iMedia[]}) {
     const [index, setIndex] = useState(0);
     const [paused, setPaused] = useState(false);
+    const [dragX, setDragX] = useState<number>();
     const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+    const touchRef = useRef<{x: number, y: number, horizontal?: boolean}>(undefined);
+    const swipedRef = useRef(false);
 
     const startInterval = useCallback(() => {
         if (intervalRef.current)
@@ -208,17 +214,61 @@ function SliderHero({medias}: {medias: iMedia[]}) {
         return () => clearInterval(intervalRef.current);
     }, [medias.length, startInterval, paused]);
 
-    return (<div className="overflow-x-clip w-full">
-        <div className="flex transition-transform duration-600 ease-out"
-             style={{transform: `translateX(-${100 * index}%)`}}>
+    const onTouchStart = (e: React.TouchEvent) => {
+        if (medias.length < 2)
+            return;
+        touchRef.current = {x: e.touches[0].clientX, y: e.touches[0].clientY};
+        swipedRef.current = false;
+        clearInterval(intervalRef.current);
+    };
+
+    const onTouchMove = (e: React.TouchEvent) => {
+        const touch = touchRef.current;
+        if (!touch)
+            return;
+        const dx = e.touches[0].clientX - touch.x;
+        const dy = e.touches[0].clientY - touch.y;
+        // the first clear movement decides: horizontal drags the slider, vertical lets the page scroll
+        if (touch.horizontal === undefined && Math.max(Math.abs(dx), Math.abs(dy)) > 8)
+            touch.horizontal = Math.abs(dx) > Math.abs(dy);
+        if (touch.horizontal)
+            setDragX(dx);
+    };
+
+    const onTouchEnd = () => {
+        const touch = touchRef.current;
+        touchRef.current = undefined;
+        if (!touch)
+            return;
+        if (touch.horizontal && dragX !== undefined && Math.abs(dragX) > SWIPE_THRESHOLD) {
+            swipedRef.current = true;
+            onSlide(dragX < 0 ? 1 : -1);
+        } else if (!paused)
+            startInterval();
+        setDragX(undefined);
+    };
+
+    return (<div className="overflow-x-clip w-full touch-pan-y"
+                 onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+                 onClickCapture={(e) => {
+                     // a swipe must not open the movie under the finger
+                     if (swipedRef.current) {
+                         swipedRef.current = false;
+                         e.preventDefault();
+                         e.stopPropagation();
+                     }
+                 }}>
+        <div className={`flex ${dragX === undefined ? "transition-transform duration-600 ease-out" : ""}`}
+             style={{transform: `translateX(calc(-${100 * index}% + ${dragX ?? 0}px))`}}>
             {medias.length > 0 ?
                 medias.map((media, index) => (<MediaHero key={index} media={media} onHoverChange={setPaused} actionButton={
                                                                                        () => <Link href={formatURL(media)}>
                                                                                            <TitleMedia media={media} clickable={true} white={true}/>
                                                                                        </Link>}>
                     <Link href={formatURL(media)} className="size-full z-20 absolute"/>
-                    <div className="h-full w-50 z-30 absolute left-0 custom-cursor-left" onClick={() => onSlide?.(-1)}/>
-                    <div className="h-full w-50 z-30 absolute right-0 custom-cursor-right" onClick={() => onSlide?.(1)}/>
+                    {/* click zones to change slide with a mouse only: on touch screens they would cover the whole image, swipe is used instead */}
+                    <div className="hidden pointer-fine:block h-full w-50 z-30 absolute left-0 custom-cursor-left" onClick={() => onSlide?.(-1)}/>
+                    <div className="hidden pointer-fine:block h-full w-50 z-30 absolute right-0 custom-cursor-right" onClick={() => onSlide?.(1)}/>
                 </MediaHero>)) :
                 <MediaHero media={undefined} />
             }
