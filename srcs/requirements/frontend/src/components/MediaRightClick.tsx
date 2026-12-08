@@ -48,7 +48,7 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
     };
 
     if (contextMenu)
-        return (<div className="fixed z-50 overflow-hidden custom-shadow-m rounded-sm bg-dwhite p-1 border" style={{left: contextMenu.x, top: contextMenu.y}}
+        return (<div data-context-menu className="fixed z-50 overflow-hidden custom-shadow-m rounded-sm bg-dwhite p-1 border" style={{left: contextMenu.x, top: contextMenu.y}}
              onClick={(e) => e.stopPropagation()}
              onPointerDown={(e) => e.stopPropagation()}
         >
@@ -111,7 +111,9 @@ export function isTouchClick(e: React.MouseEvent) {
 
 export function openMenuOnTouch(onContextMenu?: (e: React.MouseEvent) => void) {
     return (e: React.MouseEvent) => {
-        if (!onContextMenu || !isTouchClick(e))
+        // Ignore taps inside an open menu: it is rendered within the same element,
+        // so this capture handler would otherwise reopen it under the finger.
+        if (!onContextMenu || !isTouchClick(e) || (e.target as Element).closest("[data-context-menu]"))
             return;
         e.stopPropagation();
         document.dispatchEvent(new Event(CLOSE_MENUS_EVENT));

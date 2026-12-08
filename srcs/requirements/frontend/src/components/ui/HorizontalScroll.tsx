@@ -41,7 +41,7 @@ export default function HorizontalScroll({children, className, borderB=false}: {
                 <LeftArrowIcon color="current"/>
             </IconButton>
         </div>}
-        <div ref={rowRef} className={`flex min-w-0 flex-1 overflow-x-auto scrollbar-hide -my-1.5 ${borderB ? "py-1" : `p-1 ${canScrollRight ? "border-r" : ""} ${canScrollLeft ? "border-l" : ""}`} ${className ?? ""}`}>
+        <div ref={rowRef} className={`flex min-w-0 flex-1 overflow-x-auto scrollbar-hide ${borderB ? "-my-1 py-1" : `-my-1.5 p-1${canScrollRight ? "border-r" : ""} ${canScrollLeft ? "border-l" : ""}`} ${className ?? ""}`}>
             {children}
         </div>
         {showArrows && <div className={`${arrowClassName} ${borderB ? `pl-2 ${canScrollRight ? "border-l" : ""}` : ""}`}>
