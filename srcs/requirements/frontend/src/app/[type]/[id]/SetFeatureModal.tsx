@@ -94,7 +94,7 @@ function MediaHero({media, backdrop_url, selected, setIdx}: {media: iMediaDetail
     const t = useTranslations("media");
 
     return (<button onClick={setIdx}>
-        <div className={`relative flex flex-col items-center gap-4 aspect-video xl:aspect-21/9 border ${selected ? "border-3" : ""}`}>
+        <div className={`relative flex flex-col items-center gap-4 aspect-video xl:aspect-21/9 overflow-hidden rounded-sm border ${selected ? "border-3" : ""}`}>
             <LoadingImage key={backdrop_url} className="absolute inset-0 size-full object-cover"
                                                 width={1000} height={1000} loading="eager"
                                                 src={backdrop_url} alt={t("posterAlt", { title: media.title })}/>

@@ -363,7 +363,7 @@ export default function MediaPage() {
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block custom-caps-trim">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
-                {unavailable && <SmallText italic={false} className="text-white">
+                {unavailable && <SmallText italic={false} className="pt-1.5 sm:pt-3 text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
                     {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent")}</TextButton>}
                 </SmallText>}

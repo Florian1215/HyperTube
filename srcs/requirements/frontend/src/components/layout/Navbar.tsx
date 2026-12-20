@@ -11,7 +11,7 @@ import useAuth from "@/contexts/AuthContext";
 import useModal from "@/contexts/ModalContext";
 import IconButton from "@/components/ui/Button/IconButton";
 import Colors from "@/components/Colors";
-import {PAGE_PX} from "@/utils/spacing";
+import {MEDIA_ROUNDED, PAGE_PX} from "@/utils/spacing";
 import hasPerm from "@/utils/hasPerm";
 import {useAdminRequests} from "@/services/admin.service";
 
@@ -70,7 +70,7 @@ export default function Navbar() {
         </AccountMenu>
     </nav>
     <div className={`${PAGE_PX} mb-4 sm:mb-6`}>
-        <Colors className="rounded-full overflow-hidden" heigth="h-1 sm:h-2.5"/>
+        <Colors className={`${MEDIA_ROUNDED} overflow-hidden`} heigth="h-1 sm:h-2.5 lg:h-3"/>
     </div>
     </>);
 }

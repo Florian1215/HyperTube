@@ -13,10 +13,11 @@ import {iMedia} from "@/types/media";
 import formatURL from "@/utils/formatURL";
 import useFormatDate from "@/utils/formatDate";
 import HoverEffect from "@/components/ui/HoverEffect";
+import {MEDIA_ROUNDED} from "@/utils/spacing";
 
 export default function MediaCard({media, user, className, showTitle=true, inHistory=false, showEpisode=false, showProgress=true, label} : {media?: iMedia, user?: iUser, className?: string, showTitle?: boolean, inHistory?: boolean, showEpisode?: boolean, showProgress?: boolean, label?: string}) {
     const t = useTranslations("media");
-    const containerClass = "relative aspect-10/7 overflow-hidden border";
+    const containerClass = `relative aspect-10/7 overflow-hidden border ${MEDIA_ROUNDED}`;
     const [contextMenu, setContextMenu] = useState<iAxe>();
     const watchedAt = useFormatDate(media?.watched_at);
 
@@ -42,7 +43,7 @@ export default function MediaCard({media, user, className, showTitle=true, inHis
         {user && media && <MediaRightClick user={user} media={media} contextMenu={contextMenu} setContextMenu={setContextMenu}
             seasonNumber={episode?.season_number}
             episodeNumber={episode?.episode_number}/>}
-        <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-xs" disabled={!!contextMenu}>
+        <HoverEffect className="absolute inset-0" innerClassName={`overflow-hidden border ${MEDIA_ROUNDED}`} disabled={!!contextMenu}>
             <LoadingImage key={episode?.poster_url || media.backdrop_url} className="size-full object-cover transition-transform duration-200"
                    width={1000} height={1000} src={episode?.poster_url || media.backdrop_url} alt={t("posterAlt", {title: media.title})} loading="eager"
             />
