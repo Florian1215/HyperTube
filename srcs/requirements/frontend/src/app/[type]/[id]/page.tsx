@@ -347,20 +347,20 @@ export default function MediaPage() {
                         </Button>
                     </div>
                     <div aria-hidden={true} className="invisible h-0 overflow-hidden flex gap-2">
-                        <Button className={classNameFlex}><PlayPauseIcon size={20} className="size-3.5 sm:size-5"/><span>{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
+                        <Button className={classNameFlex}><PlayPauseIcon size={16} className="size-3 sm:size-4"/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
                         {!transcodeDown && <Button className={selectTorrentClass}><TorrentListIcon size={20} className="size-4 sm:size-5"/></Button>}
-                        <Button className={`${className} px-2! sm:px-4!`}><span className="hidden sm:block">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19}/></span></Button>
-                        <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden sm:block">{t("watchlist")}</span></Button>
+                        <Button className={`${className} px-2! sm:px-4!`}><span className="hidden sm:block custom-caps-trim">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19}/></span></Button>
+                        <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden sm:block custom-caps-trim">{t("watchlist")}</span></Button>
                     </div>
                 </>}
                 <div className="flex gap-2 justify-center my-1">
-                    <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={20} className="size-3.5 sm:size-5" color={onClick ? "black" : "gray"}/><span>{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
+                    <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={16} className="size-3 sm:size-4" color={onClick ? "black" : "gray"}/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
                     {startError !== undefined && !transcodeDown && <Button variant="secondary" darkMode={false} className={selectTorrentClass} onClick={() => handleRightClick()}>
                         <span title={tModal("title")}><TorrentListIcon size={20} className="size-4 sm:size-5"/></span>
                     </Button>}
-                    {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden sm:block">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19} color="black"/></span></Button>}
-                    {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden sm:block">{t("watchlist")}</span></Button>}
-                    {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block">{t("castToTv")}</span></Button>}
+                    {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden sm:block custom-caps-trim">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19} color="black"/></span></Button>}
+                    {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden sm:block custom-caps-trim">{t("watchlist")}</span></Button>}
+                    {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block custom-caps-trim">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
                 {unavailable && <SmallText italic={false} className="text-white">
