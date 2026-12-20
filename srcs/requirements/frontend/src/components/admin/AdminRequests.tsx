@@ -1,0 +1,79 @@
+import React, {useRef, useState} from "react";
+import {useLocale, useTranslations} from "next-intl";
+import {useQueryClient} from "@tanstack/react-query";
+import {uploadRequestTorrent, useAdminRequests} from "@/services/admin.service";
+import useNotification from "@/contexts/NotificationContext";
+import useApiMutation from "@/hooks/useApiMutation";
+import {iAdminRequest} from "@/types/admin";
+import computeTotalPage from "@/utils/computeTotalPage";
+import Pagination from "@/components/ui/Pagination";
+import SmallText from "@/components/ui/SmallText";
+import Button from "@/components/ui/Button/Button";
+import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
+
+/** The movies and episodes the users asked for: an admin uploads a .torrent file for each of them. */
+export default function AdminRequests() {
+    const [index, setIndex] = useState(1);
+    const t = useTranslations("adminPanel");
+    const {data: requests} = useAdminRequests(index);
+    const lastPage = requests ? Math.max(1, Math.ceil(requests.count / requests.per_page)) : index;
+
+    // every request of the current page was handled: go back to the last page that still has some
+    if (index > lastPage)
+        setIndex(lastPage);
+
+    if (requests && requests.count === 0)
+        return (<SmallText>{t("noRequests")}</SmallText>);
+    return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(requests)} variableMT={true}>
+        <AdminTable loading={!requests} headers={["", t("media"), t("requestedBy"), t("requestedAt"), ""]}>
+            {requests?.results.map((request) => <RequestRow key={request.id} request={request}/>)}
+        </AdminTable>
+    </Pagination>);
+}
+
+function RequestRow({request}: {request: iAdminRequest}) {
+    const t = useTranslations("adminPanel");
+    const locale = useLocale();
+    const tSuccess = useTranslations("notifications.success");
+    const queryClient = useQueryClient();
+    const {addNotification} = useNotification();
+    const {execute} = useApiMutation();
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [uploading, setUploading] = useState(false);
+    const {media} = request;
+    const episode = episodeCode(request.season_number, request.episode_number);
+    const href = `/${media.type}/${media.id}` + (episode ? `?season=${request.season_number}&episode=${request.episode_number}` : "");
+
+    const handleUpload = async (file: File) => {
+        setUploading(true);
+        const uploaded = await execute(() => uploadRequestTorrent(locale, request.id, file));
+        setUploading(false);
+        if (!uploaded)
+            return;
+        addNotification(tSuccess("torrentImported", {title: [media.title, episode].filter(Boolean).join(" ")}), "success");
+        // the media page of this browser knew no torrent for it
+        ["admin-requests", "admin-downloads", "torrents", "torrent-request"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
+    };
+
+    return (<AdminRow>
+        <AdminCell className="w-0"><MediaThumbnail media={media} href={href}/></AdminCell>
+        <AdminCell className="max-w-80">
+            <p className="font-semibold uppercase truncate">{media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
+            <p className="text-xs text-gray">{media.year}</p>
+        </AdminCell>
+        <AdminCell>
+            <div className="flex flex-col gap-1">{request.users.map((user) => <UserCell key={user.id} user={user}/>)}</div>
+        </AdminCell>
+        <AdminCell className="whitespace-nowrap">{formatDateTime(request.created_at, locale)}</AdminCell>
+        <AdminCell className="w-0">
+            <input ref={fileInput} type="file" accept=".torrent,application/x-bittorrent" className="hidden" onChange={(e) => {
+                const file = e.target.files?.[0];
+                // the same file can be chosen again after an error
+                e.target.value = "";
+                if (file)
+                    void handleUpload(file);
+            }}/>
+            <Button disabled={uploading} onClick={() => fileInput.current?.click()}>{t(uploading ? "uploadingTorrent" : "uploadTorrent")}</Button>
+        </AdminCell>
+    </AdminRow>);
+}

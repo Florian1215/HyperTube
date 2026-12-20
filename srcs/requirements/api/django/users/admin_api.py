@@ -1,13 +1,18 @@
-"""Admin pages of the site (downloads and users), the equivalent of the Django admin lists."""
+"""Admin pages of the site (downloads, requests and users), the equivalent of the Django admin lists."""
 import re
+from datetime import date
 
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils.translation import get_language_from_request
 from rest_framework import generics, serializers, status
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from torrents.models import DownloadMedia, FileDeletionError
+from config.errors import TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND
+from torrents.imports import import_torrent
+from torrents.models import DownloadMedia, FileDeletionError, TorrentRequest
 from users.models import User, UserHistory
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
@@ -104,6 +109,62 @@ class AdminDownloadDeleteApiView(generics.DestroyAPIView):
                 return super().destroy(request, *args, **kwargs)
         except FileDeletionError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
+
+
+class AdminRequestSerializer(serializers.ModelSerializer):
+    """A requested movie or episode, with every user who asked for it."""
+    media = AdminMediaSerializer()
+    season_number = serializers.IntegerField(source='episode.season.season_number', default=None)
+    episode_number = serializers.IntegerField(source='episode.episode_number', default=None)
+    users = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TorrentRequest
+        fields = ['id', 'media', 'season_number', 'episode_number', 'users', 'created_at']
+
+    def get_users(self, obj):
+        requests = [r for r in obj.media.torrent_requests.all() if r.episode_id == obj.episode_id and r.available_at is None]
+        return UserSerializer([r.user for r in sorted(requests, key=lambda r: r.created_at)], many=True, context=self.context).data
+
+
+class AdminRequestsApiView(generics.ListAPIView):
+    """What the users asked for and that is already released: the rest only waits for its release."""
+    permission_classes = [IsSiteAdmin]
+    serializer_class = AdminRequestSerializer
+    filter_backends = []
+
+    def get_queryset(self):
+        today = date.today().isoformat()
+        # an unknown release date is an empty string
+        released = Q(episode__isnull=True, media__release_date__gt='', media__release_date__lte=today) \
+            | Q(episode__release_date__gt='', episode__release_date__lte=today)
+        # one row for each movie or episode: its first request
+        first = TorrentRequest.objects.filter(released, available_at__isnull=True) \
+            .order_by('media_id', 'episode_id', 'created_at').distinct('media_id', 'episode_id')
+        return TorrentRequest.objects.filter(id__in=first.values('id')).select_related('media', 'episode__season') \
+            .prefetch_related('media__languages', 'media__torrent_requests__user').order_by('-created_at')
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2]}
+
+
+class AdminRequestImportApiView(APIView):
+    """Gives a .torrent file to a request."""
+    permission_classes = [IsSiteAdmin]
+    MAX_FILE_SIZE = 10 * 1024 * 1024
+
+    def post(self, request, pk):
+        torrent_request = TorrentRequest.objects.select_related('media', 'episode__season') \
+            .filter(pk=pk, available_at__isnull=True).first()
+        if torrent_request is None:
+            raise NotFound(TORRENT_REQUEST_NOT_FOUND)
+        file = request.FILES.get('file')
+        if file is None:
+            raise ValidationError({'detail': TORRENT_FILE_REQUIRED})
+        if file.size > self.MAX_FILE_SIZE:
+            raise ValidationError({'detail': TORRENT_FILE_TOO_LARGE})
+        torrent = import_torrent(torrent_request, file.read())
+        return Response({'torrent_id': torrent.id}, status=status.HTTP_201_CREATED)
 
 
 class AdminUserSerializer(UserSerializer):

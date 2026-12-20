@@ -66,11 +66,16 @@ def remove_source_video(torrent, stream_id, video_path):
 VIDEO_EXTENSIONS = ('.mkv', '.mp4', '.avi', '.mov', '.webm', '.m4v')
 
 
+def get_torrent_files(info):
+    storage = info.files()
+    return [(i, storage.file_path(i), storage.file_size(i)) for i in range(storage.num_files())]
+
+
 def find_video_file(files, season_number=None, episode_number=None, complete=False):
     videos = [f for f in files if f[1].lower().endswith(VIDEO_EXTENSIONS)]
+    season_re = rf'(?<![A-Za-z0-9])(?:S|Saison[ ._]?|Season[ ._]?)0*{season_number}(?!\d)'
     if complete:
         # a pack of the whole series: only the files of the season, found by their name or their folder
-        season_re = rf'(?<![A-Za-z0-9])(?:S|Saison[ ._]?|Season[ ._]?)0*{season_number}(?!\d)'
         videos = [f for f in videos if re.search(season_re, f[1], re.IGNORECASE)]
     if episode_number is not None:
         patterns = [
@@ -81,7 +86,8 @@ def find_video_file(files, season_number=None, episode_number=None, complete=Fal
         for pattern in patterns:
             matches = [f for f in videos if re.search(pattern, f[1].rsplit('/', 1)[-1], re.IGNORECASE)]
             if matches:
-                videos = matches
+                # an imported pack can hold several seasons whose files are only named by their episode
+                videos = [f for f in matches if re.search(season_re, f[1], re.IGNORECASE)] or matches
                 break
         else:
             videos = []
@@ -145,8 +151,6 @@ def drop_unavailable_torrent(torrent, stream_id, download_dir, replaced=False):
     unless other downloads of the same pack are still kept. Its download is removed too once replaced,
     else it shows TORRENT_NOT_FOUND."""
     print(f'Torrent {torrent.id}: not available on C411 anymore', flush=True)
-    notify('C411: torrent removed', f'{torrent.title} ({torrent.id})\nnot available for download anymore, '
-           + ('replaced by another torrent' if replaced else 'removed from the list'), priority=3, tags=('wastebasket',))
     if torrent.downloaded.exclude(id=stream_id).exists():
         if replaced:
             delete_download(stream_id)
@@ -184,6 +188,11 @@ def find_replacement(torrent, season_number=None, episode_number=None):
         print(f'Torrent {torrent.id}: search of a replacement, {exc}', flush=True)
         return None
     return get_best_torrent([t for t in torrents if t.id != torrent.id], media, season_number, episode_number)
+
+
+def get_download_language(user, media):
+    """The preferred audio track: the original version unless the user asks for the French one."""
+    return media.original_language if getattr(user, 'preferred_language', 'vo') == 'vo' else 'fr'
 
 
 def start_download(torrent, lang, user=None, episode_number=None, season_number=None, replacements=0):
@@ -250,12 +259,15 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         # 1. Télécharger le .torrent
         # -----------------------------
         torrent_path = download_dir / 'source.torrent'
-        response = requests.get(torrent.url, timeout=30)
-        if response.status_code in UNAVAILABLE_STATUSES:
-            replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_number, season_number, replacements)
-            return
-        response.raise_for_status()
-        torrent_path.write_bytes(response.content)
+        if torrent.is_imported:
+            torrent_path.write_bytes(torrent.file)
+        else:
+            response = requests.get(torrent.url, timeout=30)
+            if response.status_code in UNAVAILABLE_STATUSES:
+                replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_number, season_number, replacements)
+                return
+            response.raise_for_status()
+            torrent_path.write_bytes(response.content)
         torrent_path.chmod(0o777)
 
         # -----------------------------
@@ -267,8 +279,7 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
             info = lt.torrent_info(str(torrent_path))
         except RuntimeError as exc:
             raise DownloadError(INVALID_TORRENT_FILE.format(error=exc)) from exc
-        storage = info.files()
-        files = [(i, storage.file_path(i), storage.file_size(i)) for i in range(storage.num_files())]
+        files = get_torrent_files(info)
         if torrent.is_complete_pack:
             video = find_video_file(files, season_number, episode_number, complete=True)
         elif torrent.is_season_pack:
@@ -304,22 +315,33 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         DownloadMedia.objects.filter(id=stream_id).update(size=DownloadMedia(id=stream_id).compute_size())
     except Exception as exc:
         set_status(torrent, stream_id, 'error', str(exc))
+        if torrent.is_imported:
+            reopen_requests(torrent, season_number, episode_number)
         notify_download_error(torrent, stream_id, exc)
         raise
 
 
 def notify_download_error(torrent, stream_id, exc):
-    """The failures of the transcode server and of the .torrent download from C411 are sent to ntfy."""
+    """Only the failures to fix are sent to ntfy: the ones of the transcode server, and C411 refusing our requests.
+    A torrent without seeders or without video isn't a bug, its error is on the downloads page."""
     if isinstance(exc, TranscodeError):
         if str(exc) == TRANSCODE_SERVER_UNREACHABLE:
             # every download fails the same way while it's down: one alert is enough
             notify('Transcode server down', f'{torrent.title} ({stream_id})\n{exc.detail}', throttle_key='transcode:down', priority=5)
         else:
             notify('Transcode error', f'{torrent.title} ({stream_id})\n{exc}\n\n{exc.detail}')
-    elif isinstance(exc, requests.RequestException):
+    elif isinstance(exc, requests.HTTPError) and exc.response.status_code in (400, 401):
         notify('C411 error: .torrent download', f'{type(exc).__name__}: {exc}\n{torrent.title} ({torrent.id})', throttle_key='C411:torrent-download')
-    elif isinstance(exc, DownloadError):
-        notify('Download error', f'{torrent.title} ({stream_id})\n{exc}')
+
+
+def reopen_requests(torrent, season_number, episode_number):
+    """The import failed: its requests go back to the list of the admins, to be given another torrent."""
+    requests_made = TorrentRequest.objects.filter(media=torrent.media, available_at__isnull=False)
+    if torrent.media.type == 'series':
+        requests_made = requests_made.filter(
+            episode__season__season_number=torrent.season_number if season_number is None else season_number,
+            episode__episode_number=torrent.episode_number if episode_number is None else episode_number)
+    requests_made.update(available_at=None)
 
 
 @shared_task
@@ -347,6 +369,7 @@ def check_requested_torrents():
         except APIException as exc:
             print(f'Torrent request {episode or media}: {exc}', flush=True)
             continue
-        if torrents:
+        # an import that failed doesn't make it available: an admin has to choose another torrent
+        if any(not (t.is_imported and t.status == 'error') for t in torrents):
             print(f'Torrent request {episode or media}: available', flush=True)
             pending.filter(media=media, episode=episode).update(available_at=timezone.now())

@@ -5,6 +5,7 @@
     "series": "Serien",
     "profile": "Profil",
     "downloads": "Downloads",
+    "requests": "Anfragen",
     "users": "Benutzer",
     "settings": "Einstellungen",
     "account": "Konto",
@@ -322,6 +323,7 @@
       "commentChange": "Ihr Kommentar wurde aktualisiert.",
       "accountCreatedSuccess": "Konto erfolgreich erstellt!",
       "castSent": "Wiedergabe auf dem TV gestartet.",
+      "torrentImported": "{title} wird heruntergeladen und ist für die anfragenden Personen verfügbar.",
       "tvConnected": "Der Fernseher ist verbunden."
     },
     "error": {
@@ -379,6 +381,9 @@
     },
     "deleteDownload": "Download löschen",
     "noDownloads": "Kein Download.",
+    "noRequests": "Keine Anfrage.",
+    "uploadTorrent": "Torrent hochladen",
+    "uploadingTorrent": "Wird hochgeladen…",
     "media": "Medium",
     "requestedBy": "Angefragt von",
     "requestedAt": "Angefragt am",

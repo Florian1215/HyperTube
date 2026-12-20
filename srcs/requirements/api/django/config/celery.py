@@ -1,7 +1,7 @@
 import os
 
 from celery import Celery
-from celery.signals import worker_ready
+from celery.signals import task_failure, worker_ready
 
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
@@ -22,7 +22,17 @@ def reset_interrupted_downloads(**kwargs):
     Torrent.objects.filter(downloaded__in=interrupted).update(status='error', error=error)
     count = interrupted.update(status='error', error=error)
     if count:
-        from config.notify import notify
-
         print(f'{count} interrupted download(s) marked as error', flush=True)
-        notify('Downloads interrupted', f'{count} download(s) cut off by a worker restart, marked as error')
+
+
+@task_failure.connect
+def notify_task_bug(sender=None, exception=None, **kwargs):
+    """The failures a task expects (its own errors, network, API) are handled where they happen."""
+    import requests
+    from rest_framework.exceptions import APIException
+
+    from config.notify import notify_bug
+    from torrents.tasks import DownloadError, TranscodeError
+
+    if not isinstance(exception, (DownloadError, TranscodeError, requests.RequestException, APIException)):
+        notify_bug(f'Task {sender.name}', exception)

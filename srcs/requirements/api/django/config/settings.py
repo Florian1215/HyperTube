@@ -39,12 +39,21 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
+# shared by the processes of the API and of the worker (database 0 is the Celery broker, 1 its results)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': urlsplit(CELERY_BROKER_URL)._replace(path='/2').geturl(),
+    },
+    'local': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+}
+
 DOWNLOAD_RETENTION = timedelta(days=30)
 TRANSCODE_PORT = environ.get('TRANSCODE_PORT', 5024)
 
 TRANSCODE_URL = f"http://{environ.get('TRANSCODE_HOST', 'host.docker.internal')}:{TRANSCODE_PORT}"
 
-# alerts when TMDB, C411 or the transcode server fail: disabled without a topic
+# alerts for what has to be fixed (config/notify.py): disabled without a topic
 NTFY_URL = environ.get('NTFY_URL', 'https://ntfy.sh')
 NTFY_TOPIC = environ.get('NTFY_TOPIC', '')
 

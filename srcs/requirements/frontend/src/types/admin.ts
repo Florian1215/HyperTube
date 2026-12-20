@@ -28,6 +28,16 @@ export interface iAdminDownload {
     last_watched_at: string
 }
 
+/** A requested movie or episode; `id` is the one of its first request. */
+export interface iAdminRequest {
+    id: number
+    media: iAdminMedia
+    season_number: number | null
+    episode_number: number | null
+    users: iUser[]
+    created_at: string
+}
+
 export interface iAdminUser extends iUser {
     email: string
     is_active: boolean

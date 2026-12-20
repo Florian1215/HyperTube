@@ -30,8 +30,6 @@ import {useQueryClient} from "@tanstack/react-query";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
 
-const REQUESTABLE_DAYS = 365;
-
 /** The download failed: its detail, and its code when it's the same with every torrent. */
 class StreamError extends Error {
     code: tTorrentStream["error_code"];
@@ -119,10 +117,6 @@ export default function MediaPage() {
     const excludedIds = failedTorrents[episodeKey(watchedEpisode.season, watchedEpisode.episode)] ?? [];
     const bestTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {excludedIds});
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
-    const releaseDate = media?.type === "series" ? episodeDetails?.release_date : media?.release_date;
-    const oldestRequestable = new Date();
-    oldestRequestable.setDate(oldestRequestable.getDate() - REQUESTABLE_DAYS);
-    const requestable = !releaseDate || releaseDate >= oldestRequestable.toISOString().slice(0, 10);
     const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, watchedEpisode.episode, !!user && unavailable);
     const {data: tvStatus} = useTvStatus(!!user);
 
@@ -289,6 +283,7 @@ export default function MediaPage() {
         try {
             const res = await updateTorrentRequest(media, !torrentRequest.requested, watchedEpisode.season, watchedEpisode.episode);
             queryClient.setQueriesData({queryKey: ["torrent-request", media.type, media.id, isSerie ? watchedEpisode.season : undefined, isSerie ? watchedEpisode.episode : undefined]}, res);
+            void queryClient.invalidateQueries({queryKey: ["admin-requests"]});
         } catch (error) {
             addNotification(error instanceof ApiError ? error.message : tError("unknown"), "error");
         }
@@ -368,7 +363,7 @@ export default function MediaPage() {
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
-                {unavailable && (requestable || torrentRequest?.requested) && <SmallText italic={false} className="text-white">
+                {unavailable && <SmallText italic={false} className="text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
                     {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent")}</TextButton>}
                 </SmallText>}

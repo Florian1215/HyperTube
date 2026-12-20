@@ -127,15 +127,8 @@ KEPT_STATUSES = ['downloading', 'transcoding', 'completed']
 def fetch_torrents(media, season_number=None):
     """The torrents of a movie, of a season, or of the whole series when no season is given."""
     is_series = media.type == 'series'
-    try:
-        with external_service('C411', TORRENT_NOT_FOUND):
-            torrents_data = C411Client.search_medias(media.tmdb_id, season_number, tv=is_series)
-    except NotFound:
-        target = f'{media.original_title} (TMDB {media.tmdb_id})' + (f', season {season_number}' if season_number is not None else '')
-        # the requested torrents are checked every day: one alert a day for the same media
-        notify('C411: no torrent found', target, throttle_key=f'c411-empty:{media.type}:{media.tmdb_id}:{season_number}',
-               priority=2, tags=('mag',), throttle_seconds=24 * 60 * 60)
-        raise
+    with external_service('C411', TORRENT_NOT_FOUND):
+        torrents_data = C411Client.search_medias(media.tmdb_id, season_number, tv=is_series)
     found = []
     for t in torrents_data:
         if DISC_IMAGE_RE.search(t['title']):
@@ -166,7 +159,8 @@ def fetch_torrents(media, season_number=None):
                     'episode_number': torrent_episode,
                 }
             )
-    stale = Torrent.objects.filter(media=media, season_number=season_number).exclude(id__in=found).exclude(status__in=KEPT_STATUSES)
+    # the torrents imported by an admin are never in the results: kept
+    stale = Torrent.objects.filter(media=media, season_number=season_number, file__isnull=True).exclude(id__in=found).exclude(status__in=KEPT_STATUSES)
     for torrent in stale:
         try:
             torrent.delete()

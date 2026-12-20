@@ -5,6 +5,7 @@
     "series": "Series",
     "profile": "Profile",
     "downloads": "Downloads",
+    "requests": "Requests",
     "users": "Users",
     "settings": "Settings",
     "account": "Account",
@@ -322,6 +323,7 @@
       "commentChange": "Your comment has been updated.",
       "accountCreatedSuccess": "Account successfully created!",
       "castSent": "Playing on the TV.",
+      "torrentImported": "{title} is downloading and available to the people who requested it.",
       "tvConnected": "The TV is connected."
     },
     "error": {
@@ -379,6 +381,9 @@
     },
     "deleteDownload": "Delete the download",
     "noDownloads": "No download.",
+    "noRequests": "No request.",
+    "uploadTorrent": "Upload a torrent",
+    "uploadingTorrent": "Uploading…",
     "media": "Media",
     "requestedBy": "Requested by",
     "requestedAt": "Requested on",

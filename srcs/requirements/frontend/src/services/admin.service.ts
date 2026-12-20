@@ -1,7 +1,7 @@
 import useApiQuery from "@/hooks/useApiQuery";
 import apiClient from "@/services/apiClient";
 import {tListResponse} from "@/types/api";
-import {iAdminDownload, iAdminUser} from "@/types/admin";
+import {iAdminDownload, iAdminRequest, iAdminUser} from "@/types/admin";
 
 export function useAdminDownloads(page: number, enabled = true) {
     return useApiQuery(
@@ -16,6 +16,25 @@ export function deleteAdminDownload(locale: string, downloadId: string) {
     // the ids of the episodes of a season pack contain slashes, kept as path segments
     const path = downloadId.split("/").map(encodeURIComponent).join("/");
     return apiClient<void>(`admin-panel/downloads/${path}/`, locale, {method: "DELETE"});
+}
+
+/** The released movies and episodes the users asked for, without any torrent found automatically. */
+export function useAdminRequests(page: number, enabled = true) {
+    return useApiQuery(
+        ["admin-requests", page],
+        (locale, signal) => apiClient<tListResponse<iAdminRequest>>(`admin-panel/requests/?page=${page}`, locale, {signal}),
+        enabled,
+        // the other users add some meanwhile: asked again when the tab or the page is opened
+        60 * 1000
+    );
+}
+
+/** Starts the download and makes the media available to the users who asked for it. */
+export function uploadRequestTorrent(locale: string, requestId: number, file: File) {
+    const body = new FormData();
+
+    body.append("file", file);
+    return apiClient<{torrent_id: string}>(`admin-panel/requests/${requestId}/import/`, locale, {method: "POST", body});
 }
 
 export function useAdminUsers(page: number, enabled = true) {

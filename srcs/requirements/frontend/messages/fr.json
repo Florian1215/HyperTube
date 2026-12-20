@@ -5,6 +5,7 @@
     "series": "Séries",
     "profile": "Profil",
     "downloads": "Téléchargements",
+    "requests": "Demandes",
     "users": "Utilisateurs",
     "settings": "Paramètres",
     "account": "Compte",
@@ -322,6 +323,7 @@
       "commentChange": "La modification de votre commentaire a bien été mise à jour.",
       "accountCreatedSuccess": "Compte créé avec succès !",
       "castSent": "Lecture lancée sur la TV.",
+      "torrentImported": "{title} est en cours de téléchargement et disponible pour les personnes qui l'ont demandé.",
       "tvConnected": "La TV est connectée."
     },
     "error": {
@@ -379,6 +381,9 @@
     },
     "deleteDownload": "Supprimer le téléchargement",
     "noDownloads": "Aucun téléchargement.",
+    "noRequests": "Aucune demande.",
+    "uploadTorrent": "Uploader un torrent",
+    "uploadingTorrent": "Envoi…",
     "media": "Média",
     "requestedBy": "Demandé par",
     "requestedAt": "Demandé le",

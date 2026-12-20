@@ -12,7 +12,7 @@ from config.errors import TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
 from config.exceptions import external_service
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
-from torrents.tasks import start_download
+from torrents.tasks import UNAVAILABLE_STATUSES, get_download_language, start_download
 
 
 def is_transcode_unreachable(error):
@@ -78,16 +78,23 @@ class TorrentsApiView(APIView):
 
     def post(self, request, *args, **kwargs):
         torrent, season_number, episode_number = self.get_target(request.data)
-        if getattr(request.user, 'preferred_language', 'vo') == 'vo':
-            lang = torrent.media.original_language
-        else:
-            lang = 'fr'
+        lang = get_download_language(request.user, torrent.media)
         stream_id = torrent.get_stream_id(episode_number, season_number)
         user = request.user if request.user.is_authenticated else None
         download, started = start_download(torrent, lang, user, episode_number, season_number)
         if not started:
             return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)
+
+
+def download_torrent_file(url):
+    with external_service('C411', TORRENT_NOT_FOUND):
+        response = requests.get(url, timeout=30)
+        # C411 refuses the torrents removed or moderated: not an error of ours
+        if response.status_code in UNAVAILABLE_STATUSES:
+            raise NotFound(TORRENT_NOT_FOUND)
+        response.raise_for_status()
+    return response.content
 
 
 class TorrentFileApiView(APIView):
@@ -98,10 +105,8 @@ class TorrentFileApiView(APIView):
             torrent = Torrent.objects.get(id=torrent_id)
         except Torrent.DoesNotExist:
             raise NotFound(TORRENT_NOT_FOUND)
-        with external_service('C411', TORRENT_NOT_FOUND):
-            response = requests.get(torrent.url, timeout=30)
-            response.raise_for_status()
-        return HttpResponse(response.content, content_type='application/x-bittorrent', headers={
+        content = bytes(torrent.file) if torrent.is_imported else download_torrent_file(torrent.url)
+        return HttpResponse(content, content_type='application/x-bittorrent', headers={
             'Content-Disposition': content_disposition_header(True, f'{torrent.title}.torrent'),
         })
 

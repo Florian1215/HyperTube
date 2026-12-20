@@ -11,6 +11,7 @@ import useAuth from "@/contexts/AuthContext";
 import useModal from "@/contexts/ModalContext";
 import IconButton from "@/components/ui/Button/IconButton";
 import hasPerm from "@/utils/hasPerm";
+import {useAdminRequests} from "@/services/admin.service";
 
 interface iMenuItem {
     name: string
@@ -31,9 +32,14 @@ export default function Navbar() {
     const searchType = pathname === "/search" ? searchParams.get("type") : undefined;
     const logoHover = useHoverEffect({shift: 6, scale: 1.03});
 
+    const isAdmin = hasPerm(user ?? undefined, "admin");
+    const {data: requests} = useAdminRequests(1, isAdmin);
+    const requestsCount = requests?.count ?? 0;
+
     const menuItems: iMenuItem[] = user ? [
         {name: t("profile"), href: `/users/${user.id}`},
-        ...(hasPerm(user, "admin") ? [{name: t("downloads"), href: "/downloads"}, {name: t("users"), href: "/users"}] : []),
+        ...(isAdmin && requestsCount > 0 ? [{name: `${t("requests")} (${requestsCount})`, href: "/requests"}] : []),
+        ...(isAdmin ? [{name: t("downloads"), href: "/downloads"}, {name: t("users"), href: "/users"}] : []),
         {name: t("settings"), href: "/settings"},
         {name: t("logout"), action: logout, danger: true, icon: (selected) => <ExitDoorIcon selected={selected} color="current"/>},
     ] : [

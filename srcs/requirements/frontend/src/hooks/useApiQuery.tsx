@@ -3,11 +3,12 @@ import {useLocale} from "next-intl";
 import {tListResponse} from "@/types/api";
 import {iCollection, iMedia, iMediaDetails} from "@/types/media";
 
-export default function useApiQuery<T>(key: unknown[], fn: (locale: string, signal?: AbortSignal) => Promise<T>, enabled = true) {
+export default function useApiQuery<T>(key: unknown[], fn: (locale: string, signal?: AbortSignal) => Promise<T>, enabled = true, staleTime?: number) {
     const locale = useLocale();
     const queryKey = [...key, locale];
 
     return useQuery({
+        ...(staleTime !== undefined && {staleTime}),
         queryKey: queryKey,
         queryFn: ({signal}) => fn(locale, signal),
         enabled: enabled && !!locale,

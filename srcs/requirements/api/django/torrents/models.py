@@ -31,7 +31,9 @@ class Torrent(models.Model):
     season_number = models.IntegerField(default=None, null=True)
     episode_number = models.IntegerField(default=None, null=True)
     title = models.CharField()
-    url = models.URLField()
+    # empty for an imported torrent, whose .torrent is saved instead
+    url = models.URLField(blank=True)
+    file = models.BinaryField(null=True)
     size = models.FloatField()
     seeders = models.IntegerField()
     peers = models.IntegerField()
@@ -56,6 +58,11 @@ class Torrent(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def is_imported(self):
+        """Chosen by an admin for a request: the automatic search doesn't find it."""
+        return self.file is not None
 
     @property
     def is_season_pack(self):
