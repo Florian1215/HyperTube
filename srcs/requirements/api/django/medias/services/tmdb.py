@@ -3,6 +3,16 @@ from typing import Literal
 import requests
 
 from django.conf import settings
+from rest_framework.exceptions import NotFound
+
+from config.errors import MEDIA_NOT_FOUND
+
+# The series whose TMDB seasons are not the ones of the streaming service and of the torrents:
+# their seasons are read from one of their TMDB episode groups, each group of it being a season.
+EPISODE_GROUPS = {
+    # La casa de papel: TMDB has 3 seasons (the Spanish broadcast), Netflix and the torrents have 5 parts
+    71446: '5eb730dfca7ec6001f7beb51',  # "Netflix Parts (edited version)"
+}
 
 
 class TMDBService:
@@ -90,6 +100,11 @@ class TMDBService:
         res = response.json()
         if type == 'tv':
             TMDBService.format_serie(res)
+            group_id = EPISODE_GROUPS.get(res['id'])
+            if group_id:
+                group = self.get_episode_group(group_id)
+                res['number_of_seasons'] = group['group_count']
+                res['number_of_episodes'] = group['episode_count']
         return res
 
     def get_images_media(self, type, tmdb_id):
@@ -108,6 +123,25 @@ class TMDBService:
         return response.json()
 
     def get_season(self, tmdb_id, season_number, get_images=True):
+        group_id = EPISODE_GROUPS.get(int(tmdb_id))
+        if group_id is None:
+            return self.get_tmdb_season(tmdb_id, season_number, get_images)
+        season_number = int(season_number)
+        part = next((part for part in self.get_episode_group(group_id)['groups'] if part['order'] == season_number), None)
+        if part is None or not part['episodes']:
+            raise NotFound(MEDIA_NOT_FOUND.format(type='season'))
+        episodes = sorted(part['episodes'], key=lambda episode: episode['order'])
+        # the overview, the rating and the poster are the ones of the TMDB season of its first episode
+        season_data = self.get_tmdb_season(tmdb_id, episodes[0]['season_number'], get_images)
+        return {
+            **season_data,
+            'season_number': season_number,
+            'name': part['name'],
+            'air_date': episodes[0]['air_date'],
+            'episodes': [{**episode, 'episode_number': number} for number, episode in enumerate(episodes, 1)],
+        }
+
+    def get_tmdb_season(self, tmdb_id, season_number, get_images=True):
         params = {
             'language': self.lang4,
             'include_image_language': 'null'
@@ -119,6 +153,16 @@ class TMDBService:
             f'{settings.TMDB_BASE_URL}/tv/{tmdb_id}/season/{season_number}',
             headers=self.headers,
             params=params,
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    def get_episode_group(self, group_id):
+        response = requests.get(
+            f'{settings.TMDB_BASE_URL}/tv/episode_group/{group_id}',
+            headers=self.headers,
+            params={'language': self.lang4},
             timeout=10,
         )
         response.raise_for_status()
