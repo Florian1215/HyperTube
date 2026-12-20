@@ -10,6 +10,8 @@ import {useHoverEffect} from "@/components/ui/HoverEffect";
 import useAuth from "@/contexts/AuthContext";
 import useModal from "@/contexts/ModalContext";
 import IconButton from "@/components/ui/Button/IconButton";
+import Colors from "@/components/Colors";
+import {PAGE_PX} from "@/utils/spacing";
 import hasPerm from "@/utils/hasPerm";
 import {useAdminRequests} from "@/services/admin.service";
 
@@ -47,7 +49,8 @@ export default function Navbar() {
         {name: t("createAccount"), action: () => openModal({type: "register"})},
     ];
 
-    return (<nav className="flex justify-between items-center gap-3 px-6 sm:px-10 xl:px-16 py-4 sm:py-10">
+    return (<>
+    <nav className="flex justify-between items-center gap-3 px-6 sm:px-10 xl:px-16 py-4 sm:py-10">
         <Link {...logoHover.handlers} {...logoHover.moveProps} className={`group/hover ${logoHover.hoverClassName} ${logoHover.moveClassName} flex items-center text-dblack hover:text-accent`} href="/">
             <HypertubResponsiveLogo color="current"/>
         </Link>
@@ -65,7 +68,11 @@ export default function Navbar() {
         <AccountMenu label={t("account")} items={menuItems} onClick={user ? () => router.push(`/users/${user.id}`) : () => openModal({type: "signin"})} hasMenu={!!user}>
             {(selected) => user ? <ProfilePicture user={user}/> : <UserIcon selected={selected}/>}
         </AccountMenu>
-    </nav>);
+    </nav>
+    <div className={`${PAGE_PX} mb-4 sm:mb-6`}>
+        <Colors className="rounded-full overflow-hidden" heigth="h-1 sm:h-2.5"/>
+    </div>
+    </>);
 }
 
 function NavLink({href, name, selected, icon, onClick}: {href: string, name: string, selected: boolean, icon?: React.ReactNode, onClick?: (e: React.MouseEvent) => void}) {
