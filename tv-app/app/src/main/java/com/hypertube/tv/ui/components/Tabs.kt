@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,8 +41,9 @@ fun HtTabs(tabs: List<Tab>, active: Int, onChange: (Int) -> Unit, modifier: Modi
 
     LazyRow(
         // The active tab may be scrolled out of the row
-        modifier.focusProperties { enter = { activeFocus.orDefault } },
+        modifier.offset(x = (-4).dp).tabRow(activeFocus),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        // Room for the focused tab, which is larger (taken back by the offset)
         contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
     ) {
         itemsIndexed(tabs) { index, tab ->
@@ -70,7 +73,7 @@ fun FolderTabs(tabs: List<Tab>, active: Int, onChange: (Int) -> Unit, modifier: 
     }
 
     Row(
-        modifier.fillMaxWidth().height(64.dp).focusProperties { enter = { activeFocus.orDefault } },
+        modifier.fillMaxWidth().height(56.dp).focusProperties { enter = { activeFocus.orDefault } },
     ) {
         Box(Modifier.width(48.dp).fillMaxHeight().borders(null, if (active == 0) accent else HtColors.DBlack, accent))
         tabs.forEachIndexed { index, tab ->
@@ -78,16 +81,17 @@ fun FolderTabs(tabs: List<Tab>, active: Int, onChange: (Int) -> Unit, modifier: 
             val right = if (selected || active == index + 1) accent else HtColors.DBlack
             FocusSurface(
                 onClick = { onChange(index) },
+                shape = RectangleShape,
                 focusedScale = 1f,
                 focusedContainerColor = HtColors.DWhiteLight,
-                focusedContentColor = accent,
+                focusedContentColor = HtColors.DBlack,
                 modifier = Modifier
                     .fillMaxHeight()
                     .borders(if (selected) accent else HtColors.DBlack, right, if (selected) null else accent)
                     .then(if (selected) Modifier.focusEntry(activeFocus) else Modifier),
             ) {
-                Row(Modifier.fillMaxHeight().padding(horizontal = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tab.name.uppercase(), style = HtText.Title.copy(fontSize = 36.sp, lineHeight = 36.sp))
+                Row(Modifier.fillMaxHeight().padding(horizontal = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tab.name.uppercase(), style = HtText.Title.copy(fontSize = 30.sp, lineHeight = 30.sp))
                     tab.count?.let {
                         Text("($it)", style = HtText.Label.copy(fontSize = 15.sp, lineHeight = 15.sp), modifier = Modifier.align(Alignment.Top).padding(start = 4.dp, top = 12.dp))
                     }

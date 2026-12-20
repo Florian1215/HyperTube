@@ -34,10 +34,6 @@
     <string name="media_resume">Reprendre</string>
     <string name="media_next_episode">Épisode suivant</string>
     <string name="media_release">Sortie</string>
-    <string name="media_status">Statut</string>
-    <string name="media_rating">Note</string>
-    <string name="media_length">Durée</string>
-    <string name="media_genre">Genre</string>
     <string name="media_directors">Réalisateurs</string>
     <string name="media_creators">Créateurs</string>
     <string name="media_stars">Acteurs</string>
@@ -55,6 +51,10 @@
     <string name="media_downloading_series">Le téléchargement de la série est en cours. Cela peut prendre jusqu\'à 1 minute. Veuillez patienter…</string>
     <string name="media_error_movie">Erreur lors de la lecture du film. Veuillez réessayer plus tard.</string>
     <string name="media_error_series">Erreur lors de la lecture de la série. Veuillez réessayer plus tard.</string>
+    <string name="media_start_error">Erreur : %1$s</string>
+    <string name="media_start_error_unknown">Une erreur inconnue est survenue.</string>
+    <string name="media_retry_other">Réessayez avec une autre source.</string>
+    <string name="media_transcode_down">Le serveur de transcodage n\'est pas disponible, veuillez réessayer plus tard.</string>
     <string name="media_reload_player">Recharger le lecteur</string>
     <string name="torrent_unavailable_movie">Ce film n\'est pas encore disponible.</string>
     <string name="torrent_unavailable_series">Cet épisode n\'est pas encore disponible.</string>

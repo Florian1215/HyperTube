@@ -8,6 +8,7 @@ import com.hypertube.tv.data.Collection
 import com.hypertube.tv.data.Episode
 import com.hypertube.tv.data.MediaDetails
 import com.hypertube.tv.data.Season
+import com.hypertube.tv.data.StreamException
 import com.hypertube.tv.data.Torrent
 import com.hypertube.tv.data.TorrentRequestState
 import com.hypertube.tv.data.bestTorrent
@@ -26,6 +27,10 @@ import kotlinx.coroutines.launch
 // The episode to play: iWatchEpisode on the website
 data class WatchEpisode(val season: Int, val episode: Int, val runtime: Double)
 
+data class StartError(val message: String, val transcodeDown: Boolean = false)
+
+private val TMDB_SIZE = Regex("(image\\.tmdb\\.org/t/p/)w\\d+/")
+
 data class MediaState(
     val media: MediaDetails? = null,
     val notFound: Boolean = false,
@@ -43,6 +48,12 @@ data class MediaState(
     val streamUrl: String? = null,
     val playerKey: Int = 0,
     val playerError: String? = null,
+    // The stream could not be started: shown above the buttons, the next try takes another torrent
+    val startError: StartError? = null,
+    // Torrents that failed to start, by movie / episode: skipped while another one is left
+    val failed: Map<String, Set<String>> = emptyMap(),
+    // An episode picked in the list shows its own image instead of the one of the series
+    val episodeChosen: Boolean = false,
 ) {
     val isSeries get() = media?.isSeries == true
 
@@ -56,7 +67,17 @@ data class MediaState(
 
     val episodeDetails: Episode? get() = season?.episodes?.find { it.episodeNumber == watched.episode }
 
-    val best: Torrent? get() = bestTorrent(torrents, isSeries, season?.episodes?.size)
+    val episodeKey get() = if (isSeries) "${watched.season}-${watched.episode}" else "movie"
+
+    val best: Torrent?
+        get() {
+            val excluded = failed[episodeKey].orEmpty()
+            return bestTorrent(torrents.filter { it.id !in excluded }.ifEmpty { torrents }, isSeries, season?.episodes?.size)
+        }
+
+    // Episode images are stored small (w500): the full size one is taken from TMDB, like on the website
+    val backdrop: String?
+        get() = episodeDetails?.posterUrl?.takeIf { episodeChosen && it.isNotBlank() }?.replace(TMDB_SIZE, "$1original/") ?: media?.backdropUrl
 
     val unavailable get() = media != null && !torrentsLoading && best == null
 
@@ -179,7 +200,7 @@ class MediaViewModel(
     fun selectEpisode(episode: WatchEpisode, play: Boolean = false) {
         closePlayer(refresh = false)
         autoPlay = play
-        _state.update { it.copy(selected = episode) }
+        _state.update { it.copy(selected = episode, episodeChosen = true) }
         loadEpisodeData()
     }
 
@@ -193,7 +214,7 @@ class MediaViewModel(
         if (current.isSeries)
             _state.update { it.copy(selected = it.watched) }
         streamJob?.cancel()
-        _state.update { it.copy(starting = true, playerError = null) }
+        _state.update { it.copy(starting = true, playerError = null, startError = null) }
 
         streamJob = viewModelScope.launch {
             try {
@@ -202,8 +223,17 @@ class MediaViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                container.notify(container.errorText(error))
-                _state.update { it.copy(starting = false) }
+                val down = (error as? StreamException)?.transcodeDown == true
+                val message = if (error is StreamException) error.message.orEmpty() else container.errorText(error)
+                _state.update {
+                    val key = it.episodeKey
+                    it.copy(
+                        starting = false,
+                        startError = StartError(message, down),
+                        // Nothing wrong with the torrent when the transcode server is down
+                        failed = if (down) it.failed else it.failed + (key to it.failed[key].orEmpty() + torrentId),
+                    )
+                }
                 // The torrent may have been replaced by the API (removed from the tracker)
                 loadEpisodeData()
             }
@@ -214,7 +244,7 @@ class MediaViewModel(
         streamJob?.cancel()
         preloaded = null
         val wasPlaying = _state.value.streamUrl != null
-        _state.update { it.copy(starting = false, streamUrl = null, playerError = null) }
+        _state.update { it.copy(starting = false, streamUrl = null, playerError = null, startError = null) }
         if (refresh && wasPlaying) {
             refresh()
             repository.notifyChanged()

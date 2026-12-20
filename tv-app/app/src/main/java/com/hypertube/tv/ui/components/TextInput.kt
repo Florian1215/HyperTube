@@ -16,6 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -23,6 +30,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 
@@ -39,6 +47,7 @@ fun HtTextField(
     onSubmit: () -> Unit = {},
     underline: Boolean = false,
 ) {
+    val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     val accent = LocalAccent.current
     val borderColor = if (focused) accent else HtColors.DBlack
@@ -52,12 +61,20 @@ fun HtTextField(
         cursorBrush = SolidColor(accent),
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onSubmit() }, onSearch = { onSubmit() }, onSend = { onSubmit() }),
-        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        // The field only leaves the arrows to the focus for a real remote, not for the ones of a phone (virtual keyboards)
+        modifier = modifier.onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
+            val direction = when (it.key) {
+                Key.DirectionUp -> FocusDirection.Up
+                Key.DirectionDown -> FocusDirection.Down
+                else -> null
+            }
+            singleLine && direction != null && it.type == KeyEventType.KeyDown && focusManager.moveFocus(direction)
+        },
         decorationBox = { inner ->
             val content: @Composable () -> Unit = {
                 Box {
-                    if (value.isEmpty())
-                        Text(placeholder, style = textStyle.copy(color = HtColors.Gray), maxLines = 1)
+                    // Always there: the text alone is less high, the page would move at the first letter
+                    Text(if (value.isEmpty()) placeholder else " ", style = textStyle.copy(color = HtColors.Gray), maxLines = 1)
                     inner()
                 }
             }
@@ -67,7 +84,7 @@ fun HtTextField(
                     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(if (focused) 3.dp else 1.dp).background(borderColor))
                 }
             else
-                Box(Modifier.background(HtColors.DWhite).border(if (focused) 3.dp else 1.dp, borderColor).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Box(Modifier.background(HtColors.DWhite, HtShapes.Image).border(if (focused) 2.dp else 1.dp, borderColor, HtShapes.Image).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     content()
                 }
         },

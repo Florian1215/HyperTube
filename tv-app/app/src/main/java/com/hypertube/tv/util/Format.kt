@@ -1,5 +1,6 @@
 package com.hypertube.tv.util
 
+import android.icu.text.RelativeDateTimeFormatter
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -45,4 +46,20 @@ fun relativeTime(value: String?): String {
         date.toInstant().toEpochMilli(), now.toInstant().toEpochMilli(),
         if (minutes < 60) android.text.format.DateUtils.MINUTE_IN_MILLIS else android.text.format.DateUtils.DAY_IN_MILLIS,
     ).toString()
+}
+
+// "today", "3 days ago", "2 weeks ago"... like formatRelativeDate on the website
+fun relativeDate(value: String?): String? {
+    val date = parseDate(value) ?: return null
+    val days = ChronoUnit.DAYS.between(date, LocalDate.now()).coerceAtLeast(0)
+    val formatter = RelativeDateTimeFormatter.getInstance(Locale.getDefault())
+    val (count, unit) = when {
+        days == 0L -> return formatter.format(RelativeDateTimeFormatter.Direction.THIS, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
+        days == 1L -> return formatter.format(RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
+        days < 7 -> days to RelativeDateTimeFormatter.RelativeUnit.DAYS
+        days < 30 -> days / 7 to RelativeDateTimeFormatter.RelativeUnit.WEEKS
+        days < 365 -> days / 30 to RelativeDateTimeFormatter.RelativeUnit.MONTHS
+        else -> days / 365 to RelativeDateTimeFormatter.RelativeUnit.YEARS
+    }
+    return formatter.format(count.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
 }

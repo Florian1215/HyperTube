@@ -23,6 +23,7 @@ import com.hypertube.tv.data.MAX_ACCOUNTS
 import com.hypertube.tv.data.TvCast
 import com.hypertube.tv.data.User
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -56,7 +57,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -78,12 +81,18 @@ import com.hypertube.tv.ui.components.HtIcon
 import com.hypertube.tv.ui.components.HtIcons
 import com.hypertube.tv.ui.components.Logo
 import com.hypertube.tv.ui.components.ProfilePicture
+import com.hypertube.tv.ui.components.LocalScreenGlass
+import com.hypertube.tv.ui.components.glass
+import com.hypertube.tv.ui.components.glassSource
+import com.hypertube.tv.ui.components.rememberGlassSource
 import com.hypertube.tv.ui.home.HomeScreen
 import com.hypertube.tv.ui.details.MediaScreen
 import com.hypertube.tv.ui.people.PeopleScreen
 import com.hypertube.tv.ui.search.SearchScreen
 import com.hypertube.tv.ui.user.UserScreen
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtFonts
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.ui.theme.LocalDarkMode
@@ -113,7 +122,8 @@ class Navigator(private val controller: NavHostController) {
         }
     }
 
-    fun media(type: String, id: String) = controller.navigate("media/$type/$id")
+    // play: starts the playback once the page is loaded
+    fun media(type: String, id: String, play: Boolean = false) = controller.navigate("media/$type/$id?play=$play")
 
     // Media cast from the website: its page starts the playback, of the given episode for a series.
     // It replaces the pages opened since the home, so back does not come back to a previous player
@@ -147,10 +157,18 @@ fun AppNavigation() {
         }
     }
 
+    val glass = rememberGlassSource()
+
     // Without a Surface the texts of tv-material are black, so the screens default to white
     Box(Modifier.fillMaxSize().background(HtColors.DWhite)) {
-        CompositionLocalProvider(LocalContentColor provides HtColors.DBlack) {
-            NavHost(navController = controller, startDestination = HOME, modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalContentColor provides HtColors.DBlack, LocalScreenGlass provides glass) {
+            NavHost(
+                navController = controller,
+                startDestination = HOME,
+                modifier = Modifier.fillMaxSize().glassSource(glass).background(HtColors.DWhite),
+                enterTransition = { fadeIn(tween(220)) },
+                exitTransition = { fadeOut(tween(160)) },
+            ) {
                 composable(HOME) { HomeScreen(nav) }
                 composable(SEARCH, arguments = listOf(optional("type"), optional("q"))) { entry ->
                     val args = entry.arguments
@@ -170,8 +188,8 @@ fun AppNavigation() {
                 composable(USER) { entry -> UserScreen(nav, entry.arguments?.getString("id").orEmpty()) }
                 composable(LOGIN) { LoginScreen(nav) }
             }
+            NoticeHost(Modifier.align(Alignment.BottomEnd))
         }
-        NoticeHost(Modifier.align(Alignment.BottomEnd))
     }
     CastHost(nav)
     LinkHost(nav)
@@ -212,26 +230,27 @@ private fun CastHost(nav: Navigator) {
 fun TopBar(nav: Navigator, selected: TopBarItem, modifier: Modifier = Modifier, horizontalPadding: Dp = 48.dp) {
     val user by currentUser()
 
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        FocusSurface(onClick = nav::home, focusedContentColor = LocalAccent.current) {
-            Logo(Modifier.padding(8.dp), height = 18.dp, color = androidx.tv.material3.LocalContentColor.current)
+    // The links stay in the middle of the screen whatever the size of the logo and of the account
+    Box(modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 22.dp)) {
+        FocusSurface(onClick = nav::home, shape = HtShapes.Tag, focusedScale = 1.03f, focusedContentColor = LocalAccent.current, modifier = Modifier.align(Alignment.CenterStart)) {
+            Logo(Modifier.padding(vertical = 8.dp), height = 13.dp, color = LocalContentColor.current)
         }
-        NavItem(stringResource(R.string.nav_search), selected == TopBarItem.Search, icon = true) { nav.search(topLevel = true) }
-        NavItem(stringResource(R.string.nav_movies), selected == TopBarItem.Movies) { nav.search(MOVIES, topLevel = true) }
-        NavItem(stringResource(R.string.nav_series), selected == TopBarItem.Series) { nav.search(SERIES, topLevel = true) }
+        Row(Modifier.align(Alignment.Center).glass(HtShapes.Button).padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            NavItem(stringResource(R.string.nav_search), selected == TopBarItem.Search, icon = true) { nav.search(topLevel = true) }
+            NavItem(stringResource(R.string.nav_movies), selected == TopBarItem.Movies) { nav.search(MOVIES, topLevel = true) }
+            NavItem(stringResource(R.string.nav_series), selected == TopBarItem.Series) { nav.search(SERIES, topLevel = true) }
+        }
         val current = user
         val accounts by LocalAppContainer.current.session.accounts.collectAsState()
-        // Account icon to sign in, the profile picture with its menu once an account is signed in (the guest included)
-        if (current == null && accounts.isEmpty())
-            FocusSurface(onClick = nav::login, shape = CircleShape, focusedContentColor = LocalAccent.current) {
-                HtIcon(Icons.Default.AccountCircle, size = 36.dp, modifier = Modifier.padding(4.dp), contentDescription = stringResource(R.string.nav_signin))
-            }
-        else
-            AccountButton(current, accounts, onProfile = { current?.let { nav.user(it.id) } }, onAddAccount = nav::login)
+        Box(Modifier.align(Alignment.CenterEnd)) {
+            // Account icon to sign in, the profile picture with its menu once an account is signed in (the guest included)
+            if (current == null && accounts.isEmpty())
+                FocusSurface(onClick = nav::login, shape = CircleShape, focusedScale = 1.1f, focusedContentColor = LocalAccent.current) {
+                    HtIcon(Icons.Default.AccountCircle, size = 36.dp, modifier = Modifier.padding(4.dp), contentDescription = stringResource(R.string.nav_signin))
+                }
+            else
+                AccountButton(current, accounts, onProfile = { current?.let { nav.user(it.id) } }, onAddAccount = nav::login)
+        }
     }
 }
 
@@ -287,7 +306,7 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
             onClick = onProfile,
             shape = CircleShape,
             border = BorderStroke(2.dp, Color.Transparent),
-            focusedBorderColor = accent,
+            focusedBorder = BorderStroke(2.dp, accent),
             modifier = Modifier
                 .onFocusChanged {
                     focused = it.isFocused
@@ -366,7 +385,9 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
                 offset = IntOffset(0, height + with(density) { 8.dp.roundToPx() }),
                 properties = PopupProperties(focusable = false),
             ) {
-                Column(Modifier.background(HtColors.DWhite).border(1.dp, HtColors.DBlack)) {
+                Column(
+                    Modifier.glass(HtShapes.Panel, LocalScreenGlass.current, dense = true).padding(bottom = 10.dp),
+                ) {
                     // Name of the selected cell, the current account otherwise
                     val label = when (val cell = cells.getOrNull(selected)) {
                         is MenuCell.Account -> cell.user.username
@@ -397,16 +418,16 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
 
 @Composable
 private fun MenuRow(name: String, icon: ImageVector, selected: Boolean) {
-    val color = if (selected) LocalAccent.current else HtColors.DBlack
+    val color = if (selected) HtColors.Black else HtColors.DBlack
 
     Row(
-        Modifier.width(GRID_WIDTH).border(width = 1.dp, color = HtColors.DWhiteLight)
-            .background(if (selected) HtColors.DWhiteLight else Color.Transparent).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.width(GRID_WIDTH).padding(horizontal = 8.dp).background(if (selected) LocalAccent.current else Color.Transparent, HtShapes.Button)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HtIcon(icon, size = 18.dp, tint = color)
-        Text(name.uppercase(), style = HtText.Bold, color = color)
+        Text(name.uppercase(), style = HtText.Nav.copy(fontFamily = HtFonts.Body, fontWeight = FontWeight.Light, fontSize = 15.sp), color = color)
     }
 }
 
@@ -443,15 +464,16 @@ private fun GuestPicture(size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+// Link of the glass bar: the current page is heavier and on a lighter capsule
 @Composable
 private fun NavItem(name: String, selected: Boolean, icon: Boolean = false, onClick: () -> Unit) {
     val accent = LocalAccent.current
 
-    FocusSurface(onClick = onClick, contentColor = if (selected) accent else HtColors.DBlack, focusedContentColor = accent) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FocusSurface(onClick = onClick, shape = HtShapes.Button, focusedScale = 1.04f, containerColor = if (selected) HtColors.DBlack.copy(alpha = 0.16f) else Color.Transparent, focusedContainerColor = accent, focusedContentColor = HtColors.Black) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon)
                 HtIcon(Icons.Default.Search, size = 18.dp, modifier = Modifier.padding(end = 6.dp))
-            Text(name.uppercase(), style = HtText.Bold)
+            Text(name.uppercase(), style = HtText.Nav.copy(fontFamily = HtFonts.Body, fontWeight = if (selected) FontWeight.Bold else FontWeight.Light, fontSize = 16.sp))
         }
     }
 }
@@ -475,8 +497,9 @@ private fun NoticeHost(modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = notice != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier.padding(32.dp)) {
         val current = notice ?: return@AnimatedVisibility
         Box(
-            Modifier.widthIn(max = 520.dp).background(HtColors.DWhite)
-                .border(2.dp, if (current.error) HtColors.Red else HtColors.Green)
+            Modifier.widthIn(max = 460.dp)
+                .glass(HtShapes.Panel, LocalScreenGlass.current, dense = true)
+                .border(1.dp, if (current.error) HtColors.Red else HtColors.Green, HtShapes.Panel)
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
             Text(current.text, style = HtText.Body, color = HtColors.DBlack)

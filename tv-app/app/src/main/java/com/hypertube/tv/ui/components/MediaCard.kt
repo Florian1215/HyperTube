@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.hypertube.tv.R
 import com.hypertube.tv.data.Media
@@ -53,10 +55,13 @@ import com.hypertube.tv.ui.theme.LocalAccent
 import kotlinx.coroutines.launch
 import com.hypertube.tv.util.formatDate
 
-val CARD_WIDTH: Dp = 280.dp
+val CARD_WIDTH: Dp = 248.dp
+
+// Thin outline of the images, dimmer than on the website: on a TV the bright one is for the focus
+val CardBorder: BorderStroke @Composable get() = BorderStroke(1.dp, HtColors.DBlack.copy(alpha = 0.35f))
 
 // Slightly smaller than the page texts so the titles fit on the cards
-private val CardTitle = HtText.Title.copy(fontSize = 40.sp, lineHeight = 40.sp)
+private val CardTitle = HtText.Title.copy(fontSize = 34.sp, lineHeight = 34.sp)
 private val CardSmall = HtText.Small.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
 // MediaCard of the website: backdrop (or episode poster), title, progress and watched state
@@ -70,8 +75,6 @@ fun MediaCard(
     showProgress: Boolean = true,
     label: String? = null,
     titleStyle: TextStyle = CardTitle,
-    // Title and episode only while the card has the focus (stacks of the friends activity)
-    textOnFocus: Boolean = false,
     // Watched date (and rewatch icon) in the top right corner while focused, like the history of the website
     inHistory: Boolean = false,
 ) {
@@ -83,15 +86,22 @@ fun MediaCard(
     var focused by remember { mutableStateOf(false) }
     val watchedAt = if (inHistory && focused) formatDate(media.watchedAt) else null
 
-    FocusSurface(onClick = onClick, onLongClick = onLongClick, modifier = modifier.aspectRatio(10f / 7f).onFocusChanged { focused = it.isFocused }, border = BorderStroke(1.dp, HtColors.DBlack), focusedBorderColor = LocalAccent.current) {
+    FocusSurface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier.aspectRatio(10f / 7f).onFocusChanged { focused = it.isFocused },
+        border = CardBorder,
+        focusedBorder = BorderStroke(3.dp, LocalAccent.current),
+    ) {
         NetworkImage(episode?.posterUrl ?: media.backdropUrl, Modifier.fillMaxSize(), contentDescription = media.title)
-        Box(Modifier.fillMaxSize().background(BottomGradient))
         if (showProgress && media.complete)
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))) {
+            Box(Modifier.fillMaxSize().background(CompleteColor)) {
                 // In the history the eye only comes with the watched date, on focus
                 if (!inHistory)
-                    HtIcon(HtIcons.Eye, size = 22.dp, tint = HtColors.White, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+                    HtIcon(HtIcons.Eye, size = 20.dp, tint = HtColors.White, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
             }
+        else
+            Box(Modifier.fillMaxSize().background(BottomGradient))
         if (watchedAt != null)
             Row(
                 Modifier.align(Alignment.TopEnd).padding(10.dp),
@@ -101,22 +111,17 @@ fun MediaCard(
                 HtIcon(if (media.rewatch == true) HtIcons.Rewatch else HtIcons.Eye, size = 20.dp, tint = HtColors.White)
                 Text(watchedAt, style = HtText.Bold.copy(fontSize = 14.sp, lineHeight = 18.sp), color = HtColors.White)
             }
-        if (!textOnFocus || focused) Column(
+        Column(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (label != null)
-                Text(label, style = CardSmall, color = HtColors.White.copy(alpha = 0.7f))
+                Text(label, style = CardSmall, color = HtColors.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (episode != null)
-                Text(stringResource(R.string.serie_season_episode, episode.seasonNumber, episode.episodeNumber), style = CardSmall, color = HtColors.White)
-            Text(
-                media.title.uppercase(),
-                style = titleStyle,
-                color = HtColors.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                Text(stringResource(R.string.serie_season_episode, episode.seasonNumber, episode.episodeNumber), style = CardSmall, color = HtColors.White.copy(alpha = 0.7f))
+            CompositionLocalProvider(LocalContentColor provides HtColors.White) {
+                BigTitle(media.title, exponent = media.year, style = titleStyle)
+            }
         }
         if (showProgress && !media.complete && media.pourcent > 0)
             ProgressLine((media.pourcent / 100).toFloat(), Modifier.align(Alignment.BottomCenter))
@@ -227,20 +232,20 @@ fun FeatureDialog(media: Media, onDismiss: () -> Unit, details: MediaDetails? = 
             }.onFailure { container.notify(container.errorText(it)) }
     }
 
-    HtDialog(onDismiss = onDismiss, title = stringResource(R.string.feature_title), maxWidth = 1100.dp) {
+    HtDialog(onDismiss = onDismiss, title = stringResource(R.string.feature_title), maxWidth = 860.dp) {
         val current = loaded
         HtChip(stringResource(R.string.feature_toggle), selected = feature, onClick = { feature = !feature })
         Text(stringResource(R.string.feature_choose_backdrop), style = HtText.Label)
         if (current == null)
             Placeholder(Modifier.fillMaxWidth().height(160.dp))
         else
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(8.dp)) {
                 itemsIndexed(current.backdropsUrl.ifEmpty { listOfNotNull(current.backdropUrl) }) { _, url ->
                     FocusSurface(
                         onClick = { backdrop = url },
                         modifier = Modifier.width(240.dp).aspectRatio(16f / 9f),
-                        border = if (url == backdrop) BorderStroke(3.dp, HtColors.DBlack) else BorderStroke(1.dp, HtColors.Gray),
-                        focusedBorderColor = LocalAccent.current,
+                        border = if (url == backdrop) BorderStroke(3.dp, HtColors.DBlack) else CardBorder,
+                        focusedBorder = BorderStroke(3.dp, LocalAccent.current),
                     ) {
                         NetworkImage(url, Modifier.fillMaxSize())
                         if (url == backdrop)

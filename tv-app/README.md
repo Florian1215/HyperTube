@@ -45,13 +45,20 @@ Increase `versionCode` in `app/build.gradle.kts` for each new version.
 
 | Website | TV app |
 | --- | --- |
-| `src/app/page.tsx` | `ui/home/HomeScreen.kt`: hero of the featured medias (auto slide every 6 s, the whole hero is focusable: OK opens the media, left/right change the slide), friends activity (stacks of episodes, the focused one comes to the front), continue watching, featured, popular, top rated, coming soon, direct streaming |
-| `src/app/search/page.tsx` | `ui/search/SearchScreen.kt`: movies / series / people / users (3 big cards per line), the "see all" lists of the home page, follow users, infinite scroll |
-| `src/app/[type]/[id]/page.tsx` | `ui/details/MediaScreen.kt`: watch / resume (best source chosen automatically), watchlist, feature, torrent request, information, watched by, seasons and episodes, collection |
+| `src/app/page.tsx` | `ui/home/HomeScreen.kt`: hero of the featured medias (auto slide every 6 s, on its button OK starts the media and left/right change the slide), friends activity (the series in front of its episodes, the stack opens and the focused episode comes to the front), continue watching, featured, popular, top rated, coming soon, direct streaming |
+| `src/app/search/page.tsx` | `ui/search/SearchScreen.kt`: movies / series / people / users (3 cards per line), the "see all" lists of the home page, follow users, infinite scroll |
+| `src/app/[type]/[id]/page.tsx` | `ui/details/MediaScreen.kt`: watch / resume (best source chosen automatically, the next one after an error), watchlist, feature, torrent request, information, watched by, actors (open their page), seasons and episodes, collection |
 | `src/components/ui/VideoPlayer.tsx` | `ui/player/VideoPlayer.kt` (Media3 ExoPlayer, HLS): resume, progress saved like the website, audio tracks and subtitles from `tracks.json`, next episode (downloaded as soon as the button shows up, played at the end) |
 | Sign in modal | `ui/auth/LoginScreen.kt`: QR code to sign in with a phone |
 
 The right click menu of the website (watchlist, watched / not watched, clear progress, feature) is opened with a **long press on OK**, on any media card, season or episode.
+
+The home and the media pages open on a full width image that melts into the page (`ui/components/Stage.kt`).
+Colors, text styles and corners are in `ui/theme/Theme.kt`. What has the focus is filled with the accent color (buttons)
+or outlined with it (images): use `FocusSurface`, `HtButton` and `HtChip` of `ui/components/Focus.kt`.
+
+The bar, the secondary buttons, the tags, the dialogs and the menus are in liquid glass like on tvOS (`ui/components/Glass.kt`):
+what is behind is blurred (Android 12) and bent by the edges (Android 13), the glass is only translucent on the older TVs.
 
 Left out to keep the TV app simple: comments, sorting the search results, the credits modal, the manual source selection.
 

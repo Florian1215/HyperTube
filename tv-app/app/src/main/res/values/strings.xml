@@ -36,10 +36,6 @@
     <string name="media_resume">Resume</string>
     <string name="media_next_episode">Next episode</string>
     <string name="media_release">Release</string>
-    <string name="media_status">Status</string>
-    <string name="media_rating">Rating</string>
-    <string name="media_length">Length</string>
-    <string name="media_genre">Genre</string>
     <string name="media_directors">Directors</string>
     <string name="media_creators">Creators</string>
     <string name="media_stars">Stars</string>
@@ -57,6 +53,10 @@
     <string name="media_downloading_series">The series is downloading. This can take up to 1 minute. Please wait…</string>
     <string name="media_error_movie">Error while playing the movie. Please try again later.</string>
     <string name="media_error_series">Error while playing the series. Please try again later.</string>
+    <string name="media_start_error">Error: %1$s</string>
+    <string name="media_start_error_unknown">An unknown error occurred.</string>
+    <string name="media_retry_other">Try again with another source.</string>
+    <string name="media_transcode_down">The transcode server is down, please try again later.</string>
     <string name="media_reload_player">Reload the player</string>
     <string name="torrent_unavailable_movie">This movie is not available yet.</string>
     <string name="torrent_unavailable_series">This episode is not available yet.</string>

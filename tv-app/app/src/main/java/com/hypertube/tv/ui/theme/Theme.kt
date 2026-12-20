@@ -1,5 +1,6 @@
 package com.hypertube.tv.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -9,6 +10,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.LocalContentColor
@@ -21,8 +23,8 @@ import com.hypertube.tv.R
 // Colors of the website (globals.css). Black and White are fixed (over the images, in the player),
 // the d colors follow the mode like light-dark() on the website: DBlack is the text, DWhite the background
 object HtColors {
-    val Black = Color(0xFF191919)
-    val BlackLight = Color(0xFF292929)
+    val Black = Color(0xFF212121)
+    val BlackLight = Color(0xFF2E2E2E)
     val White = Color(0xFFFFFFFF)
     val WhiteLight = Color(0xFFDCDCDC)
     val Gray = Color(0xFF878787)
@@ -63,14 +65,25 @@ object HtFonts {
 }
 
 object HtText {
-    val Hero = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 72.sp, lineHeight = 70.sp, letterSpacing = 1.sp)
-    val Title = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 48.sp, lineHeight = 48.sp, letterSpacing = 1.sp)
-    val Section = TextStyle(fontFamily = HtFonts.Wide, fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = 0.5.sp)
-    val Tag = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 22.sp, letterSpacing = 1.sp)
-    val Body = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Light, fontSize = 16.sp, lineHeight = 22.sp)
+    val Hero = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 68.sp, lineHeight = 64.sp, letterSpacing = 0.5.sp)
+    val Title = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 44.sp, lineHeight = 44.sp, letterSpacing = 0.5.sp)
+    val Subtitle = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 30.sp, lineHeight = 32.sp, letterSpacing = 0.5.sp)
+    val Section = TextStyle(fontFamily = HtFonts.Wide, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp)
+    val Tag = TextStyle(fontFamily = HtFonts.Condensed, fontSize = 20.sp, lineHeight = 22.sp, letterSpacing = 0.5.sp)
+    val Button = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp, letterSpacing = 0.3.sp)
+    val Nav = TextStyle(fontFamily = HtFonts.Hairline, fontSize = 19.sp, lineHeight = 24.sp)
+    val Body = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Light, fontSize = 16.sp, lineHeight = 23.sp)
     val Bold = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp)
-    val Label = TextStyle(fontFamily = HtFonts.Hairline, fontSize = 22.sp, lineHeight = 26.sp)
-    val Small = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Light, fontSize = 13.sp, lineHeight = 17.sp)
+    val Label = TextStyle(fontFamily = HtFonts.Hairline, fontSize = 20.sp, lineHeight = 24.sp)
+    val Small = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Light, fontSize = 14.sp, lineHeight = 19.sp)
+}
+
+// Capsules for what can be pressed, like on tvOS, and the rounded corners of the website for the rest, larger as a TV is watched from afar
+object HtShapes {
+    val Image = RoundedCornerShape(8.dp)
+    val Button = RoundedCornerShape(50)
+    val Panel = RoundedCornerShape(20.dp)
+    val Tag = RoundedCornerShape(6.dp)
 }
 
 val LocalAccent = staticCompositionLocalOf { HtColors.Purple }

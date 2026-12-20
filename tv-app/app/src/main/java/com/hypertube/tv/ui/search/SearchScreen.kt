@@ -2,7 +2,6 @@
 
 package com.hypertube.tv.ui.search
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -26,17 +24,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,13 +61,14 @@ import com.hypertube.tv.ui.Navigator
 import com.hypertube.tv.ui.TopBar
 import com.hypertube.tv.ui.TopBarItem
 import com.hypertube.tv.ui.components.ButtonVariant
+import com.hypertube.tv.ui.components.CardBorder
 import com.hypertube.tv.ui.components.CenteredMessage
 import com.hypertube.tv.ui.components.EpisodeLabel
-import com.hypertube.tv.ui.components.FocusSurface
+import com.hypertube.tv.ui.components.FocusRow
 import com.hypertube.tv.ui.components.HtButton
-import com.hypertube.tv.ui.components.HtChip
 import com.hypertube.tv.ui.components.HtIcon
 import com.hypertube.tv.ui.components.HtIcons
+import com.hypertube.tv.ui.components.HtTabs
 import com.hypertube.tv.ui.components.HtTextField
 import com.hypertube.tv.ui.components.MediaCard
 import com.hypertube.tv.ui.components.MediaMenu
@@ -79,12 +77,14 @@ import com.hypertube.tv.ui.components.NetworkImage
 import com.hypertube.tv.ui.components.Placeholder
 import com.hypertube.tv.ui.components.ProfilePicture
 import com.hypertube.tv.ui.components.SmallText
+import com.hypertube.tv.ui.components.Tab
 import com.hypertube.tv.ui.components.menuTarget
 import com.hypertube.tv.ui.currentUser
 import com.hypertube.tv.ui.home.SCREEN_PADDING
+import com.hypertube.tv.ui.people.departmentName
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
-import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.formatDate
 
 private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =
@@ -124,8 +124,8 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
         state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SCREEN_PADDING, end = SCREEN_PADDING, bottom = SCREEN_PADDING),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         fullLine("top") {
             TopBar(nav, when (type) {
@@ -140,7 +140,7 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
                     value = state.text,
                     onValueChange = viewModel::setText,
                     placeholder = state.special?.let { specialTitle(it) } ?: stringResource(placeholder(state.type)),
-                    style = HtText.Hero,
+                    style = HtText.Hero.copy(fontSize = 56.sp, lineHeight = 60.sp),
                     underline = true,
                     imeAction = ImeAction.Search,
                     modifier = Modifier.weight(1f).focusRequester(searchFocus),
@@ -152,11 +152,7 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
             }
         }
         fullLine("filters") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                items(SEARCH_TYPES) { searchType ->
-                    HtChip(stringResource(typeName(searchType)), selected = state.type == searchType, onClick = { viewModel.setType(searchType) })
-                }
-            }
+            HtTabs(SEARCH_TYPES.map { Tab(stringResource(typeName(it))) }, active = SEARCH_TYPES.indexOf(state.type), onChange = { viewModel.setType(SEARCH_TYPES[it]) })
         }
 
         when {
@@ -225,11 +221,9 @@ private fun typeName(type: String) = when (type) {
 // Row of the friends activity list (FriendsActivityList on the website)
 @Composable
 private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-
-    FocusSurface(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }, focusedScale = 1.02f) {
+    FocusRow(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            NetworkImage(activity.episode?.posterUrl ?: activity.backdropUrl, Modifier.width(180.dp).aspectRatio(3f / 2f).border(1.dp, if (focused) LocalAccent.current else Color.Transparent), contentDescription = activity.title)
+            NetworkImage(activity.episode?.posterUrl ?: activity.backdropUrl, Modifier.width(150.dp).aspectRatio(3f / 2f).clip(HtShapes.Image).border(CardBorder, HtShapes.Image), contentDescription = activity.title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(activity.title.uppercase(), style = HtText.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 activity.episode?.let { episode ->
@@ -245,6 +239,8 @@ private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () ->
                     Text(friend.username, style = HtText.Bold)
                 }
             }
+            if (activity.hasComment)
+                HtIcon(HtIcons.Comment, size = 14.dp)
             if (activity.rewatch == true)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HtIcon(HtIcons.Rewatch, size = 16.dp)
@@ -258,19 +254,12 @@ private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () ->
 @Composable
 private fun PersonCard(people: People, onClick: () -> Unit) {
     // Focus: light background and accent outline, the name keeps its color
-    FocusSurface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        focusedScale = 1.03f,
-        focusedContainerColor = HtColors.DWhiteLight,
-        border = BorderStroke(2.dp, Color.Transparent),
-        focusedBorderColor = LocalAccent.current,
-    ) {
+    FocusRow(onClick = onClick, modifier = Modifier.fillMaxWidth(), focusedScale = 1.03f) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NetworkImage(people.picture, Modifier.width(105.dp).height(140.dp), contentDescription = people.name, noise = false)
+            NetworkImage(people.picture, Modifier.width(92.dp).height(124.dp).clip(HtShapes.Image).border(CardBorder, HtShapes.Image), contentDescription = people.name, noise = false)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(people.name, style = HtText.Bold.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                people.department?.let { SmallText(it) }
+                Text(people.name, style = HtText.Bold.copy(fontSize = 18.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                departmentName(people.department)?.let { SmallText(it) }
                 if (people.knownFor.isNotEmpty())
                     Text(
                         people.knownFor.joinToString(", ") { it.title },
@@ -289,17 +278,10 @@ private fun PersonCard(people: People, onClick: () -> Unit) {
 private fun UserRow(user: User, canFollow: Boolean, onClick: () -> Unit, onFollow: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         // OK opens the profile with the history, same focus as the people cards
-        FocusSurface(
-            onClick = onClick,
-            modifier = Modifier.weight(1f),
-            focusedScale = 1.01f,
-            focusedContainerColor = HtColors.DWhiteLight,
-            border = BorderStroke(2.dp, Color.Transparent),
-            focusedBorderColor = LocalAccent.current,
-        ) {
+        FocusRow(onClick = onClick, modifier = Modifier.weight(1f), focusedScale = 1.01f) {
             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ProfilePicture(user, size = 56.dp)
-                Text(user.username, style = HtText.Bold.copy(fontSize = 20.sp, lineHeight = 26.sp), modifier = Modifier.weight(1f))
+                ProfilePicture(user, size = 52.dp)
+                Text(user.username, style = HtText.Bold.copy(fontSize = 18.sp, lineHeight = 23.sp), modifier = Modifier.weight(1f))
             }
         }
         if (canFollow)

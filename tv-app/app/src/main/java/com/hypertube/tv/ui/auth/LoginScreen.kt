@@ -5,6 +5,7 @@ package com.hypertube.tv.ui.auth
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -41,8 +43,11 @@ import com.hypertube.tv.ui.components.ButtonVariant
 import com.hypertube.tv.ui.components.ColorsBar
 import com.hypertube.tv.ui.components.HtButton
 import com.hypertube.tv.ui.components.Logo
+import com.hypertube.tv.ui.components.Spinner
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
+import com.hypertube.tv.ui.theme.LocalAccent
 import kotlinx.coroutines.delay
 
 @Composable
@@ -64,16 +69,16 @@ fun LoginScreen(nav: Navigator) {
     Column(Modifier.fillMaxSize().background(HtColors.DWhite)) {
         ColorsBar()
         Row(
-            Modifier.weight(1f).padding(horizontal = 96.dp),
+            Modifier.weight(1f).padding(horizontal = 72.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(96.dp),
+            horizontalArrangement = Arrangement.spacedBy(72.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Logo(height = 24.dp)
-                Text(stringResource(if (state.success) R.string.login_success else R.string.login_title).uppercase(), style = HtText.Hero)
-                Text(stringResource(R.string.login_step_scan), style = HtText.Body)
-                Text(stringResource(R.string.login_step_signin), style = HtText.Body)
-                Text(stringResource(R.string.login_step_confirm), style = HtText.Body)
+                Logo(height = 15.dp)
+                Text(stringResource(if (state.success) R.string.login_success else R.string.login_title).uppercase(), style = HtText.Hero.copy(fontSize = 60.sp, lineHeight = 58.sp))
+                Text(stringResource(R.string.login_step_scan), style = HtText.Body.copy(fontSize = 18.sp))
+                Text(stringResource(R.string.login_step_signin), style = HtText.Body.copy(fontSize = 18.sp))
+                Text(stringResource(R.string.login_step_confirm), style = HtText.Body.copy(fontSize = 18.sp))
                 HtButton(
                     stringResource(R.string.back),
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -82,12 +87,17 @@ fun LoginScreen(nav: Navigator) {
                     modifier = Modifier.padding(top = 16.dp).focusRequester(focus),
                 )
             }
-            Box(Modifier.size(320.dp).background(HtColors.White).padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(300.dp).background(HtColors.White, HtShapes.Panel)
+                    .border(1.dp, HtColors.Black, HtShapes.Panel).padding(20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 val url = state.url
                 if (url != null) {
                     val qr = remember(url) { qrCode(url) }
-                    Image(qr, contentDescription = null, filterQuality = FilterQuality.None, modifier = Modifier.size(288.dp))
-                }
+                    Image(qr, contentDescription = null, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize())
+                } else
+                    Spinner(color = HtColors.Black)
             }
         }
         ColorsBar()

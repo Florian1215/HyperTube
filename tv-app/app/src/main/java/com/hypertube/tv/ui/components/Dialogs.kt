@@ -31,12 +31,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 
@@ -47,13 +50,12 @@ fun HtDialog(onDismiss: () -> Unit, title: String?, maxWidth: Dp = 720.dp, conte
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .padding(32.dp)
-                .background(HtColors.DWhite)
-                .border(1.dp, HtColors.DBlack)
-                .padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .glass(HtShapes.Panel, LocalScreenGlass.current, dense = true)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (title != null)
-                Text(title.uppercase(), style = HtText.Title)
+                Text(title.uppercase(), style = HtText.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             content()
         }
     }
@@ -68,7 +70,7 @@ fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit)
     // Opened by a long press on OK: the key is still held, its repeats and its release must not click the first action
     var okPressed by remember { mutableStateOf(false) }
 
-    HtDialog(onDismiss = onDismiss, title = title, maxWidth = 520.dp) {
+    HtDialog(onDismiss = onDismiss, title = title, maxWidth = 480.dp) {
         Column(
             Modifier.onPreviewKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter)
@@ -77,7 +79,7 @@ fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit)
                     okPressed = true
                 !okPressed
             },
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             actions.forEachIndexed { index, action ->
                 FocusSurface(
@@ -86,8 +88,10 @@ fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit)
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                    shape = HtShapes.Button,
                     focusedScale = 1.02f,
-                    focusedContentColor = LocalAccent.current,
+                    focusedContainerColor = LocalAccent.current,
+                    focusedContentColor = HtColors.Black,
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (action.icon != null) {

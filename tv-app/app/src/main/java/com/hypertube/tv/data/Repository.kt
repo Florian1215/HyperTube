@@ -32,6 +32,12 @@ const val SEARCH_TOP_RATED = "top-rated"
 const val SEARCH_POPULAR = "popular"
 val SPECIAL_SEARCHES = setOf(SEARCH_UPCOMING, SEARCH_CONTINUE, SEARCH_FRIENDS, SEARCH_DIRECTSTREAM, SEARCH_FEATURED, SEARCH_TOP_RATED, SEARCH_POPULAR)
 
+// The download or the transcode failed (StreamError of the website)
+class StreamException(message: String, val code: String?) : Exception(message) {
+    // The transcode server is down: not the fault of the torrent
+    val transcodeDown get() = code == "transcode_unreachable"
+}
+
 class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, private val json: Json) {
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -144,7 +150,7 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
             if (stream.stream.isNotBlank() && isAvailable(url))
                 return url
             if (stream.status == "error")
-                throw IllegalStateException(stream.status)
+                throw StreamException(stream.error.orEmpty(), stream.errorCode)
             delay(2000)
             stream = api.torrentStatus(torrentId, episode)
         }

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -88,8 +89,8 @@ fun UserScreen(nav: Navigator, id: String) {
         state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SCREEN_PADDING, end = SCREEN_PADDING, bottom = SCREEN_PADDING),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         fullLine("top") { TopBar(nav, TopBarItem.None, horizontalPadding = 0.dp) }
         when {
@@ -139,11 +140,11 @@ fun UserScreen(nav: Navigator, id: String) {
 
 @Composable
 private fun UserInfo(user: User, canFollow: Boolean, pending: Boolean, onFollow: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            ProfilePicture(user, size = 120.dp)
+            ProfilePicture(user, size = 104.dp)
             Column {
-                Text(user.username.uppercase(), style = HtText.Title)
+                Text(user.username.uppercase(), style = HtText.Hero.copy(fontSize = 56.sp, lineHeight = 54.sp))
                 formatDate(user.createdAt)?.let { Text(stringResource(R.string.profile_member_since, it).uppercase(), style = HtText.Body) }
             }
         }

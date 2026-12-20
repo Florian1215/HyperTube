@@ -6,18 +6,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -32,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -46,15 +40,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -92,18 +85,19 @@ import com.hypertube.tv.ui.components.HtButton
 import com.hypertube.tv.ui.components.HtIcon
 import com.hypertube.tv.ui.components.HtIcons
 import com.hypertube.tv.ui.components.MenuAction
+import com.hypertube.tv.ui.components.Spinner
 import com.hypertube.tv.ui.theme.HtColors
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.displayLanguage
 import com.hypertube.tv.util.formatTime
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Left/right on the video seeks a little, on the progress bar and with the fast forward/rewind keys a lot
 private const val SEEK_STEP_MS = 15_000L
@@ -376,7 +370,7 @@ fun VideoPlayer(
         if (!isPlaying && !buffering)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
         if (buffering)
-            Spinner(Modifier.align(Alignment.Center))
+            Spinner(Modifier.align(Alignment.Center), size = 56.dp)
         // Vertically centered, on the left for a backward seek and on the right for a forward one
         seekFeedback?.let { total ->
             val forward = total > 0
@@ -391,7 +385,7 @@ fun VideoPlayer(
         }
 
         AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent, Color.Black.copy(alpha = 0.85f))))) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.9f))))) {
                 // The title is only shown with the controls, the video stays full screen.
                 // Reached going up from the progress bar, OK goes back to the page of the media: an arrow shows it while focused
                 var titleFocused by remember { mutableStateOf(false) }
@@ -399,7 +393,7 @@ fun VideoPlayer(
                     onClick = onClose,
                     focusedScale = 1f,
                     focusedContentColor = LocalAccent.current,
-                    modifier = Modifier.align(Alignment.TopStart).padding(28.dp).onFocusChanged { titleFocused = it.isFocused },
+                    modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 36.dp, vertical = 20.dp).onFocusChanged { titleFocused = it.isFocused },
                 ) {
                     Row(Modifier.padding(12.dp)) {
                         AnimatedVisibility(visible = titleFocused, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
@@ -418,23 +412,25 @@ fun VideoPlayer(
                         }
                     }
                 }
-                // Play/pause in the middle of the screen, only the icon (accent when focused), hidden behind the spinner while buffering
+                // Play/pause in the middle of the screen (filled with the accent when focused), hidden behind the spinner while buffering
                 FocusSurface(
                     onClick = ::togglePlay,
                     shape = CircleShape,
-                    focusedScale = 1.15f,
-                    focusedContentColor = LocalAccent.current,
+                    focusedScale = 1.08f,
+                    containerColor = if (buffering) Color.Transparent else HtColors.Black.copy(alpha = 0.5f),
+                    focusedContainerColor = if (buffering) Color.Transparent else LocalAccent.current,
+                    focusedContentColor = HtColors.Black,
                     modifier = Modifier.align(Alignment.Center).focusRequester(playFocus),
                 ) {
                     if (!buffering)
-                        HtIcon(if (isPlaying) HtIcons.Pause else HtIcons.Play, size = 64.dp, modifier = Modifier.padding(20.dp))
+                        HtIcon(if (isPlaying) HtIcons.Pause else HtIcons.Play, size = 34.dp, modifier = Modifier.padding(27.dp))
                     else
-                        Spacer(Modifier.size(104.dp))
+                        Spacer(Modifier.size(88.dp))
                 }
                 if (showNext)
-                    HtButton(stringResource(R.string.media_next_episode), onClick = onNext, icon = HtIcons.Next, modifier = Modifier.align(Alignment.TopEnd).padding(40.dp))
+                    HtButton(stringResource(R.string.media_next_episode), onClick = onNext, icon = HtIcons.Next, modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 48.dp, vertical = 32.dp))
 
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 40.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SeekBar(
                         position = position,
                         available = available,
@@ -487,10 +483,13 @@ private fun SeekBar(position: Double, available: Double, total: Double, onSeek: 
     val fraction = if (total > 0) (position / total).toFloat().coerceIn(0f, 1f) else 0f
     val availableFraction = if (total > 0) (available / total).toFloat().coerceIn(0f, 1f) else 0f
 
+    // The height is fixed, only the line grows: the time and the buttons under it do not move
+    val line by animateDpAsState(if (focused) 10.dp else 5.dp, label = "line")
+
     Box(
         Modifier
             .fillMaxWidth()
-            .height(if (focused) 14.dp else 8.dp)
+            .height(22.dp)
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown)
@@ -503,26 +502,19 @@ private fun SeekBar(position: Double, available: Double, total: Double, onSeek: 
                 }
                 true
             }
-            .focusable()
-            .background(HtColors.White.copy(alpha = 0.2f))
-            .border(if (focused) 2.dp else 0.dp, if (focused) HtColors.White else Color.Transparent),
+            .focusable(),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        // Downloaded part, then watched part
-        Box(Modifier.fillMaxHeight().fillMaxWidth(availableFraction).background(HtColors.White.copy(alpha = 0.35f)))
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
-    }
-}
-
-@Composable
-private fun Spinner(modifier: Modifier = Modifier) {
-    val rotation by rememberInfiniteTransition(label = "spinner").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
-        label = "rotation",
-    )
-    Canvas(modifier.size(56.dp).rotate(rotation)) {
-        drawArc(Color.White, startAngle = 0f, sweepAngle = 270f, useCenter = false, style = Stroke(width = 10.dp.toPx()), size = Size(size.width, size.height))
+        Box(Modifier.fillMaxWidth().height(line).clip(CircleShape).background(HtColors.White.copy(alpha = 0.25f))) {
+            // Downloaded part, then watched part
+            Box(Modifier.fillMaxHeight().fillMaxWidth(availableFraction).background(HtColors.White.copy(alpha = 0.35f)))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
+        }
+        // Handle at the current position, only while the bar has the focus
+        if (focused)
+            Box(Modifier.fillMaxWidth(), contentAlignment = BiasAlignment(fraction * 2 - 1, 0f)) {
+                Box(Modifier.size(22.dp).background(HtColors.White, CircleShape).border(5.dp, accent, CircleShape))
+            }
     }
 }
 

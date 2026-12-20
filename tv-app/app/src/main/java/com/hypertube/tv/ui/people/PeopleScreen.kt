@@ -2,7 +2,6 @@
 
 package com.hypertube.tv.ui.people
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -29,7 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,8 +43,9 @@ import com.hypertube.tv.ui.LocalAppContainer
 import com.hypertube.tv.ui.Navigator
 import com.hypertube.tv.ui.TopBar
 import com.hypertube.tv.ui.TopBarItem
+import com.hypertube.tv.ui.components.CardBorder
 import com.hypertube.tv.ui.components.CenteredMessage
-import com.hypertube.tv.ui.components.FocusSurface
+import com.hypertube.tv.ui.components.FocusRow
 import com.hypertube.tv.ui.components.HtButton
 import com.hypertube.tv.ui.components.HtIcon
 import com.hypertube.tv.ui.components.HtIcons
@@ -57,9 +58,11 @@ import com.hypertube.tv.ui.components.Placeholder
 import com.hypertube.tv.ui.components.SmallText
 import com.hypertube.tv.ui.components.Tab
 import com.hypertube.tv.ui.components.menuTarget
+import com.hypertube.tv.ui.components.stageTitle
 import com.hypertube.tv.ui.currentUser
 import com.hypertube.tv.ui.home.SCREEN_PADDING
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.formatDate
@@ -95,8 +98,8 @@ fun PeopleScreen(nav: Navigator, id: String) {
         state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SCREEN_PADDING, end = SCREEN_PADDING, bottom = SCREEN_PADDING),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         fullLine("top") { TopBar(nav, TopBarItem.None, horizontalPadding = 0.dp) }
         when {
@@ -149,12 +152,12 @@ private fun PersonInfo(person: Person) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
         NetworkImage(
             person.picture,
-            Modifier.width(240.dp).aspectRatio(5f / 6f).border(1.dp, HtColors.DBlack),
+            Modifier.width(220.dp).aspectRatio(5f / 6f).clip(HtShapes.Panel).border(CardBorder, HtShapes.Panel),
             contentDescription = person.name,
         )
-        Column(Modifier.weight(1f).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column {
-                Text(person.name.uppercase(), style = HtText.Title)
+                Text(person.name.uppercase(), style = stageTitle(person.name))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     departmentName(person.department)?.let { Text(it.uppercase(), style = HtText.Body) }
                     if (person.mediasCount > 0) {
@@ -175,14 +178,7 @@ private fun PersonInfo(person: Person) {
             }
             // ExpandableText of the website: OK shows the whole biography
             if (person.biography.isNotBlank())
-                FocusSurface(
-                    onClick = { expanded = !expanded },
-                    focusedScale = 1f,
-                    focusedContainerColor = HtColors.DWhiteLight,
-                    border = BorderStroke(2.dp, Color.Transparent),
-                    focusedBorderColor = LocalAccent.current,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                FocusRow(onClick = { expanded = !expanded }, focusedScale = 1f, modifier = Modifier.fillMaxWidth().offset(x = (-12).dp)) {
                     Text(
                         person.biography,
                         style = HtText.Body,

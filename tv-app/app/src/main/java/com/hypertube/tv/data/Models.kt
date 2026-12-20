@@ -90,6 +90,7 @@ data class Media(
     @SerialName("feature_at") val featureAt: String? = null,
     val summary: String? = null,
     val user: User? = null,
+    @SerialName("has_comment") val hasComment: Boolean = false,
     // Jobs of the person on the people page ("Director", the character played...)
     val roles: List<String> = emptyList(),
 ) {
@@ -265,6 +266,9 @@ data class TorrentStream(
     @Serializable(with = LenientStringSerializer::class) val id: String = "",
     val status: String = "",
     val stream: String = "",
+    // Why the download failed, and the code of an error that would be the same with every torrent
+    val error: String? = null,
+    @SerialName("error_code") val errorCode: String? = null,
 )
 
 @Serializable

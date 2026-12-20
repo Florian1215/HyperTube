@@ -2,8 +2,6 @@
 
 package com.hypertube.tv.ui.details
 
-import com.hypertube.tv.ui.components.rememberFocusEntry
-import com.hypertube.tv.ui.components.focusEntry
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,9 +9,12 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,27 +27,32 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -56,23 +62,31 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.hypertube.tv.R
 import com.hypertube.tv.data.Episode
 import com.hypertube.tv.data.MediaDetails
 import com.hypertube.tv.data.PERM_RECOMMEND
+import com.hypertube.tv.data.People
 import com.hypertube.tv.data.SERIES
+import com.hypertube.tv.data.WatchedBy
+import com.hypertube.tv.data.genresOf
 import com.hypertube.tv.ui.LocalAppContainer
 import com.hypertube.tv.ui.Navigator
 import com.hypertube.tv.ui.TopBar
 import com.hypertube.tv.ui.TopBarItem
+import com.hypertube.tv.ui.components.AvatarStack
 import com.hypertube.tv.ui.components.BigTitle
 import com.hypertube.tv.ui.components.ButtonVariant
+import com.hypertube.tv.ui.components.CardBorder
 import com.hypertube.tv.ui.components.CenteredMessage
 import com.hypertube.tv.ui.components.ColorsBar
-import com.hypertube.tv.ui.components.EpisodeLabel
+import com.hypertube.tv.ui.components.CompleteColor
 import com.hypertube.tv.ui.components.FeatureDialog
+import com.hypertube.tv.ui.components.FocusRow
 import com.hypertube.tv.ui.components.FocusSurface
+import com.hypertube.tv.ui.components.GenreTag
 import com.hypertube.tv.ui.components.HtButton
 import com.hypertube.tv.ui.components.HtChip
 import com.hypertube.tv.ui.components.HtIcon
@@ -81,28 +95,31 @@ import com.hypertube.tv.ui.components.MediaMenu
 import com.hypertube.tv.ui.components.MenuTarget
 import com.hypertube.tv.ui.components.NetworkImage
 import com.hypertube.tv.ui.components.Placeholder
-import com.hypertube.tv.ui.components.ProfilePicture
 import com.hypertube.tv.ui.components.ProgressLine
+import com.hypertube.tv.ui.components.Rating
+import com.hypertube.tv.ui.components.SectionTitle
 import com.hypertube.tv.ui.components.SmallText
+import com.hypertube.tv.ui.components.Spinner
+import com.hypertube.tv.ui.components.Stage
+import com.hypertube.tv.ui.components.focusEntry
 import com.hypertube.tv.ui.components.menuTarget
+import com.hypertube.tv.ui.components.rememberFocusEntry
+import com.hypertube.tv.ui.components.stageTitle
+import com.hypertube.tv.ui.components.tabRow
 import com.hypertube.tv.ui.currentUser
-import com.hypertube.tv.ui.home.HERO_RATIO
 import com.hypertube.tv.ui.home.SCREEN_PADDING
 import com.hypertube.tv.ui.player.VideoPlayer
 import com.hypertube.tv.ui.theme.DarkMode
 import com.hypertube.tv.ui.theme.HtColors
+import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.formatDate
-import com.hypertube.tv.util.isFuture
+import com.hypertube.tv.util.formatRuntime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val CONTENT_WIDTH = 1040.dp
-
 private enum class MediaDialog { WatchedBy, Feature }
-
-// Color of the info labels, accent while the info block is focused
 
 @Composable
 fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false, playEpisode: Pair<Int, Int>? = null) {
@@ -151,34 +168,36 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
     }
 
     LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        item { TopBar(nav, TopBarItem.None) }
+        if (media == null && (state.notFound || state.error))
+            item { TopBar(nav, TopBarItem.None) }
         when {
             state.notFound -> item { CenteredMessage(stringResource(if (type == SERIES) R.string.error_not_found_series else R.string.error_not_found_movie)) }
             state.error -> item {
                 CenteredMessage(stringResource(R.string.error_network)) { HtButton(stringResource(R.string.retry), onClick = viewModel::load) }
             }
-            media == null -> item { Placeholder(Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING).aspectRatio(HERO_RATIO)) }
+            media == null -> item { StageLoading(nav) }
             else -> {
-                item { MediaHero(media, state, playFocus, onPlay = { viewModel.play() }) }
                 item {
-                    MediaActions(
+                    MediaStage(
+                        nav = nav,
                         media = media,
                         state = state,
                         canFeature = user?.hasPerm(PERM_RECOMMEND) == true,
                         signedIn = user != null,
+                        playFocus = playFocus,
+                        onPlay = { viewModel.play() },
                         onWatchlist = viewModel::toggleWatchlist,
                         onFeature = { dialog = MediaDialog.Feature },
                         onRequest = viewModel::toggleTorrentRequest,
                         onCancel = { viewModel.closePlayer() },
                     )
                 }
-                item {
-                    InfoSection(
-                        media = media,
-                        watchedBy = if (media.isSeries) state.episodeDetails?.watchedBy.orEmpty() else media.watchedBy,
-                        onDialog = { dialog = it },
-                    )
-                }
+                item { InfoSection(media) }
+                val watchedBy = if (media.isSeries) state.episodeDetails?.watchedBy.orEmpty() else media.watchedBy
+                if (watchedBy.isNotEmpty())
+                    item { WatchedByRow(watchedBy, onClick = { dialog = MediaDialog.WatchedBy }) }
+                if (media.cast.isNotEmpty())
+                    item { CastRow(media.cast, onOpen = { nav.person(it.id) }) }
                 if (media.isSeries) {
                     val tab = if (seasonTab == -1) state.watched.season else seasonTab
                     seasonsSection(media, tab, state, onTab = {
@@ -217,86 +236,126 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
         }
 }
 
-/* ------------------------------------------------------ HERO ------------------------------------------------------ */
-// The whole hero is focusable like the website where a click on the backdrop plays the media, OK starts the playback
+/* ------------------------------------------------------ STAGE ----------------------------------------------------- */
 @Composable
-private fun MediaHero(media: MediaDetails, state: MediaState, playFocus: FocusRequester, onPlay: () -> Unit) {
-    val type = media.type
-    val available = !state.torrentsLoading && state.best != null
-
-    FocusSurface(
-        onClick = { if (!state.starting) onPlay() },
-        focusedScale = 1.01f,
-        border = BorderStroke(1.dp, HtColors.DBlack),
-        focusedBorderColor = LocalAccent.current,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING).aspectRatio(HERO_RATIO).focusRequester(playFocus),
-    ) {
-        NetworkImage(media.backdropUrl, Modifier.fillMaxSize(), contentDescription = media.title)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))))
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (media.isSeries)
-                EpisodeLabel(state.watched.season, state.watched.episode, color = HtColors.White)
-            when {
-                state.starting -> Text(
-                    stringResource(if (type == SERIES) R.string.media_downloading_series else R.string.media_downloading_movie),
-                    style = HtText.Small, color = HtColors.White, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp),
-                )
-                state.unavailable -> Text(
-                    stringResource(when {
-                        state.torrentRequest?.requested == true && type == SERIES -> R.string.torrent_requested_series
-                        state.torrentRequest?.requested == true -> R.string.torrent_requested_movie
-                        type == SERIES -> R.string.torrent_unavailable_series
-                        else -> R.string.torrent_unavailable_movie
-                    }),
-                    style = HtText.Small, color = HtColors.White,
-                )
-                else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val color = if (available) HtColors.White else HtColors.Gray
-                    HtIcon(HtIcons.Play, size = 18.dp, tint = color)
-                    Text(stringResource(if (state.resumeAt > 0) R.string.media_resume else R.string.media_watch), style = HtText.Bold, color = color)
-                }
-            }
+private fun StageLoading(nav: Navigator) {
+    Stage(null) {
+        TopBar(nav, TopBarItem.None)
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = SCREEN_PADDING, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Placeholder(Modifier.width(400.dp).height(60.dp))
+            Placeholder(Modifier.width(260.dp).height(20.dp))
+            Placeholder(Modifier.width(520.dp).height(44.dp))
+            Placeholder(Modifier.width(150.dp).height(42.dp), HtShapes.Button)
         }
     }
 }
 
-// Title and buttons under the hero (the title is under the hero on the website too)
+// Title, main facts and buttons over the backdrop: everything needed to start the media is on the first screen
 @Composable
-private fun MediaActions(
+private fun MediaStage(
+    nav: Navigator,
     media: MediaDetails,
     state: MediaState,
     canFeature: Boolean,
     signedIn: Boolean,
+    playFocus: FocusRequester,
+    onPlay: () -> Unit,
     onWatchlist: () -> Unit,
     onFeature: () -> Unit,
     onRequest: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        BigTitle(media.title, exponent = media.year)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.starting)
-                HtButton(stringResource(R.string.cancel), variant = ButtonVariant.Outline, onClick = onCancel)
-            if (signedIn)
-                HtButton(
-                    stringResource(R.string.media_watchlist),
-                    icon = if (media.inWatchlist == true) HtIcons.BookmarkFilled else HtIcons.Bookmark,
-                    variant = ButtonVariant.Outline,
-                    onClick = onWatchlist,
+    Stage(state.backdrop) {
+        TopBar(nav, TopBarItem.None)
+        Column(Modifier.align(Alignment.BottomStart).padding(start = SCREEN_PADDING, end = SCREEN_PADDING, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigTitle(media.title, exponent = media.year, style = stageTitle(media.title), maxLines = 2, modifier = Modifier.widthIn(max = STAGE_TEXT_WIDTH))
+            Facts(media)
+            if (media.isSeries)
+                Text(
+                    listOfNotNull(stringResource(R.string.serie_season_episode, state.watched.season, state.watched.episode), state.episodeDetails?.name?.ifBlank { null }).joinToString(" · "),
+                    style = HtText.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = STAGE_TEXT_WIDTH),
                 )
-            if (canFeature)
-                HtButton(stringResource(R.string.media_set_feature), icon = Icons.Default.Star, variant = ButtonVariant.Outline, onClick = onFeature)
-            if (state.unavailable && state.torrentRequest != null)
+            val summary = if (media.isSeries) state.episodeDetails?.overview?.ifBlank { null } ?: media.summary else media.summary
+            if (summary.isNotBlank() && state.startError == null)
+                Text(summary, style = HtText.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = STAGE_TEXT_WIDTH))
+            state.startError?.let { StartErrorBanner(it) }
+            StageStatus(state, media.isSeries)
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val available = !state.torrentsLoading && state.best != null
+                // Never disabled, it would lose the focus: a click on an unavailable media explains why
                 HtButton(
-                    stringResource(if (state.torrentRequest.requested) R.string.torrent_cancel_request else R.string.torrent_request),
-                    variant = ButtonVariant.Outline,
-                    onClick = onRequest,
+                    stringResource(if (state.resumeAt > 0) R.string.media_resume else R.string.media_watch),
+                    icon = HtIcons.Play,
+                    onClick = { if (!state.starting && !state.torrentsLoading) onPlay() },
+                    modifier = Modifier.focusRequester(playFocus).graphicsLayer {
+                        alpha = if (available && !state.starting) 1f else 0.6f
+                        // Modifier.alpha cuts what goes out of the button, and it is larger when focused
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
                 )
+                if (state.starting)
+                    HtButton(stringResource(R.string.cancel), variant = ButtonVariant.Outline, onClick = onCancel)
+                if (state.unavailable && state.torrentRequest != null)
+                    HtButton(
+                        stringResource(if (state.torrentRequest.requested) R.string.torrent_cancel_request else R.string.torrent_request),
+                        variant = ButtonVariant.Outline,
+                        onClick = onRequest,
+                    )
+                if (signedIn)
+                    HtButton(
+                        stringResource(R.string.media_watchlist),
+                        icon = if (media.inWatchlist == true) HtIcons.BookmarkFilled else HtIcons.Bookmark,
+                        variant = ButtonVariant.Outline,
+                        onClick = onWatchlist,
+                    )
+                if (canFeature)
+                    HtButton(stringResource(R.string.media_set_feature), icon = Icons.Default.Star, variant = ButtonVariant.Outline, onClick = onFeature)
+            }
         }
+    }
+}
+
+private val STAGE_TEXT_WIDTH = 580.dp
+
+// Rating, length or status, and genres on one line
+@Composable
+private fun Facts(media: MediaDetails) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (media.rating > 0)
+            Rating(media.rating)
+        val length = media.runtime?.takeIf { it > 0 && !media.isSeries }?.let(::formatRuntime)
+        listOfNotNull(length, statusName(media)).forEach { Text(it, style = HtText.Body) }
+        genresOf(media.genres).take(3).forEach { GenreTag(it.name) }
+    }
+}
+
+// The stream could not be started (banner of the website), the play button then tries the next source
+@Composable
+private fun StartErrorBanner(error: StartError) {
+    Column(Modifier.widthIn(max = STAGE_TEXT_WIDTH).background(HtColors.Red, HtShapes.Image).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        if (error.transcodeDown)
+            Text(stringResource(R.string.media_transcode_down), style = HtText.Bold, color = HtColors.Black)
+        else {
+            val message = error.message.ifBlank { stringResource(R.string.media_start_error_unknown) }
+            Text(stringResource(R.string.media_start_error, message), style = HtText.Bold, color = HtColors.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.media_retry_other), style = HtText.Small, color = HtColors.Black)
+        }
+    }
+}
+
+// Why the media does not start yet: the download is in progress or no source has it
+@Composable
+private fun StageStatus(state: MediaState, isSeries: Boolean) {
+    val text = when {
+        state.starting -> if (isSeries) R.string.media_downloading_series else R.string.media_downloading_movie
+        !state.unavailable -> return
+        state.torrentRequest?.requested == true -> if (isSeries) R.string.torrent_requested_series else R.string.torrent_requested_movie
+        else -> if (isSeries) R.string.torrent_unavailable_series else R.string.torrent_unavailable_movie
+    }
+    Row(Modifier.widthIn(max = STAGE_TEXT_WIDTH), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.starting)
+            Spinner(size = 22.dp, color = LocalAccent.current)
+        Text(stringResource(text), style = HtText.Bold)
     }
 }
 
@@ -306,12 +365,13 @@ private fun PlayerError(media: MediaDetails, error: String, onReload: () -> Unit
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 560.dp).background(HtColors.White).padding(32.dp),
+            Modifier.widthIn(max = 560.dp).background(HtColors.Black, HtShapes.Panel)
+                .border(1.dp, HtColors.Red, HtShapes.Panel).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(if (media.isSeries) R.string.media_error_series else R.string.media_error_movie), style = HtText.Bold, color = HtColors.Red, textAlign = TextAlign.Center)
-            Text(error, style = HtText.Small, color = HtColors.Gray, textAlign = TextAlign.Center)
+            Text(error, style = HtText.Small, color = HtColors.WhiteLight, textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HtButton(stringResource(R.string.media_reload_player), onClick = onReload, modifier = Modifier.focusRequester(focus))
                 HtButton(stringResource(R.string.cancel), onClick = onClose, variant = ButtonVariant.Outline)
@@ -322,77 +382,85 @@ private fun PlayerError(media: MediaDetails, error: String, onReload: () -> Unit
 }
 
 /* ------------------------------------------------------ INFO ------------------------------------------------------ */
+// Whole synopsis on the left, facts on the right
 @Composable
-private fun InfoSection(media: MediaDetails, watchedBy: List<com.hypertube.tv.data.WatchedBy>, onDialog: (MediaDialog) -> Unit) {
-    val directors = media.crew.filter { it.job == "Director" }
-    val creators = media.crew.filter { it.job == "Creator" }
+private fun InfoSection(media: MediaDetails) {
+    val facts = listOfNotNull(
+        formatDate(media.releaseDate)?.let { stringResource(R.string.media_release) to it },
+        media.crew.filter { it.job == "Director" }.names()?.let { stringResource(R.string.media_directors) to it },
+        media.crew.filter { it.job == "Creator" }.names()?.let { stringResource(R.string.media_creators) to it },
+    )
+    if (media.summary.isBlank() && facts.isEmpty())
+        return
     var focused by remember { mutableStateOf(false) }
 
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    // Focusable so the remote can scroll through the infos
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SCREEN_PADDING - 16.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .background(if (focused) HtColors.DWhiteLight else Color.Transparent, HtShapes.Panel)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(48.dp),
     ) {
-        // Focusable so the remote can scroll from the hero to the infos even when there is no button to focus
-        Column(
-            Modifier
-                .widthIn(max = CONTENT_WIDTH)
-                .onFocusChanged { focused = it.isFocused }
-                .focusable()
-                .background(if (focused) HtColors.DWhiteLight else Color.Transparent)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (isFuture(media.releaseDate))
-                InfoRow(stringResource(R.string.media_release)) { Text(formatDate(media.releaseDate).orEmpty(), style = HtText.Body) }
-            if (media.rating > 0)
-                InfoRow(stringResource(R.string.media_rating)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HtIcon(Icons.Default.Star, tint = LocalAccent.current, size = 18.dp)
-                        Text("%.1f".format(media.rating), style = HtText.Bold)
+        if (media.summary.isNotBlank())
+            Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.media_synopsis), style = HtText.Label)
+                Text(media.summary, style = HtText.Body)
+            }
+        if (facts.isNotEmpty())
+            Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                facts.forEach { (name, value) ->
+                    Column {
+                        Text(name.replaceFirstChar { it.uppercase() }, style = HtText.Label)
+                        Text(value, style = HtText.Body)
                     }
                 }
-            if (watchedBy.isNotEmpty())
-                InfoRow(stringResource(R.string.media_watched_by), onClick = { onDialog(MediaDialog.WatchedBy) }) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        watchedBy.take(10).forEach { ProfilePicture(it.toUser(), size = 32.dp) }
-                    }
-                }
-            statusName(media)?.let { InfoRow(stringResource(R.string.media_status)) { Text(it, style = HtText.Body) } }
-            if ((media.runtime ?: 0) > 0 && !media.isSeries)
-                InfoRow(stringResource(R.string.media_length)) { Text(com.hypertube.tv.util.formatRuntime(media.runtime ?: 0), style = HtText.Body) }
-            if (media.genres.isNotEmpty())
-                InfoRow(stringResource(R.string.media_genre)) {
-                    Text(com.hypertube.tv.data.genresOf(media.genres).joinToString(", ") { it.name }, style = HtText.Body)
-                }
-            PeopleRow(stringResource(R.string.media_directors), directors.map { it.name })
-            PeopleRow(stringResource(R.string.media_creators), creators.map { it.name })
-            PeopleRow(stringResource(R.string.media_stars), media.cast.take(5).map { it.name })
-            if (media.summary.isNotBlank())
-                InfoRow(stringResource(R.string.media_synopsis)) { Text(media.summary, style = HtText.Body) }
+            }
+    }
+}
+
+private fun List<People>.names() = distinctBy { it.id }.joinToString(", ") { it.name }.ifBlank { null }
+
+@Composable
+private fun WatchedByRow(watchedBy: List<WatchedBy>, onClick: () -> Unit) {
+    FocusRow(onClick = onClick, focusedScale = 1f, modifier = Modifier.padding(horizontal = SCREEN_PADDING - 16.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text(stringResource(R.string.media_watched_by), style = HtText.Label)
+            AvatarStack(watchedBy.map { it.toUser() }, size = 36.dp, max = 10)
         }
     }
 }
 
+// The actors open their page, like the links of the website
 @Composable
-private fun PeopleRow(name: String, people: List<String>) {
-    if (people.isEmpty())
-        return
-    InfoRow(name) { Text(people.joinToString(", "), style = HtText.Body) }
-}
-
-// InfoMedia of the website: label on the left, value on the right; focusable when it opens something
-@Composable
-private fun InfoRow(name: String, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val row = @Composable {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Text(name.replaceFirstChar { it.uppercase() }, style = HtText.Bold.copy(fontSize = 18.sp), textAlign = TextAlign.End, modifier = Modifier.weight(1f), maxLines = 1)
-            Box(Modifier.weight(2f)) { content() }
+private fun CastRow(cast: List<People>, onOpen: (People) -> Unit) {
+    Column {
+        SectionTitle(stringResource(R.string.media_stars), Modifier.padding(horizontal = SCREEN_PADDING))
+        LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = SCREEN_PADDING, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(cast.distinctBy { it.id }.take(15), key = { it.id }) { person ->
+                var focused by remember { mutableStateOf(false) }
+                Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FocusSurface(
+                        onClick = { onOpen(person) },
+                        border = CardBorder,
+                        focusedBorder = BorderStroke(3.dp, LocalAccent.current),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f).onFocusChanged { focused = it.isFocused },
+                    ) {
+                        NetworkImage(person.picture, Modifier.fillMaxSize(), contentDescription = person.name)
+                        if (person.picture.isNullOrBlank())
+                            Text(person.name.take(1).uppercase(), style = HtText.Title, color = HtColors.Gray, modifier = Modifier.align(Alignment.Center))
+                    }
+                    Column {
+                        Text(person.name, style = HtText.Bold.copy(fontSize = 14.sp, lineHeight = 18.sp), maxLines = if (focused) 2 else 1, overflow = TextOverflow.Ellipsis)
+                        person.character?.takeIf { it.isNotBlank() }?.let { Text(it, style = HtText.Small.copy(fontSize = 12.sp, lineHeight = 16.sp), color = HtColors.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
+            }
         }
     }
-    if (onClick == null)
-        row()
-    else
-        FocusSurface(onClick = onClick, focusedScale = 1.01f, focusedContainerColor = HtColors.DWhiteLight, modifier = Modifier.fillMaxWidth()) { row() }
 }
 
 @Composable
@@ -422,15 +490,16 @@ private fun LazyListScope.seasonsSection(
     val count = serie.numberOfSeasons ?: 0
 
     item {
-        CenteredColumn {
-            BigTitle(stringResource(R.string.serie_seasons), exponent = count.toString())
+        // The row goes to the edges of the screen, like the other ones
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigTitle(stringResource(R.string.serie_seasons), Modifier.padding(horizontal = SCREEN_PADDING), exponent = count.toString())
             val active = rememberFocusEntry()
             // Coming from the infos or the episodes, the focus goes to the active season instead of the first one (when shown)
             LazyRow(
-                Modifier.focusProperties { enter = { active.orDefault } },
+                Modifier.tabRow(active),
                 state = rememberLazyListState(initialFirstVisibleItemIndex = (tab - 1).coerceAtLeast(0)),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+                contentPadding = PaddingValues(horizontal = SCREEN_PADDING, vertical = 8.dp),
             ) {
                 items((1..count).toList()) { number ->
                     HtChip(
@@ -444,35 +513,36 @@ private fun LazyListScope.seasonsSection(
         }
     }
     if (season == null) {
-        item { CenteredColumn { Placeholder(Modifier.fillMaxWidth().height(200.dp)) } }
+        item { SeasonColumn { Placeholder(Modifier.fillMaxWidth().height(SEASON_HEIGHT), HtShapes.Panel) } }
+        items(3) { SeasonColumn { EpisodeLoading() } }
         return
     }
     item {
-        CenteredColumn {
-            Box(Modifier.fillMaxWidth().height(200.dp).border(1.dp, HtColors.DBlack)) {
+        SeasonColumn {
+            // The number of episodes and the overview are over the image of the season
+            Box(Modifier.fillMaxWidth().height(SEASON_HEIGHT).clip(HtShapes.Panel).border(CardBorder, HtShapes.Panel)) {
                 NetworkImage(season.posterUrl, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(HtColors.Black.copy(alpha = 0.92f), HtColors.Black.copy(alpha = 0.25f)))))
+                Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 24.dp, vertical = 12.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompositionLocalProvider(LocalContentColor provides HtColors.White) {
+                        BigTitle(
+                            pluralStringResource(R.plurals.serie_episodes_count, season.episodes.size, season.episodes.size),
+                            exponent = season.releaseDate?.take(4), style = HtText.Subtitle,
+                        )
+                        if (season.overview.isNotBlank())
+                            Text(season.overview, style = HtText.Small, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 if (season.complete)
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+                    HtIcon(HtIcons.Eye, size = 22.dp, tint = HtColors.White, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp))
                 else if (season.pourcent > 0)
                     ProgressLine((season.pourcent / 100).toFloat(), Modifier.align(Alignment.BottomCenter))
-            }
-            // Number of episodes and overview aligned on the left, under the season image
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        pluralStringResource(R.plurals.serie_episodes_count, season.episodes.size, season.episodes.size).uppercase(),
-                        style = HtText.Title.copy(fontSize = 34.sp, lineHeight = 34.sp),
-                    )
-                    SmallText(season.releaseDate?.take(4).orEmpty())
-                }
-                if (season.overview.isNotBlank())
-                    Text(season.overview, style = HtText.Small, color = HtColors.Gray, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
     }
     val sameDate = season.episodes.size > 1 && season.episodes.first().releaseDate == season.episodes.last().releaseDate
     items(season.episodes, key = { "episode-${it.id}" }) { episode ->
-        CenteredColumn {
+        SeasonColumn {
             EpisodeRow(
                 episode = episode,
                 selected = season.seasonNumber == state.watched.season && episode.episodeNumber == state.watched.episode,
@@ -520,31 +590,22 @@ private fun MediaRowItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val accent = LocalAccent.current
-
-    // Focus: light background and accent outline, selected (current episode / movie): outline around the image
-    FocusSurface(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        modifier = Modifier.fillMaxWidth(),
-        focusedScale = 1.02f,
-        focusedContainerColor = HtColors.DWhiteLight,
-        border = BorderStroke(2.dp, Color.Transparent),
-        focusedBorderColor = accent,
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(number.toString(), style = HtText.Title.copy(fontSize = 36.sp, lineHeight = 36.sp), modifier = Modifier.width(44.dp), textAlign = TextAlign.Start)
-            Box(Modifier.width(220.dp).aspectRatio(16f / 9f).border(2.dp, if (selected) accent else Color.Transparent)) {
+    // Focus: light background and accent outline, selected (current episode / movie): accent bar on the left like the website
+    FocusRow(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 12.dp).padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(start = 8.dp).width(4.dp).fillMaxHeight().background(if (selected) LocalAccent.current else Color.Transparent, CircleShape))
+            Text(number.toString(), style = HtText.Section.copy(fontSize = 22.sp, lineHeight = 26.sp), modifier = Modifier.width(56.dp), textAlign = TextAlign.Center)
+            Box(Modifier.width(170.dp).aspectRatio(10f / 6f).clip(HtShapes.Image).border(CardBorder, HtShapes.Image)) {
                 NetworkImage(image, Modifier.fillMaxSize(), contentDescription = title)
                 if (complete)
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))) {
-                        HtIcon(HtIcons.Eye, size = 20.dp, tint = HtColors.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    Box(Modifier.fillMaxSize().background(CompleteColor)) {
+                        HtIcon(HtIcons.Eye, size = 18.dp, tint = HtColors.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
                     }
                 else if (pourcent > 0)
                     ProgressLine((pourcent / 100).toFloat(), Modifier.align(Alignment.BottomCenter))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = HtText.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(start = 20.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title.uppercase(), style = HtText.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle.isNotBlank())
                     SmallText(subtitle)
                 if (!overview.isNullOrBlank())
@@ -554,6 +615,21 @@ private fun MediaRowItem(
     }
 }
 
+// MediaRowLoading of the website: the place of an episode while the season loads
+@Composable
+private fun EpisodeLoading() {
+    Row(Modifier.padding(vertical = 12.dp).padding(start = 68.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Placeholder(Modifier.width(170.dp).aspectRatio(10f / 6f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Placeholder(Modifier.fillMaxWidth(0.5f).height(18.dp), HtShapes.Tag)
+            Placeholder(Modifier.fillMaxWidth(0.25f).height(14.dp), HtShapes.Tag)
+            Placeholder(Modifier.fillMaxWidth().height(14.dp), HtShapes.Tag)
+        }
+    }
+}
+
+private val SEASON_HEIGHT = 150.dp
+
 /* ---------------------------------------------------- COLLECTION -------------------------------------------------- */
 private fun LazyListScope.collectionSection(media: MediaDetails, state: MediaState, onOpen: (com.hypertube.tv.data.Media) -> Unit, onMenu: (MenuTarget) -> Unit) {
     val collection = state.collection ?: return
@@ -561,10 +637,10 @@ private fun LazyListScope.collectionSection(media: MediaDetails, state: MediaSta
     if (collection.parts.size < 2)
         return
 
-    item { CenteredColumn { BigTitle(name, exponent = collection.parts.size.toString()) } }
+    item { SeasonColumn { BigTitle(name, exponent = collection.parts.size.toString()) } }
     itemsIndexed(collection.parts, key = { _, part -> "part-${part.id}" }) { index, part ->
         val current = part.id == media.id
-        CenteredColumn {
+        SeasonColumn {
             MediaRowItem(
                 number = index + 1,
                 title = part.title,
@@ -582,8 +658,6 @@ private fun LazyListScope.collectionSection(media: MediaDetails, state: MediaSta
 }
 
 @Composable
-private fun CenteredColumn(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-    }
+private fun SeasonColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
