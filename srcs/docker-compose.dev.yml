@@ -112,8 +112,8 @@ services:
       - api-db-volume:/var/lib/postgresql/data
     networks:
       - backend_network
-    ports:
-      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    expose:
+      - "5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready --dbname=$$POSTGRES_DB --username=$$POSTGRES_USER"]
       interval: 3s
