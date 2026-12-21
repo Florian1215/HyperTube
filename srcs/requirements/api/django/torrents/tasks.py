@@ -97,13 +97,21 @@ def find_video_file(files, season_number=None, episode_number=None, complete=Fal
     return max(videos, key=lambda f: f[2])
 
 
+# the video ahead of the reader that is asked to the fastest peers, and to several of them when it's late
+READ_AHEAD = 32 * 1024 * 1024
+
+
 def read_video(handle, info, video, path, torrent, stream_id, state):
     """The video, read while it downloads. A stalled download (a missing piece waited for, with no data
     received nor read for STALL_TIMEOUT) sets state['error'] before raising it:
-    requests may hide the exception of the body behind its own."""
+    requests may hide the exception of the body behind its own.
+    The next pieces have a deadline: a sequential download alone never asks another peer for a piece held by
+    a stuck one before its very end, and the transcode can't start without the first pieces."""
     index, _, size = video
     offset = info.files().file_offset(index)
     piece_length = info.piece_length()
+    last_piece = (offset + size - 1) // piece_length
+    next_deadline = offset // piece_length
     position = 0
     last_update = 0
     last_done = -1
@@ -122,6 +130,9 @@ def read_video(handle, info, video, path, torrent, stream_id, state):
             Torrent.objects.filter(id=torrent.id).update(progress=progress)
             print(f'Torrent {torrent.id}: {progress:.1f}%', flush=True)
         piece = (offset + position) // piece_length
+        while next_deadline <= min(last_piece, piece + READ_AHEAD // piece_length):
+            handle.set_piece_deadline(next_deadline, (next_deadline - piece) * 1000)
+            next_deadline += 1
         end = min(size, (piece + 1) * piece_length - offset)
         data = b''
         if handle.have_piece(piece) and path.is_file():
