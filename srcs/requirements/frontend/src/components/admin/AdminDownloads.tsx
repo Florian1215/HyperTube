@@ -79,7 +79,7 @@ function DownloadRow({download}: {download: iAdminDownload}) {
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
             <span className={`inline-block rounded-xs px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap ${STATUS_CLASSNAMES[download.status]}`}>
-                {t(`statuses.${download.status}`)}{download.status === "downloading" ? ` ${Math.round(download.progress)}%` : ""}
+                {t(`statuses.${download.status}`)}{download.status === "downloading" || (download.status === "transcoding" && download.progress < 100) ? ` ${Math.round(download.progress)}%` : ""}
             </span>
             {download.error && <p className="text-xs text-red mt-1 line-clamp-2 break-all" title={download.error}>{download.error}</p>}
         </AdminCell>

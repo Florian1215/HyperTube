@@ -112,6 +112,8 @@ def read_video(handle, info, video, path, torrent, stream_id, state):
     piece_length = info.piece_length()
     last_piece = (offset + size - 1) // piece_length
     next_deadline = offset // piece_length
+    playlist = STREAM_DIR / stream_id / 'stream.m3u8'
+    transcoding = False
     position = 0
     last_update = 0
     last_done = -1
@@ -129,6 +131,10 @@ def read_video(handle, info, video, path, torrent, stream_id, state):
             progress = status.progress * 100
             Torrent.objects.filter(id=torrent.id).update(progress=progress)
             print(f'Torrent {torrent.id}: {progress:.1f}%', flush=True)
+            if not transcoding and position > 0 and playlist.is_file():
+                # ffmpeg already writes the stream, while the rest is downloaded
+                transcoding = True
+                set_status(torrent, stream_id, 'transcoding')
         piece = (offset + position) // piece_length
         while next_deadline <= min(last_piece, piece + READ_AHEAD // piece_length):
             handle.set_piece_deadline(next_deadline, (next_deadline - piece) * 1000)
