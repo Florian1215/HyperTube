@@ -12,6 +12,7 @@ from config.errors import TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
 from config.exceptions import external_service
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
+from torrents.native_hls import get_native_file
 from torrents.tasks import UNAVAILABLE_STATUSES, get_download_language, start_download
 
 
@@ -118,7 +119,8 @@ class TorrentHLSApiView(APIView):
         file_path = (base_dir / filename).resolve()
         if base_dir.resolve() not in file_path.parents:
             raise Http404()
-        if not file_path.is_file():
+        native_file = get_native_file(file_path.parent, file_path.name)
+        if native_file is None and not file_path.is_file():
             raise Http404()
         if file_path.suffix.lower() == '.m3u8':
             stream_id = file_path.parent.relative_to(settings.STREAM_DIR).as_posix()
@@ -128,4 +130,6 @@ class TorrentHLSApiView(APIView):
             '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json',
         }
         content_type = content_types.get(file_path.suffix.lower(), 'application/octet-stream')
+        if native_file is not None:
+            return HttpResponse(native_file, content_type=content_type)
         return FileResponse(open(file_path, 'rb'), content_type=content_type)

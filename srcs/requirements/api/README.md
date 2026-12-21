@@ -1331,6 +1331,10 @@ Returns the HLS playlist (`stream.m3u8`).
 
 **Response:** `200 OK` — `Content-Type: application/vnd.apple.mpegurl`
 
+### GET /stream/{id}/native.m3u8
+
+Playlist of the native iOS player, built on request from the files of the stream (`torrents/native_hls.py`): `stream.m3u8` with the subtitles and the names of the tracks, for the menu of iOS.
+
 ### GET /stream/{id}/{segment}
 
 Serves a single `.ts` segment (e.g. `stream0.ts`). The player fetches these automatically from the playlist.
