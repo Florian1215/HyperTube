@@ -1,6 +1,5 @@
 """Admin pages of the site (downloads, requests and users), the equivalent of the Django admin lists."""
 import re
-from datetime import date
 
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -10,6 +9,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.cache import old_release_cutoff
 from config.errors import TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND
 from torrents.imports import import_torrent
 from torrents.models import DownloadMedia, FileDeletionError, TorrentRequest
@@ -128,18 +128,18 @@ class AdminRequestSerializer(serializers.ModelSerializer):
 
 
 class AdminRequestsApiView(generics.ListAPIView):
-    """What the users asked for and that is already released: the rest only waits for its release."""
+    """The old movies and episodes the users asked for: the recent ones are searched on C411 every night."""
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminRequestSerializer
     filter_backends = []
 
     def get_queryset(self):
-        today = date.today().isoformat()
+        cutoff = old_release_cutoff()
         # an unknown release date is an empty string
-        released = Q(episode__isnull=True, media__release_date__gt='', media__release_date__lte=today) \
-            | Q(episode__release_date__gt='', episode__release_date__lte=today)
+        old = Q(episode__isnull=True, media__release_date__gt='', media__release_date__lt=cutoff) \
+            | Q(episode__release_date__gt='', episode__release_date__lt=cutoff)
         # one row for each movie or episode: its first request
-        first = TorrentRequest.objects.filter(released, available_at__isnull=True) \
+        first = TorrentRequest.objects.filter(old, available_at__isnull=True) \
             .order_by('media_id', 'episode_id', 'created_at').distinct('media_id', 'episode_id')
         return TorrentRequest.objects.filter(id__in=first.values('id')).select_related('media', 'episode__season') \
             .prefetch_related('media__languages', 'media__torrent_requests__user').order_by('-created_at')

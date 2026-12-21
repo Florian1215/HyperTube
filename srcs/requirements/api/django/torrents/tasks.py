@@ -10,6 +10,7 @@ from django.utils import timezone
 import libtorrent as lt
 from rest_framework.exceptions import APIException
 
+from config.cache import is_old
 from config.errors import DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, \
     VIDEO_FILE_NOT_FOUND
 from config.notify import notify
@@ -362,6 +363,9 @@ def check_requested_torrents():
     pending = TorrentRequest.objects.filter(available_at__isnull=True)
     targets = {(r.media, r.episode) for r in pending.select_related('media', 'episode__season')}
     for media, episode in targets:
+        # the old ones are left to the admins: the search of their page already found nothing
+        if is_old((episode or media).release_date):
+            continue
         season_number = episode.season.season_number if episode else None
         episode_number = episode.episode_number if episode else None
         try:
