@@ -344,6 +344,7 @@
   },
   "meta": {
     "defaultDescription": "Hypertube: stream movies and series, follow your friends and share your reviews.",
+    "featuredDescription": "Featured now: {titles}",
     "home": "Home",
     "homeDescription": "Discover featured, popular and top-rated movies and series, pick up where you left off and see what your friends are watching.",
     "search": "Search",

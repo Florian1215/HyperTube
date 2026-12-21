@@ -344,6 +344,7 @@
   },
   "meta": {
     "defaultDescription": "Hypertube: Filme und Serien streamen, deinen Freunden folgen und deine Bewertungen teilen.",
+    "featuredDescription": "Gerade empfohlen: {titles}",
     "home": "Startseite",
     "homeDescription": "Entdecke empfohlene, beliebte und bestbewertete Filme und Serien, schau dort weiter, wo du aufgehört hast, und sieh, was deine Freunde schauen.",
     "search": "Suche",

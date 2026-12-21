@@ -344,6 +344,7 @@
   },
   "meta": {
     "defaultDescription": "Hypertube : regardez des films et des séries, suivez vos amis et partagez vos avis.",
+    "featuredDescription": "À l'affiche : {titles}",
     "home": "Accueil",
     "homeDescription": "Découvrez les films et séries à la une, populaires et les mieux notés, reprenez où vous en étiez et voyez ce que regardent vos amis.",
     "search": "Recherche",
