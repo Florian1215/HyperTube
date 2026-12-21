@@ -1,10 +1,11 @@
 "use client";
 
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useEffectEvent, useRef, useState} from "react";
 import {FullScreenIcon, PlayPauseIcon} from "@/components/Icons";
 import CloseButton from "@/components/ui/Button/CloseButton";
 import Hls from "hls.js";
 import loadVTT, {iSub} from "@/utils/loadVTT";
+import {getNativeAudio, getNativeSubtitle, iNativeVideo, setNativeAudio, setNativeSubtitle, usesNativePlayer} from "@/utils/nativePlayer";
 import {useLocale} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {patchUser} from "@/services/users.service";
@@ -31,13 +32,15 @@ interface iSubtitleTrack {
 }
 
 interface iStreamTracks {
-    audio: {title: string}[]
+    audio: {language: string, title: string}[]
     subtitles: iSubtitleTrack[]
 }
 
 const SUBTITLE_LANG_KEY = "playerSubtitleLang";
 const SUBTITLE_OFF = "off";
 const SUBTITLE_RELOAD_DELAY = 15000;
+// Safari chooses the tracks itself while the stream starts: the changes made during this time are not the ones of the user
+const NATIVE_SETTLE_DELAY = 1500;
 
 function getSaved(key: string) {
     try {
@@ -53,8 +56,16 @@ function setSaved(key: string, value: string) {
     } catch {}
 }
 
+function getSavedSubtitle(tracks: iSubtitleTrack[]) {
+    const saved = getSaved(SUBTITLE_LANG_KEY);
+    if (!saved || saved === SUBTITLE_OFF)
+        return undefined;
+    const sameLanguage = tracks.map((track, index) => ({track, index})).filter(({track}) => track.language === saved);
+    return (sameLanguage.find(({track}) => !track.forced) ?? sameLanguage[0])?.index;
+}
+
 export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumber, episodeNumber, episodeName, user, setErrorAction, tAction, nextEpisodeAction, nextEpisodeShownAction, endedAction}: {media: iMediaDetails, src: string, runtime: number, startAt?: number, seasonNumber?: number, episodeNumber?: number, episodeName?: string, user?: iUser, setErrorAction: (e: string) => void, tAction: tT, nextEpisodeAction?: () => void, nextEpisodeShownAction?: () => void, endedAction?: () => void}) {
-    const videoRef = useRef<HTMLVideoElement>(null);
+    const videoRef = useRef<iNativeVideo>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const pauseCanvasRef = useRef<HTMLCanvasElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -73,6 +84,7 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
     const [selectedAudio, setSelectedAudio] = useState(-1);
     const [showAudioMenu, setShowAudioMenu] = useState(false);
     const hlsRef = useRef<Hls | null>(null);
+    const [isNative] = useState(usesNativePlayer);
     const {updateUser} = useAuth();
     const locale = useLocale();
     const streamDir = src.slice(0, src.lastIndexOf("/") + 1);
@@ -109,10 +121,113 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
     }, [showNextEpisode]);
     const completeBefore = episodeNumber === undefined ? min15 : min3;
 
+    /* ------------------------------------------------ SAVED TRACKS ------------------------------------------------ */
+    const saveSubtitle = (index?: number) => setSaved(SUBTITLE_LANG_KEY, index === undefined ? SUBTITLE_OFF : (subtitleTracks[index]?.language || SUBTITLE_OFF));
+
+    const savePreferredAudio = (track: iAudioTrack) => {
+        if (!user || media.original_language === "fr")
+            return;
+        const preferred = track.language === "fr" ? "vf" : (track.language === media.original_language ? "vo" : undefined);
+        if (preferred && preferred !== (user.preferred_language ?? "vo"))
+            patchUser(locale, ["preferred_language", preferred], user.id).then((data) => updateUser({preferred_language: data.preferred_language})).catch(() => {});
+    };
+
+    const getPreferredAudio = (tracks: iAudioTrack[]) => {
+        const preferred = user ? (user.preferred_language === "vf" ? "fr" : media.original_language) : undefined;
+        return tracks.find((track) => preferred && track.language === preferred);
+    };
+
+    /* ----------------------------------------------- NATIVE PLAYER ------------------------------------------------ */
+    // The tracks chosen in the menu of the iOS player are saved like the ones of our menus
+    const onNativeAudioChange = useEffectEvent((video: iNativeVideo, settled: boolean) => {
+        const track = audioTracks[getNativeAudio(video, selectedAudio)];
+        if (!track || track.id === selectedAudio)
+            return;
+        setSelectedAudio(track.id);
+        if (settled)
+            savePreferredAudio(track);
+    });
+
+    const onNativeSubtitleChange = useEffectEvent((video: iNativeVideo, settled: boolean) => {
+        const subtitle = getNativeSubtitle(video);
+        if (subtitle === selectedSubtitle)
+            return;
+        setSelectedSubtitle(subtitle);
+        if (settled)
+            saveSubtitle(subtitle);
+    });
+
+    // The stream read by Safari itself: native.m3u8 also has the subtitles, in the same order as tracks.json
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video || !src || !isNative)
+            return;
+        const controller = new AbortController();
+        const {signal} = controller;
+        const streamTracks: Promise<iStreamTracks | undefined> = fetch(`${streamDir}tracks.json`, {signal})
+            .then((res) => res.ok ? res.json() : undefined).catch(() => undefined);
+        let settledAt = Infinity;
+
+        const initTracks = async () => {
+            const tracks = await streamTracks;
+            if (signal.aborted || Date.now() > settledAt)
+                return;
+            const audio = (tracks?.audio ?? []).map(({language, title}, id) => ({id, language, title}));
+            const wanted = getPreferredAudio(audio);
+            if (wanted)
+                setNativeAudio(video, wanted.id);
+            setAudioTracks(audio);
+            setSelectedAudio(wanted?.id ?? getNativeAudio(video, -1));
+
+            const subtitles = tracks?.subtitles ?? [];
+            // without a saved choice, the one of iOS is kept: it follows the accessibility settings of the device
+            if (getSaved(SUBTITLE_LANG_KEY))
+                setNativeSubtitle(video, getSavedSubtitle(subtitles));
+            setSubtitleTracks(subtitles);
+            setSelectedSubtitle(getNativeSubtitle(video));
+            settledAt = Date.now() + NATIVE_SETTLE_DELAY;
+        };
+
+        const updateDuration = () => {
+            const {seekable, duration} = video;
+            if (!seekable.length)
+                return;
+            const available = Number.isFinite(duration) ? duration : seekable.end(seekable.length - 1);
+            setDownloadDuration(available);
+            if (!resumed.current) {
+                resumed.current = true;
+                if (startAt > 0 && startAt < available)
+                    video.currentTime = startAt;
+            }
+            // the duration is infinite while the stream is being transcoded
+            if (Number.isFinite(duration) && isLiveRef.current) {
+                isLiveRef.current = false;
+                setStreamEnded(true);
+                setFullDuration(duration);
+            }
+        };
+
+        // Safari adds the tracks one by one, after the metadata
+        for (const target of [video.audioTracks, video.textTracks])
+            target?.addEventListener("addtrack", initTracks, {signal});
+        for (const event of ["loadedmetadata", "durationchange", "progress", "timeupdate"])
+            video.addEventListener(event, updateDuration, {signal});
+        video.audioTracks?.addEventListener("change", () => onNativeAudioChange(video, Date.now() > settledAt), {signal});
+        video.textTracks.addEventListener("change", () => onNativeSubtitleChange(video, Date.now() > settledAt), {signal});
+        video.addEventListener("error", () => setErrorAction(video.error?.message || "Playback error"), {signal});
+        video.src = `${streamDir}native.m3u8`;
+        return () => {
+            controller.abort();
+            video.removeAttribute("src");
+            video.load();
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [src]);
+
     /* ---------------------------------------------------- INIT ---------------------------------------------------- */
     useEffect(() => {
         const video = videoRef.current;
-        if (!video || !src)
+        if (!video || !src || isNative)
             return;
 
         if (Hls.isSupported()) {
@@ -127,13 +242,7 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
                 if (controller.signal.aborted || !tracks?.subtitles?.length)
                     return;
                 setSubtitleTracks(tracks.subtitles);
-                const saved = getSaved(SUBTITLE_LANG_KEY);
-                if (!saved || saved === SUBTITLE_OFF)
-                    return;
-                const sameLanguage = tracks.subtitles.map((track, index) => ({track, index})).filter(({track}) => track.language === saved);
-                const subtitle = sameLanguage.find(({track}) => !track.forced) ?? sameLanguage[0];
-                if (subtitle)
-                    setSelectedSubtitle(subtitle.index);
+                setSelectedSubtitle(getSavedSubtitle(tracks.subtitles));
             });
             hls.on(Hls.Events.MANIFEST_PARSED, async () => {
                 const titles = (await streamTracks)?.audio ?? [];
@@ -141,8 +250,7 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
                     return;
                 const tracks = hls.audioTracks.map((track, index) => ({id: index, language: track.lang ?? "", title: titles[index]?.title ?? ""}));
                 setAudioTracks(tracks);
-                const preferred = user ? (user.preferred_language === "vf" ? "fr" : media.original_language) : undefined;
-                const wanted = tracks.find((track) => preferred && track.language === preferred);
+                const wanted = getPreferredAudio(tracks);
                 if (wanted && wanted.id !== hls.audioTrack)
                     hls.audioTrack = wanted.id;
                 setSelectedAudio(wanted?.id ?? hls.audioTrack);
@@ -390,10 +498,15 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         if (showSubtitleMenu)
             setShowSubtitleMenu(false);
         setShowAudioMenu(false);
-        setFullscreenEnabled(!fullscreenEnabled);
         const container = containerRef.current;
         if (!container)
             return ;
+        // the iPhone can only put a video in full screen, in its own player
+        if (!container.requestFullscreen) {
+            videoRef.current?.webkitEnterFullscreen?.();
+            return;
+        }
+        setFullscreenEnabled(!fullscreenEnabled);
         if (!document.fullscreenElement)
             await container.requestFullscreen();
         else
@@ -406,7 +519,8 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         setCurrentText(subs.filter(s => t >= s.start && t <= s.end).map(s => s.text).join("\n"));
     }, [seekTime, subs]);
 
-    const subtitleFile = selectedSubtitle === undefined ? undefined : subtitleTracks[selectedSubtitle]?.file;
+    // the native player displays the subtitles itself
+    const subtitleFile = isNative || selectedSubtitle === undefined ? undefined : subtitleTracks[selectedSubtitle]?.file;
 
     useEffect(() => {
         if (!subtitleFile) {
@@ -428,23 +542,23 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
     }, [subtitleFile, streamDir, streamEnded]);
 
     const changeSubtitle = (index?: number) => {
+        if (isNative && videoRef.current)
+            setNativeSubtitle(videoRef.current, index);
         setSelectedSubtitle(index);
-        setSaved(SUBTITLE_LANG_KEY, index === undefined ? SUBTITLE_OFF : (subtitleTracks[index]?.language || SUBTITLE_OFF));
+        saveSubtitle(index);
         setShowSubtitleMenu(false);
     };
 
     const changeAudio = (track: iAudioTrack) => {
-        const hls = hlsRef.current;
-        if (!hls)
+        if (hlsRef.current)
+            hlsRef.current.audioTrack = track.id;
+        else if (isNative && videoRef.current)
+            setNativeAudio(videoRef.current, track.id);
+        else
             return;
-        hls.audioTrack = track.id;
         setSelectedAudio(track.id);
         setShowAudioMenu(false);
-        if (!user || media.original_language === "fr")
-            return;
-        const preferred = track.language === "fr" ? "vf" : (track.language === media.original_language ? "vo" : undefined);
-        if (preferred && preferred !== (user.preferred_language ?? "vo"))
-            patchUser(locale, ["preferred_language", preferred], user.id).then((data) => updateUser({preferred_language: data.preferred_language})).catch(() => {});
+        savePreferredAudio(track);
     };
 
     const getTrackLabel = (track: {language: string, title: string, forced?: boolean}, index: number) => {
