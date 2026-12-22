@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.cache import old_release_cutoff
-from config.errors import TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND
+from config.errors import TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND, USER_NOT_FOUND, USER_REQUIRED
 from torrents.imports import import_torrent
 from torrents.models import DownloadMedia, FileDeletionError, TorrentRequest
 from users.models import User, UserHistory
@@ -111,6 +111,18 @@ class AdminDownloadDeleteApiView(generics.DestroyAPIView):
             return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
 
 
+class AdminRequestUserSerializer(UserSerializer):
+    # only the request of an admin can be given to someone else
+    is_admin = serializers.SerializerMethodField()
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ['is_admin']
+
+    @staticmethod
+    def get_is_admin(obj):
+        return obj.perm == 'admin'
+
+
 class AdminRequestSerializer(serializers.ModelSerializer):
     """A requested movie or episode, with every user who asked for it."""
     media = AdminMediaSerializer()
@@ -124,7 +136,7 @@ class AdminRequestSerializer(serializers.ModelSerializer):
 
     def get_users(self, obj):
         requests = [r for r in obj.media.torrent_requests.all() if r.episode_id == obj.episode_id and r.available_at is None]
-        return UserSerializer([r.user for r in sorted(requests, key=lambda r: r.created_at)], many=True, context=self.context).data
+        return AdminRequestUserSerializer([r.user for r in sorted(requests, key=lambda r: r.created_at)], many=True, context=self.context).data
 
 
 class AdminRequestsApiView(generics.ListAPIView):
@@ -164,7 +176,38 @@ class AdminRequestImportApiView(APIView):
         if file.size > self.MAX_FILE_SIZE:
             raise ValidationError({'detail': TORRENT_FILE_TOO_LARGE})
         torrent = import_torrent(torrent_request, file.read())
-        return Response({'torrent_id': torrent.id}, status=status.HTTP_201_CREATED)
+        # a pack is available for every episode of the season, not only the requested one
+        return Response({'torrent_id': torrent.id, 'is_season_pack': torrent.is_season_pack}, status=status.HTTP_201_CREATED)
+
+
+class AdminRequestUserApiView(APIView):
+    """Gives the request of an admin to the user it was made for: they have it in "Continue watching" once available."""
+    permission_classes = [IsSiteAdmin]
+
+    @staticmethod
+    def get_user(data, field):
+        try:
+            return User.objects.get(id=int(data.get(field)), is_active=True)
+        except (TypeError, ValueError):
+            raise ValidationError({'detail': USER_REQUIRED})
+        except User.DoesNotExist:
+            raise NotFound(USER_NOT_FOUND)
+
+    def patch(self, request, pk):
+        user, new_user = self.get_user(request.data, 'user'), self.get_user(request.data, 'new_user')
+        with transaction.atomic():
+            # the id is the one of the row: its first request, maybe of someone else
+            row = TorrentRequest.objects.filter(pk=pk, available_at__isnull=True).first()
+            requests = TorrentRequest.objects.filter(media=row.media_id, episode=row.episode_id) if row else TorrentRequest.objects.none()
+            torrent_request = requests.select_for_update().filter(user=user, available_at__isnull=True).first()
+            if torrent_request is None or user.perm != 'admin':
+                raise NotFound(TORRENT_REQUEST_NOT_FOUND)
+            if new_user != user:
+                # they may have asked for it too: only one request is kept
+                requests.filter(user=new_user).delete()
+                torrent_request.user = new_user
+                torrent_request.save(update_fields=['user'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminUserSerializer(UserSerializer):
@@ -228,7 +271,8 @@ class AdminUsersApiView(generics.ListAPIView):
 
     def get_queryset(self):
         last_activity = UserHistory.objects.filter(user=OuterRef('pk')).order_by('-updated_at')
-        return User.objects.annotate(
+        search = self.request.query_params.get('search', '').strip()
+        return User.objects.filter(username__icontains=search).annotate(
             movies_watched=count('history', complete=True, episode__isnull=True),
             episodes_watched=count('history', complete=True, episode__isnull=False),
             watchlist_count=count('watchlist'),

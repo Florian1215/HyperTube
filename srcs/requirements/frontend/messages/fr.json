@@ -389,6 +389,8 @@
     "uploadingTorrent": "Envoi…",
     "media": "Média",
     "requestedBy": "Demandé par",
+    "changeRequester": "Changer le demandeur",
+    "season": "Saison {number}",
     "requestedAt": "Demandé le",
     "size": "Taille",
     "status": "Statut",

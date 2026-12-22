@@ -34,13 +34,19 @@ export function uploadRequestTorrent(locale: string, requestId: number, file: Fi
     const body = new FormData();
 
     body.append("file", file);
-    return apiClient<{torrent_id: string}>(`admin-panel/requests/${requestId}/import/`, locale, {method: "POST", body});
+    return apiClient<{torrent_id: string, is_season_pack: boolean}>(`admin-panel/requests/${requestId}/import/`, locale, {method: "POST", body});
 }
 
-export function useAdminUsers(page: number, enabled = true) {
+/** Gives the request of an admin to another user. */
+export function updateRequestUser(locale: string, requestId: number, userId: number, newUserId: number) {
+    return apiClient<void>(`admin-panel/requests/${requestId}/user/`, locale, {method: "PATCH", body: JSON.stringify({user: userId, new_user: newUserId})});
+}
+
+/** The last active users first, only the ones whose username contains the search if there's one. */
+export function useAdminUsers(page: number, enabled = true, search = "") {
     return useApiQuery(
-        ["admin-users", page],
-        (locale, signal) => apiClient<tListResponse<iAdminUser>>(`admin-panel/users/?page=${page}`, locale, {signal}),
+        ["admin-users", page, search],
+        (locale, signal) => apiClient<tListResponse<iAdminUser>>(`admin-panel/users/?page=${page}` + (search ? `&search=${encodeURIComponent(search)}` : ""), locale, {signal}),
         enabled
     );
 }

@@ -6,7 +6,7 @@ from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityAp
 
 from medias.urls import get_media_path
 from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadsApiView, AdminRequestImportApiView, AdminRequestsApiView, \
-    AdminUsersApiView
+    AdminRequestUserApiView, AdminUsersApiView
 
 router = DefaultRouter()
 router.register('users', UserViewSet)
@@ -17,6 +17,7 @@ urlpatterns = [
     path('admin-panel/downloads/<path:pk>/', AdminDownloadDeleteApiView.as_view(), name='admin-download-delete'),
     path('admin-panel/requests/', AdminRequestsApiView.as_view(), name='admin-requests'),
     path('admin-panel/requests/<int:pk>/import/', AdminRequestImportApiView.as_view(), name='admin-request-import'),
+    path('admin-panel/requests/<int:pk>/user/', AdminRequestUserApiView.as_view(), name='admin-request-user'),
     path('admin-panel/users/', AdminUsersApiView.as_view(), name='admin-users'),
     path('', include(router.urls)),
     path('users/<int:user_id>/history/', UserHistoryApiView.as_view(), name='user-history'),

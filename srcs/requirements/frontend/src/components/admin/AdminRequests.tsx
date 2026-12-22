@@ -10,6 +10,7 @@ import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
 import Button from "@/components/ui/Button/Button";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
+import RequesterPicker from "@/components/admin/RequesterPicker";
 
 /** The movies and episodes the users asked for: an admin uploads a .torrent file for each of them. */
 export default function AdminRequests() {
@@ -50,7 +51,9 @@ function RequestRow({request}: {request: iAdminRequest}) {
         setUploading(false);
         if (!uploaded)
             return;
-        addNotification(tSuccess("torrentImported", {title: [media.title, episode].filter(Boolean).join(" ")}), "success");
+        // a pack is available for every episode of the season
+        const imported = uploaded.is_season_pack && request.season_number !== null ? t("season", {number: request.season_number}) : episode;
+        addNotification(tSuccess("torrentImported", {title: [media.title, imported].filter(Boolean).join(" ")}), "success");
         // the media page of this browser knew no torrent for it
         ["admin-requests", "admin-downloads", "torrents", "torrent-request"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
     };
@@ -62,7 +65,10 @@ function RequestRow({request}: {request: iAdminRequest}) {
             <p className="text-xs text-gray">{media.year}</p>
         </AdminCell>
         <AdminCell>
-            <div className="flex flex-col gap-1">{request.users.map((user) => <UserCell key={user.id} user={user}/>)}</div>
+            <div className="flex flex-col gap-1">{request.users.map((user) => <div key={user.id} className="flex items-center gap-2">
+                <UserCell user={user}/>
+                {user.is_admin && <RequesterPicker request={request} user={user}/>}
+            </div>)}</div>
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{formatDateTime(request.created_at, locale)}</AdminCell>
         <AdminCell className="w-0">

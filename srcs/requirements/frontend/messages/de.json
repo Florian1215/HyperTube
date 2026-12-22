@@ -389,6 +389,8 @@
     "uploadingTorrent": "Wird hochgeladen…",
     "media": "Medium",
     "requestedBy": "Angefragt von",
+    "changeRequester": "Anfragende Person ändern",
+    "season": "Staffel {number}",
     "requestedAt": "Angefragt am",
     "size": "Größe",
     "status": "Status",
