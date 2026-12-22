@@ -76,6 +76,7 @@
     "track": "Track",
     "forcedSubtitles": "forced",
     "clearProgression": "Clear progression",
+    "hideFromContinueWatching": "Hide from “Continue watching”",
     "setAsWatched": "Mark as watched",
     "setAsNotWatched": "Mark as not watched",
     "deleteLog": "Delete the log of this {type, select, episode {episode} other {movie}}",

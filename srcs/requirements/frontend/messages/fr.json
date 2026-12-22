@@ -76,6 +76,7 @@
     "track": "Piste",
     "forcedSubtitles": "forcés",
     "clearProgression": "Effacer la progression",
+    "hideFromContinueWatching": "Ne plus afficher dans « Continuer à regarder »",
     "setAsWatched": "Marquer comme vu",
     "setAsNotWatched": "Marquer comme non vu",
     "deleteLog": "Supprimer le log {type, select, episode {de cet épisode} other {de ce film}}",

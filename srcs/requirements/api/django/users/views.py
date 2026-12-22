@@ -13,7 +13,8 @@ from comments.models import Comment
 from config.errors import CANNOT_BLOCK_YOURSELF, CANNOT_FOLLOW_BLOCKED, CANNOT_FOLLOW_YOURSELF
 from medias.context import LangHistoryContext
 from medias.models import Media
-from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaHistorySerializer, SmallMediaSerializer
+from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaContinueWatchingSerializer, MediaHistorySerializer, \
+    SmallMediaSerializer
 from users.models import User, UserBlock, UserFollow, UserHistory
 from users.permissions import IsUserOwner
 from users.visibility import blocked_viewer, can_see_history, history_visible
@@ -193,7 +194,7 @@ class UserMediasApiView(LangHistoryContext, generics.ListAPIView):
 
 
 class UserContinueWatchingApiView(UserMediasApiView):
-    serializer_class = MediaHistorySerializer
+    serializer_class = MediaContinueWatchingSerializer
     get_medias = get_continue_watching
 
 

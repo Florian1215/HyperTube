@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 import useAuth from "@/contexts/AuthContext";
-import {deleteMediaProgress, syncMediaProgress, updateMediaProgress} from "@/services/medias.service";
+import {deleteMediaProgress, hideRequestedMedia, syncMediaProgress, updateMediaProgress} from "@/services/medias.service";
 import {iMedia, iMediaDetails, iProgress} from "@/types/media";
 import apiClient, {ApiError} from "@/services/apiClient";
 import useNotification from "@/contexts/NotificationContext";
@@ -37,6 +37,15 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
         }
     };
 
+    const hideFromContinueWatching = async () => {
+        setContextMenu(undefined);
+        try {
+            await hideRequestedMedia(queryClient, user.id, media);
+        } catch (e) {
+            addNotification(e instanceof ApiError ? e.message : tError("unknown"), "error");
+        }
+    };
+
     const openFeatureModal = async () => {
         setContextMenu(undefined);
         try {
@@ -52,6 +61,7 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
              onClick={(e) => e.stopPropagation()}
              onPointerDown={(e) => e.stopPropagation()}
         >
+            {media.requested && <MenuAction Icon={({size}: {size: number}) => <EyeIcon size={size} crossed={true}/>} onClick={() => void hideFromContinueWatching()}>{t("hideFromContinueWatching")}</MenuAction>}
             <MenuAction Icon={({size}: {size: number}) => <BookmarkIcon size={size} filled={media.in_watchlist}/>} onClick={() => {
                 setContextMenu(undefined);
                 void toggleWatchlist(media);

@@ -2,7 +2,7 @@ from collections.abc import Mapping
 
 from django.db.models import Max
 from django.utils.translation import get_language_from_request
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -190,6 +190,17 @@ class MediaTorrentRequestApiView(generics.GenericAPIView):
     def delete(self, request, *args, **kwargs):
         TorrentRequest.objects.filter(**self.get_target()).delete()
         return Response({'requested': False})
+
+
+class MediaContinueWatchingApiView(generics.GenericAPIView):
+    """Hides a requested media from "Continue watching": its requests are done, every episode at once.
+    The ones still waiting for a torrent are kept."""
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, *args, **kwargs):
+        TorrentRequest.objects.filter(user=request.user, media__tmdb_id=kwargs['media_id'], media__type=kwargs['type'],
+                                      available_at__isnull=False).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MediaCollectionApiView(LangHistoryContext, generics.GenericAPIView):

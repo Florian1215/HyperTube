@@ -4,12 +4,13 @@ import libtorrent as lt
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpRequest
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from medias.models import Media
 from torrents.fetch import get_or_fetch_torrent
 from torrents.models import TorrentRequest
-from users.models import User
+from users.models import User, UserHistory
 
 
 def create_torrent_file(name, files):
@@ -84,3 +85,45 @@ class AdminRequestsTests(TestCase):
     def test_users_search(self):
         response = self.client.get('/api/v1/admin-panel/users/?search=USE')
         self.assertEqual([u['username'] for u in response.data['results']], ['user'])
+
+
+class HideRequestedMediaTests(TestCase):
+    def setUp(self):
+        self.user, self.other = User.objects.create_user('user', password='x'), User.objects.create_user('other', password='x')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.requested, self.started = [self.create_movie(tmdb_id) for tmdb_id in (1, 2)]
+
+    @staticmethod
+    def create_movie(tmdb_id):
+        media = Media.objects.create(type='movies', tmdb_id=tmdb_id, original_title='Movie', year='2019', release_date='2019-11-18', rating=7,
+                                     vote_count=1, status='Released', original_language='en')
+        media.languages.create(lang='en', title='Movie', summary='')
+        return media
+
+    def get_continue_watching(self, user):
+        response = self.client.get(f'/api/v1/users/{user.id}/continue-watching/', headers={'Accept-Language': 'en'})
+        self.assertEqual(response.status_code, 200)
+        return {media['id']: media['requested'] for media in response.data['results']}
+
+    def hide(self, media):
+        return self.client.delete(f'/api/v1/movies/{media.tmdb_id}/continue-watching/')
+
+    def test_only_the_requested_media_is_hidden(self):
+        UserHistory.objects.create(user=self.user, media=self.started, progress=60, pourcent=10)
+        TorrentRequest.objects.create(user=self.user, media=self.requested, available_at=timezone.now())
+        TorrentRequest.objects.create(user=self.other, media=self.requested, available_at=timezone.now())
+        self.assertEqual(self.get_continue_watching(self.user), {1: True, 2: False})
+        self.assertEqual(self.hide(self.requested).status_code, 204)
+        self.assertEqual(self.hide(self.started).status_code, 204)
+        self.assertEqual(self.get_continue_watching(self.user), {2: False})
+        self.assertEqual(TorrentRequest.objects.get().user, self.other)
+
+    def test_waiting_request_is_kept(self):
+        TorrentRequest.objects.create(user=self.user, media=self.requested)
+        self.assertEqual(self.hide(self.requested).status_code, 204)
+        self.assertEqual(TorrentRequest.objects.count(), 1)
+
+    def test_login_required(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.hide(self.requested).status_code, 401)

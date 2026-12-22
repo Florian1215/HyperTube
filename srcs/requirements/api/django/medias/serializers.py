@@ -248,6 +248,14 @@ class MediaHistorySerializer(MediaWatchlistMixin, serializers.ModelSerializer):
         return get_or_fetch_media_lang(obj.media, self.context['lang']).title
 
 
+class MediaContinueWatchingSerializer(MediaHistorySerializer):
+    # there because its torrent was requested, not because it was started: it can be hidden
+    requested = serializers.BooleanField()
+
+    class Meta(MediaHistorySerializer.Meta):
+        fields = MediaHistorySerializer.Meta.fields + ['requested']
+
+
 class MediaActivitySerializer(MediaHistorySerializer):
     user = UserSerializer()
     progress = serializers.SerializerMethodField()

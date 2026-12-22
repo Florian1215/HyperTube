@@ -21,6 +21,8 @@ export interface iMedia {
     in_watchlist?: boolean
     episode?: iSmallEpisode
     rewatch?: boolean
+    /** in "Continue watching" because its torrent was requested, not because it was started */
+    requested?: boolean
     last_watched_at?: string | null
 }
 

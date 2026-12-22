@@ -47,6 +47,7 @@ def get_continue_watching(request, user_id):
         elif history.progress <= 0:
             continue
         history.rewatch = False
+        history.requested = False
         items.append((date, history))
     watching = {history.media_id for _, history in items}
     requests = TorrentRequest.objects.filter(user=user_id, available_at__isnull=False)
@@ -56,6 +57,8 @@ def get_continue_watching(request, user_id):
         watching.add(torrent_request.media_id)
         history = UserHistory(user_id=user_id, media=torrent_request.media, episode=torrent_request.episode)
         history.rewatch = False
+        # only the user who asked can hide it
+        history.requested = request.user.id == user_id
         items.append((torrent_request.available_at, history))
     items.sort(key=lambda item: item[0], reverse=True)
     return [history for _, history in items]

@@ -109,6 +109,13 @@ export function updateMediaWatchlist(mediaId: string, mediaType: tMedia, inWatch
     return apiClient<{in_watchlist: boolean}>(`${mediaType}/${mediaId}/watchlist/`, undefined, {method: inWatchlist ? "POST" : "DELETE"});
 }
 
+export async function hideRequestedMedia(queryClient: QueryClient, userId: number, media: Pick<iMedia, "id" | "type">) {
+    await apiClient<null>(`${media.type}/${media.id}/continue-watching/`, undefined, {method: "DELETE"});
+    void queryClient.invalidateQueries({queryKey: ["user-media-history", userId, "continue"]});
+    void queryClient.invalidateQueries({queryKey: ["medias", media.type, SEARCH_CONTINUE]});
+    void queryClient.invalidateQueries({queryKey: ["torrent-request", media.type]});
+}
+
 export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, inWatchlist: boolean) {
     const mediaId = String(media.id);
     const setWatchlist = <T extends Pick<iMedia, "id" | "type">>(item: T): T =>
