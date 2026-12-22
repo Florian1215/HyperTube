@@ -11,10 +11,16 @@ export interface iNativeVideo extends HTMLVideoElement {
     webkitEnterFullscreen?: () => void
 }
 
-/** The iPhone plays the videos in its own player, whose menu only has the tracks of a stream that Safari reads itself:
+/** The iPad says it is a Mac, but no Mac has a touch screen. */
+function isIOS() {
+    const {userAgent, maxTouchPoints} = navigator;
+    return /iPhone|iPod|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
+/** The menu of the iOS player only has the tracks of a stream that Safari reads itself:
  * with hls.js, it would have no subtitles and a single audio track. */
 export function usesNativePlayer() {
-    return /iPhone|iPod/.test(navigator.userAgent) || !Hls.isSupported();
+    return isIOS() || !Hls.isSupported();
 }
 
 /** The selected track. The previous one can still be enabled when another one is selected. */

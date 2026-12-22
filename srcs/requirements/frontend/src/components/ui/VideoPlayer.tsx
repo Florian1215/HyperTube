@@ -501,9 +501,10 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         const container = containerRef.current;
         if (!container)
             return ;
-        // the iPhone can only put a video in full screen, in its own player
-        if (!container.requestFullscreen) {
-            videoRef.current?.webkitEnterFullscreen?.();
+        // iOS has its own player in full screen: the iPad could also display ours, but the iPhone can't
+        const video = videoRef.current;
+        if (isNative && video?.webkitEnterFullscreen) {
+            video.webkitEnterFullscreen();
             return;
         }
         setFullscreenEnabled(!fullscreenEnabled);
