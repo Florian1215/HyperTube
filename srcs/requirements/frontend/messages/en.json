@@ -87,6 +87,8 @@
     "logMedia": "Log this {type, select, episode {episode} other {movie}}",
     "castToTv": "Watch on TV",
     "torrentUnavailable": "This {type, select, series {episode} other {movie}} is not available yet.",
+    "c411Down": "C411 is unavailable for now. Please try again in a few minutes.",
+    "retryTorrents": "Try again",
     "torrentRequested": "This {type, select, series {episode} other {movie}} will show up in “Continue watching” as soon as it is available.",
     "requestTorrent": "Request",
     "cancelTorrentRequest": "Stop requesting",

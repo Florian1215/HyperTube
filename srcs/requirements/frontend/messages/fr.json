@@ -87,6 +87,8 @@
     "logMedia": "Logger {type, select, episode {cet épisode} other {ce film}}",
     "castToTv": "Regarder sur la TV",
     "torrentUnavailable": "{type, select, series {Cet épisode} other {Ce film}} n'est pas encore disponible.",
+    "c411Down": "C411 est indisponible pour le moment. Réessayez dans quelques minutes.",
+    "retryTorrents": "Réessayer",
     "torrentRequested": "{type, select, series {Cet épisode} other {Ce film}} apparaîtra dans « Continuer à regarder » dès qu'il sera disponible.",
     "requestTorrent": "Demander",
     "cancelTorrentRequest": "Ne plus demander",

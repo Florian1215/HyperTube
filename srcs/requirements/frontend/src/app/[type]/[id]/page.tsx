@@ -91,7 +91,7 @@ export default function MediaPage() {
         episode: urlEpisode?.episode ?? nextEpisode?.episode_number ?? 1,
         season: urlEpisode?.season ?? nextEpisode?.season_number ?? 1,
     };
-    const {data: torrents, isLoading: torrentsLoading} = useTorrents(media, watchedEpisode.season, watchedEpisode.episode);
+    const {data: torrents, isLoading: torrentsLoading, error: torrentsError, refetch: refetchTorrents} = useTorrents(media, watchedEpisode.season, watchedEpisode.episode);
     const {data: season} = useSeason(id, watchedEpisode.season, type === "series");
     const episodeDetails = season?.episodes.find((e) => e.episode_number === watchedEpisode.episode);
     const episodeBackdrop = type === "series" && (episodeChosen || !!urlEpisode) ? episodeDetails?.poster_url : undefined;
@@ -117,7 +117,9 @@ export default function MediaPage() {
     const excludedIds = failedTorrents[episodeKey(watchedEpisode.season, watchedEpisode.episode)] ?? [];
     const bestTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {excludedIds});
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
-    const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, watchedEpisode.episode, !!user && unavailable);
+    // C411 is down or refuses our requests (too many of them): nothing says that the torrent doesn't exist
+    const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
+    const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, watchedEpisode.episode, !!user && unavailable && !c411Down);
     const {data: tvStatus} = useTvStatus(!!user);
 
     const getFollowingEpisode = (): iWatchEpisode | undefined => {
@@ -363,7 +365,11 @@ export default function MediaPage() {
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block custom-caps-trim">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
-                {unavailable && <SmallText italic={false} className="pt-1.5 sm:pt-3 text-white">
+                {c411Down && <SmallText italic={false} className="pt-1.5 sm:pt-3 text-white">
+                    {t("c411Down")}
+                    <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void refetchTorrents()}>{t("retryTorrents")}</TextButton>
+                </SmallText>}
+                {unavailable && !c411Down && <SmallText italic={false} className="pt-1.5 sm:pt-3 text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
                     {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent")}</TextButton>}
                 </SmallText>}
