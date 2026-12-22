@@ -70,7 +70,7 @@ export default function Navbar() {
         </AccountMenu>
     </nav>
     <div className={`${PAGE_PX} mb-4 sm:mb-6`}>
-        <Colors className={`${MEDIA_ROUNDED} overflow-hidden`} heigth="h-1 sm:h-2.5 lg:h-3"/>
+        <Colors className={`${MEDIA_ROUNDED} overflow-hidden`} heigth="h-1.5 sm:h-2.5 lg:h-3"/>
     </div>
     </>);
 }

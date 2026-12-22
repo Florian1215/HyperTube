@@ -330,14 +330,16 @@ export default function MediaPage() {
 
             if (startVideo || torrentId)
                 return undefined;
-            // the vertical spacing is on the block, not on the buttons, so the error banner and the message stay close to them
-            return (<div className="relative flex flex-col z-30 items-center sm:pb-2 xl:pb-4">
-                {media?.type === "series" && <EpisodeLabel season={watchedEpisode.season} episode={watchedEpisode.episode} className={startError === undefined ? "sm:mb-2 xl:mb-4" : ""}/>}
+            const gapClass = "gap-3 sm:gap-4 xl:gap-5";
+            // the same gap separates the title, the error banner, the buttons (from each other too) and the message: the texts are
+            // trimmed to their capitals, or their line box would add to it
+            return (<div className={`relative flex flex-col z-30 items-center pb-1 sm:pb-2 xl:pb-4 ${gapClass}`}>
+                {media?.type === "series" && <EpisodeLabel season={watchedEpisode.season} episode={watchedEpisode.episode} className="custom-caps-trim"/>}
                 {/* the banner always takes the width of the Watch, Feature and Watchlist buttons, even when some are hidden:
                     an invisible copy of them gives the width, w-0 min-w-full keeps a long message from widening it */}
-                <div className="flex flex-col items-stretch">
-                {startError !== undefined && <>
-                    <div className="flex w-0 min-w-full mt-1">
+                <div className={`flex flex-col items-stretch ${gapClass}`}>
+                {startError !== undefined && <div>
+                    <div className="flex w-0 min-w-full">
                         {/* the next torrent of the automatic selection: the failed ones are skipped */}
                         {/* the transcode server is down: every torrent would fail the same way, nothing to click */}
                         <Button variant="secondary" darkMode={false} onClick={transcodeDown ? undefined : (onClick ?? (() => handleRightClick()))}
@@ -348,28 +350,30 @@ export default function MediaPage() {
                             </>}
                         </Button>
                     </div>
-                    <div aria-hidden={true} className="invisible h-0 overflow-hidden flex gap-2">
+                    <div aria-hidden={true} className={`invisible h-0 overflow-hidden flex ${gapClass}`}>
                         <Button className={classNameFlex}><PlayPauseIcon size={16} className="size-3 sm:size-4"/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
                         {!transcodeDown && <Button className={selectTorrentClass}><TorrentListIcon size={20} className="size-4 sm:size-5"/></Button>}
-                        <Button className={`${className} px-2! sm:px-4!`}><span className="hidden sm:block custom-caps-trim">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19}/></span></Button>
-                        <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden sm:block custom-caps-trim">{t("watchlist")}</span></Button>
+                        <Button className={`${className} px-2! sm:px-4!`}><span className="hidden md:block custom-caps-trim">{t("setFeature")}</span><span className="block md:hidden"><StarIcon size={19}/></span></Button>
+                        <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden lg:block custom-caps-trim">{t("watchlist")}</span></Button>
                     </div>
-                </>}
-                <div className="flex gap-2 justify-center my-1">
+                </div>}
+                {/* the labels appear one after the other as the screen grows, so the whole row always fits in the image */}
+                <div className={`flex justify-center ${gapClass}`}>
                     <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={16} className="size-3 sm:size-4" color={onClick ? "black" : "gray"}/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
                     {startError !== undefined && !transcodeDown && <Button variant="secondary" darkMode={false} className={selectTorrentClass} onClick={() => handleRightClick()}>
                         <span title={tModal("title")}><TorrentListIcon size={20} className="size-4 sm:size-5"/></span>
                     </Button>}
-                    {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden sm:block custom-caps-trim">{t("setFeature")}</span><span className="block sm:hidden"><StarIcon size={19} color="black"/></span></Button>}
-                    {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden sm:block custom-caps-trim">{t("watchlist")}</span></Button>}
-                    {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden sm:block custom-caps-trim">{t("castToTv")}</span></Button>}
+                    {/* the center of a star is below the middle of its box: raised by 1px to look centered */}
+                    {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden md:block custom-caps-trim">{t("setFeature")}</span><span className="block md:hidden -translate-y-px"><StarIcon size={19} color="black"/></span></Button>}
+                    {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden lg:block custom-caps-trim">{t("watchlist")}</span></Button>}
+                    {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden lg:block custom-caps-trim">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
-                {c411Down && <SmallText italic={false} className="pt-1.5 sm:pt-3 text-white">
+                {c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
                     {t("c411Down")}
                     <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void refetchTorrents()}>{t("retryTorrents")}</TextButton>
                 </SmallText>}
-                {unavailable && !c411Down && <SmallText italic={false} className="pt-1.5 sm:pt-3 text-white">
+                {unavailable && !c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
                     {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent")}</TextButton>}
                 </SmallText>}
