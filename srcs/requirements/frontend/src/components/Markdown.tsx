@@ -1,11 +1,12 @@
 import React from "react";
 import ReactMarkdown, {Components} from "react-markdown";
 
+// the titles keep their top margin even in first position: it is the spacing above the whole text
 const components: Components = {
-    h1: ({children}) => <p className="font-condensed uppercase text-3xl tracking-wide mt-4 first:mt-0">{children}</p>,
-    h2: ({children}) => <p className="font-condensed uppercase text-2xl tracking-wide mt-4 first:mt-0">{children}</p>,
-    h3: ({children}) => <p className="font-bold uppercase mt-3 first:mt-0">{children}</p>,
-    p: ({children}) => <p className="mt-2 first:mt-0">{children}</p>,
+    h1: ({children}) => <p className="font-condensed uppercase text-[2.125rem] leading-tight tracking-wide mt-10">{children}</p>,
+    h2: ({children}) => <p className="font-condensed uppercase text-[1.75rem] leading-tight tracking-wide mt-8">{children}</p>,
+    h3: ({children}) => <p className="font-bold uppercase text-base sm:text-lg mt-6">{children}</p>,
+    p: ({children}) => <p className="mt-2 first:mt-0 [div>&]:first:mt-4">{children}</p>,
     ul: ({children}) => <ul className="list-disc pl-5 mt-2 space-y-1">{children}</ul>,
     ol: ({children}) => <ol className="list-decimal pl-5 mt-2 space-y-1">{children}</ol>,
     a: ({href, children}) => <a href={href} target="_blank" rel="noreferrer" className="underline hover:text-accent">{children}</a>,

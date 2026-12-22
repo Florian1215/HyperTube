@@ -19,7 +19,7 @@ export default function UpdateModal() {
     return (<ModalLayout title={t("title", {version: update.version})} addMaxWTitle={false} titleClassName="text-xl sm:text-3xl whitespace-nowrap truncate min-w-0" onCloseAction={closeModal}>
         <div className="w-full sm:w-xl max-h-[70vh] overflow-y-auto pr-1">
             <SmallText>{new Date(update.published_at).toLocaleDateString(locale, {day: "numeric", month: "long", year: "numeric"})}</SmallText>
-            <Markdown className="mt-4 text-left">{update.content}</Markdown>
+            <Markdown className="text-left">{update.content}</Markdown>
         </div>
     </ModalLayout>);
 }
