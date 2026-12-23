@@ -10,11 +10,18 @@ Delegates HLS transcoding to the `torrent-stream` service.
 
 ## Public endpoints
 
-### GET /health
+### GET /health/
 
-Health check.
+The API answers and reaches its database and Redis.
 
-**Response:** `200 OK` — no body.
+**Response:** `200 OK`, or `503` with the error of what fails: `{"database": null, "redis": "unreachable"}`.
+
+### GET /health/services/
+
+State of the transcode server, C411, TMDB and of the disk. Needs the `X-Health-Token` header (`HEALTH_TOKEN` in
+`srcs/.env`), `404` otherwise.
+
+**Response:** `200 OK`, `null` when a service works: `{"transcode": null, "c411": "HTTP 401", "tmdb": null, "free_gb": 90.1}`.
 
 ---
 

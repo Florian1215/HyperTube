@@ -12,6 +12,15 @@ class C411Client:
     MAX_PAGES = 5
 
     @staticmethod
+    def ping():
+        """A real search (The Matrix), limited to one result: a wrong API key fails too."""
+        params = {'t': 'movie', 'apikey': C411_API_KEY, 'tmdbid': 603, 'limit': 1}
+        response = requests.get(f'{C411_BASE_URL}/torznab', params=params, timeout=20)
+        response.raise_for_status()
+        # C411 may answer 200 with an <error> instead of the results
+        xmltodict.parse(response.text)['rss']['channel']
+
+    @staticmethod
     def search_medias(tmdbId, seasonNumber=None, tv=False):
         url = f'{C411_BASE_URL}/torznab?'
         params = {

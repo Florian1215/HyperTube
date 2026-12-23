@@ -1,3 +1,4 @@
+import shutil
 import traceback
 from pathlib import Path
 
@@ -33,6 +34,14 @@ def handle_error(error):
         return jsonify({'status': 'error', 'error': error.description}), error.code
     traceback.print_exc()
     return jsonify({'status': 'error', 'error': f'{type(error).__name__}: {error}'}), 500
+
+
+@app.get('/health')
+def health():
+    missing = [tool for tool in ('ffmpeg', 'ffprobe') if shutil.which(tool) is None]
+    if missing:
+        return jsonify({'status': 'error', 'error': f"{', '.join(missing)} not found"}), 503
+    return jsonify({'status': 'ok'})
 
 
 @app.post('/transcode')

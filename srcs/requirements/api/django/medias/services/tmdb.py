@@ -37,6 +37,11 @@ class TMDBService:
             self.lang2 = self.DEFAULT_LANGUAGE
         self.lang4 = self.LANGUAGES_CODE.get(self.lang2)
 
+    def ping(self):
+        response = requests.get(f'{settings.TMDB_BASE_URL}/configuration', headers=self.headers, timeout=10)
+        response.raise_for_status()
+        response.json()['images']
+
     @staticmethod
     def get_type(type: Literal['movies', 'series']):
         if type == 'series':

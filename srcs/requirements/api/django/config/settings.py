@@ -56,6 +56,8 @@ TRANSCODE_URL = f"http://{environ.get('TRANSCODE_HOST', 'host.docker.internal')}
 # alerts for what has to be fixed (config/notify.py): disabled without a topic
 NTFY_URL = environ.get('NTFY_URL', 'https://ntfy.sh')
 NTFY_TOPIC = environ.get('NTFY_TOPIC', '')
+# sent by the monitoring to check the services (config/health.py): disabled without a token
+HEALTH_TOKEN = environ.get('HEALTH_TOKEN', '')
 
 DEBUG = environ.get('DEBUG', 'False').lower() == 'true'
 APPEND_SLASH = False
