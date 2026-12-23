@@ -2,9 +2,9 @@ import React from "react";
 import type {Metadata} from "next";
 import {getLocale, getTranslations} from "next-intl/server";
 import {iUser} from "@/types/user";
-import {fetchApi, linkPreview} from "@/utils/linkPreview";
+import {fetchApi, linkPreview, previewVersion} from "@/utils/linkPreview";
 
-/** The preview of a link to a profile: the last medias watched, when the history of the user is public. */
+/** The preview of a link to a profile: the picture, the follows and the last medias watched, when the history of the user is public. */
 export async function generateMetadata({params}: {params: Promise<{id: string}>}): Promise<Metadata> {
     const {id} = await params;
     if (!/^\d+$/.test(id))
@@ -18,7 +18,7 @@ export async function generateMetadata({params}: {params: Promise<{id: string}>}
     return linkPreview({
         title: user.username,
         description: t("userDescription", {username: user.username}),
-        page: {page: "user", id},
+        page: {page: "user", id, version: previewVersion([user.profile_picture, user.followers_count, user.following_count])},
         locale,
     });
 }

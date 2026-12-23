@@ -5,7 +5,7 @@ import {iMediaDetails} from "@/types/media";
 import {tListResponse} from "@/types/api";
 
 // Server side only: the link previews are read by bots that don't run the JavaScript of the pages
-const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://api:8000/api/v1/";
+export const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://api:8000/api/v1/";
 const CACHE_SECONDS = 300;
 const TIMEOUT_MS = 3000;
 const DESCRIPTION_MAX_LENGTH = 200;
@@ -44,9 +44,12 @@ async function previewImageUrl(page: tPreviewPage, locale: string) {
     return `${await getOrigin()}/preview.jpg?${params}`;
 }
 
-/** Short name of the pictures of a preview */
-export function previewVersion(urls: string[]) {
-    return createHash("sha1").update(urls.join()).digest("hex").slice(0, 8);
+// To change with the look of the images: the messaging apps keep them by URL
+const IMAGE_VERSION = "2";
+
+/** Short name of the content of a preview */
+export function previewVersion(content: (string | number | null | undefined)[]) {
+    return `${IMAGE_VERSION}-${createHash("sha1").update(content.join()).digest("hex").slice(0, 8)}`;
 }
 
 function truncate(text: string) {
