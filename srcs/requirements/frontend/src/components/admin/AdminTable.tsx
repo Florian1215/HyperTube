@@ -9,7 +9,7 @@ import {iUser} from "@/types/user";
 const LOADING_ROWS = 6;
 
 /** A read-only list of the admin pages; scrolls horizontally on small screens. */
-export function AdminTable({headers, children, loading}: {headers: string[], children: React.ReactNode, loading: boolean}) {
+export function AdminTable({headers, children, loading}: {headers: React.ReactNode[], children: React.ReactNode, loading: boolean}) {
     return (<div className="w-full overflow-x-auto">
         <table className="w-full min-w-3xl text-left border-separate border-spacing-y-2">
             <thead>

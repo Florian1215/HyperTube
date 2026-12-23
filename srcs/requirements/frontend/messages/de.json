@@ -384,6 +384,8 @@
       "error": "Fehler"
     },
     "deleteDownload": "Download löschen",
+    "deleteAll": "Alle löschen",
+    "deleteAllTitle": "Downloads dieser Seite löschen",
     "noDownloads": "Kein Download.",
     "noRequests": "Keine Anfrage.",
     "uploadTorrent": "Torrent hochladen",

@@ -384,6 +384,8 @@
       "error": "Erreur"
     },
     "deleteDownload": "Supprimer le téléchargement",
+    "deleteAll": "Tout supprimer",
+    "deleteAllTitle": "Supprimer les téléchargements de cette page",
     "noDownloads": "Aucun téléchargement.",
     "noRequests": "Aucune demande.",
     "uploadTorrent": "Uploader un torrent",

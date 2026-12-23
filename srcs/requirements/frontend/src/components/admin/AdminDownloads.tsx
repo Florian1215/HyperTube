@@ -4,6 +4,8 @@ import {useQueryClient} from "@tanstack/react-query";
 import {deleteAdminDownload, useAdminDownloads} from "@/services/admin.service";
 import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
+import useModal from "@/contexts/ModalContext";
+import {ApiError} from "@/services/apiClient";
 import {iAdminDownload, tDownloadStatus} from "@/types/admin";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
@@ -24,6 +26,11 @@ const STATUS_CLASSNAMES: Record<tDownloadStatus, string> = {
 export default function AdminDownloads() {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");
+    const locale = useLocale();
+    const {execute} = useApiMutation();
+    const {openModal} = useModal();
+    const queryClient = useQueryClient();
+    const [deletingAll, setDeletingAll] = useState(false);
     const {data: downloads} = useAdminDownloads(index);
     // the last page that still has downloads: the count is lowered right away when one is deleted
     const lastPage = downloads ? Math.max(1, Math.ceil(downloads.count / downloads.per_page)) : index;
@@ -33,16 +40,52 @@ export default function AdminDownloads() {
     if (outOfRange)
         setIndex(lastPage);
 
-    if (downloads && downloads.results.length === 0 && !outOfRange)
+    const deleteAll = async (ids: string[]) => {
+        setDeletingAll(true);
+        await execute(async () => {
+            let failure: ApiError | undefined;
+            try {
+                for (const id of ids) {
+                    try {
+                        await deleteAdminDownload(locale, id);
+                        removeQuery(queryClient, ["admin-downloads"], id);
+                    } catch (error) {
+                        // the files of this one cannot be removed: the others are still deleted, and a single error is shown
+                        if (!(error instanceof ApiError) || error.status === 401)
+                            throw error;
+                        failure ??= error;
+                    }
+                }
+            } finally {
+                await queryClient.invalidateQueries({queryKey: ["admin-downloads"]});
+                await queryClient.invalidateQueries({queryKey: ["admin-users"]});
+            }
+            if (failure)
+                throw failure;
+        });
+        setDeletingAll(false);
+    };
+
+    // only the downloads displayed when it's clicked, never the ones of the other pages
+    const confirmDeleteAll = (ids: string[]) => openModal({type: "delete-confirmation", deleteObjId: "downloads", deleteFunc: async () => {
+        void deleteAll(ids);
+    }});
+
+    // the page is emptied before the next downloads are loaded: the table is loading until then
+    const loading = !downloads || (downloads.results.length === 0 && downloads.count > 0);
+
+    if (downloads && downloads.count === 0)
         return (<SmallText>{t("noDownloads")}</SmallText>);
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
-        <AdminTable loading={!downloads} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status"), ""]}>
-            {downloads?.results.map((download) => <DownloadRow key={download.id} download={download}/>)}
+        <AdminTable loading={loading} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status"),
+            !loading && <IconButton key="delete-all" onClick={() => confirmDeleteAll(downloads.results.map((download) => download.id))} disabled={deletingAll}
+                                    hoverColor="red" title={t("deleteAllTitle")} className="block ml-auto uppercase disabled:opacity-50">{t("deleteAll")}</IconButton>]}>
+            {downloads?.results.map((download) => <DownloadRow key={download.id} download={download} disabled={deletingAll}/>)}
         </AdminTable>
     </Pagination>);
 }
 
-function DownloadRow({download}: {download: iAdminDownload}) {
+function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: boolean}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
     const {execute} = useApiMutation();
@@ -83,8 +126,8 @@ function DownloadRow({download}: {download: iAdminDownload}) {
             </span>
             {download.error && <p className="text-xs text-red mt-1 line-clamp-2 break-all" title={download.error}>{download.error}</p>}
         </AdminCell>
-        <AdminCell className="w-0">
-            <IconButton onClick={handleDelete} disabled={deleting} hoverColor="red" title={t("deleteDownload")}>
+        <AdminCell className="w-0 text-right">
+            <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>
                 <TrashIcon color="current"/>
             </IconButton>
         </AdminCell>
