@@ -1,5 +1,28 @@
 import apiClient from "@/services/apiClient";
+import {useDebounce} from "use-debounce";
 import useApiQuery from "@/hooks/useApiQuery";
+import {tListResponse} from "@/types/api";
+import {iMedia} from "@/types/media";
+import {MEDIA_TYPES, tMedia} from "@/types/utils";
+
+export type tLetterboxdStatus = "log" | "watched" | "watchlist";
+
+/** A film of the export that was not found: the dates of its logs, and the ones it was marked as watched and added to the watchlist. */
+export interface iLetterboxdNotFound {
+    name: string
+    year: string
+    logs: string[]
+    watched: string | null
+    watchlist: string | null
+}
+
+/** What the user chose for a film not found */
+export interface iLetterboxdChoice {
+    type: tMedia
+    id: number
+    status: tLetterboxdStatus
+    dates: string[]
+}
 
 export interface iLetterboxd {
     username: string | null
@@ -7,8 +30,13 @@ export interface iLetterboxd {
     status?: "idle" | "importing" | "error"
     done?: number
     total?: number
-    not_found?: string[]
+    not_found?: iLetterboxdNotFound[]
     imported_at?: string | null
+    /** The whole account was imported, not just some of its files */
+    imported?: boolean
+    watched_count?: number
+    series_count?: number
+    watchlist_count?: number
 }
 
 export interface iLetterboxdFilm {
@@ -79,4 +107,33 @@ export function useLetterboxdDifferences(userId: number) {
 
 export function setLetterboxdDifferenceDone(locale: string, movieId: number, type: tLetterboxdDifference) {
     return apiClient<iLetterboxdDifferences>("users/letterboxd/differences/", locale, {method: "POST", body: JSON.stringify({id: movieId, type})});
+}
+
+export function getNotFoundStatus(film: iLetterboxdNotFound): tLetterboxdStatus {
+    if (film.logs.length)
+        return "log";
+    return film.watchlist && !film.watched ? "watchlist" : "watched";
+}
+
+export function chooseLetterboxdMedia(locale: string, {name, year}: iLetterboxdNotFound, choice: iLetterboxdChoice) {
+    return apiClient<iLetterboxd>("users/letterboxd/not-found/", locale, {method: "POST", body: JSON.stringify({name, year, ...choice})});
+}
+
+export function ignoreLetterboxdFilm(locale: string, {name, year}: iLetterboxdNotFound) {
+    return apiClient<iLetterboxd>("users/letterboxd/not-found/", locale, {method: "DELETE", body: JSON.stringify({name, year})});
+}
+
+/** The movies and the series with this title, by turns: the best results of both are first. */
+export function useLetterboxdSearch(query: string) {
+    const [search] = useDebounce(query.trim(), 300);
+    const {data, isLoading} = useApiQuery(
+        ["letterboxd-search", search],
+        async (locale, signal) => {
+            const lists = await Promise.all(MEDIA_TYPES.map((type) => apiClient<tListResponse<iMedia>>(`${type}/?search=${encodeURIComponent(search)}&page=1`, locale, {signal})));
+            const count = Math.max(...lists.map((list) => list.results.length));
+            return Array.from({length: count}, (_, i) => lists.flatMap((list) => list.results[i] ?? [])).flat();
+        },
+        !!search
+    );
+    return {results: search ? data ?? [] : [], isLoading};
 }

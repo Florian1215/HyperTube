@@ -113,7 +113,10 @@ def refresh_season(season, lang):
 
 
 def get_or_fetch_season(request, serie, season_number):
-    language = get_language_from_request(request)
+    return get_or_fetch_season_in(get_language_from_request(request), serie, season_number)
+
+
+def get_or_fetch_season_in(language, serie, season_number):
     season_data = {}
 
     try:

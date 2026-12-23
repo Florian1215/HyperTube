@@ -23,11 +23,14 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 
+from config.cache import is_released
 from config.errors import LETTERBOXD_FILE_INVALID, LETTERBOXD_FILE_TOO_LARGE, LETTERBOXD_USER_NOT_FOUND, MEDIA_NOT_FOUND
 from config.exceptions import ServiceUnavailable, external_service
 from medias.fetch import fetch_new_media
 from medias.models import Media
+from medias.progress import get_serie_progress
 from medias.services.tmdb import TMDBService
+from series.fetch import get_or_fetch_season_in
 from users.models import LetterboxdAccount, LetterboxdFilm, UserHistory, UserWatchlist
 
 # a film is often logged some days after it was watched, or with the date of the next day after midnight
@@ -43,6 +46,10 @@ IGNORED_DIRS = {'deleted', 'orphaned', '__macosx'}
 
 NAMESPACES = {'letterboxd': 'https://letterboxd.com', 'tmdb': 'https://themoviedb.org'}
 MATCH_LIFETIME = 30 * 24 * 3600
+# one request for each
+MAX_TITLES_READ = 3
+# with the same title, the year alone can be this wrong
+MAX_YEAR_GAP = 5
 
 
 @dataclass
@@ -50,11 +57,12 @@ class Log:
     date: date
     rewatch: bool = False
     id: str = ''
+    type: str = 'movies'
 
 
 # ------------------------------------------------------ RSS FEED ------------------------------------------------------
 def fetch_feed(username):
-    """The last logs of a member: [(tmdb_id, Log)]. The films only, their feed also has their lists."""
+    """The last logs of a member: [(tmdb_id, Log)]. Their feed also has their lists."""
     with external_service('Letterboxd', LETTERBOXD_USER_NOT_FOUND):
         response = requests.get(f'{settings.LETTERBOXD_URL}/{username}/rss/', timeout=15)
         response.raise_for_status()
@@ -64,14 +72,15 @@ def fetch_feed(username):
             raise ValueError('invalid feed') from exc
         logs = []
         for item in root.iter('item'):
-            tmdb_id = item.findtext('tmdb:movieId', namespaces=NAMESPACES)
+            movie_id = item.findtext('tmdb:movieId', namespaces=NAMESPACES)
+            tmdb_id = movie_id or item.findtext('tmdb:tvId', namespaces=NAMESPACES)
             watched_date = item.findtext('letterboxd:watchedDate', namespaces=NAMESPACES)
             if not tmdb_id or not watched_date:
                 continue
             rewatch = item.findtext('letterboxd:rewatch', namespaces=NAMESPACES) == 'Yes'
             # letterboxd-watch-1 becomes letterboxd-review-1 when a review is added to the log
             log_id = item.findtext('guid', default='').rsplit('-', 1)[-1]
-            logs.append((int(tmdb_id), Log(date.fromisoformat(watched_date), rewatch, log_id)))
+            logs.append((int(tmdb_id), Log(date.fromisoformat(watched_date), rewatch, log_id, 'movies' if movie_id else 'series')))
     return logs
 
 
@@ -84,21 +93,24 @@ def sync_feed(account, language='en'):
     films = {}
     feed = fetch_feed(account.username)
     for tmdb_id, log in feed:
-        films.setdefault(tmdb_id, []).append(log)
+        films.setdefault((log.type, tmdb_id), []).append(log)
     seen, waiting = set(account.seen_ids), set()
-    for tmdb_id, logs in films.items():
+    for (type, tmdb_id), logs in films.items():
         known = {log.id for log in logs} & seen
         linked = set(UserHistory.objects.filter(user=account.user, letterboxd_id__in=known).values_list('letterboxd_id', flat=True))
         # seen but not linked anymore: deleted on HyperTube
         logs = [log for log in logs if log.id not in seen or log.id in linked]
         if not logs:
             continue
-        if is_being_watched(account.user, tmdb_id):
+        if type == 'movies' and is_being_watched(account.user, tmdb_id):
             waiting.update(log.id for log in logs if log.id not in seen)
             continue
         try:
-            media = get_media(tmdb_id, language)
-            import_logs(account.user, media, logs)
+            media = get_media(type, tmdb_id, language)
+            if type == 'series':
+                import_series(account.user, media, max(log.date for log in logs), language)
+            else:
+                import_logs(account.user, media, logs)
             if any(log.id not in seen for log in logs):
                 # Letterboxd removes a film from the watchlist when it's logged
                 save_film(account, media, watched=True, in_watchlist=False)
@@ -189,7 +201,7 @@ def normalize(title):
     return re.sub(r'[\W_]+', '', ''.join(char for char in title if not unicodedata.combining(char))) or title
 
 
-def choose_movie(results, name, year):
+def choose_movie(results, name, year, max_gap=1):
     """The TMDB movie of a Letterboxd film: its title and year come from TMDB, but both can have changed since."""
     name = normalize(name)
     year = int(year) if year.isdigit() else None
@@ -199,7 +211,7 @@ def choose_movie(results, name, year):
         result_year = (result.get('release_date') or '')[:4]
         gap = abs(int(result_year) - year) if year and result_year else 0 if not year else 1
         ratio = 1 if name in titles else max(SequenceMatcher(None, name, title).ratio() for title in titles)
-        if gap > 1 or ratio < 1 and (ratio < 0.85 or gap):
+        if gap > max_gap or ratio < 1 and (ratio < 0.85 or gap):
             continue
         score = (ratio == 1, -gap, ratio, -index)
         if best is None or score > best[0]:
@@ -207,26 +219,63 @@ def choose_movie(results, name, year):
     return best and best[1]
 
 
+def has_title(result, name):
+    return normalize(name) in {normalize(result.get(field) or '') for field in ('title', 'original_title')}
+
+
+def find_other_match(tmdb, name, year):
+    """(type, tmdb_id) of what choose_movie doesn't find, from the surest to the least sure."""
+    movies = tmdb.search_movie_by_year(name, year)
+    # released this year somewhere, even when the main date of TMDB is years later
+    for movie in movies:
+        if has_title(movie, name):
+            return 'movies', movie['id']
+    # Letterboxd also has some series
+    series = [serie for serie in tmdb.search_medias('series', name)['results'] if has_title(serie, name)]
+    if serie_id := choose_movie(series, name, year):
+        return 'series', serie_id
+    # hidden from the searches by default
+    adult = [movie for movie in tmdb.search_movie_by_year(name, year, include_adult=True) if has_title(movie, name)]
+    if movie_id := choose_movie(adult, name, year):
+        return 'movies', movie_id
+    # found with the title of another country
+    for movie in movies[:MAX_TITLES_READ]:
+        if normalize(name) in {normalize(title) for title in tmdb.get_movie_titles(movie['id'])}:
+            return 'movies', movie['id']
+    # without its subtitle: "Fyre" for "FYRE: The Greatest Party That Never Happened"
+    subtitled = [movie for movie in movies if normalize(movie['title'].split(':')[0]) == normalize(name) and (movie.get('release_date') or '')[:4] == year]
+    if len(subtitled) == 1:
+        return 'movies', subtitled[0]['id']
+    same_title = [movie for movie in tmdb.search_movie_by_year(name, None) if has_title(movie, name)]
+    if movie_id := choose_movie(same_title, name, year, MAX_YEAR_GAP):
+        return 'movies', movie_id
+    if serie_id := choose_movie(series, name, year, MAX_YEAR_GAP):
+        return 'series', serie_id
+    return None
+
+
 def find_tmdb_id(name, year):
-    key = f'letterboxd:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
-    if tmdb_id := cache.get(key):
-        return tmdb_id
+    """(type, tmdb_id)"""
+    key = f'letterboxd:match:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
+    if match := cache.get(key):
+        return tuple(match)
     # the titles of Letterboxd are the English ones
     tmdb = TMDBService('en')
     with external_service('TMDB', MEDIA_NOT_FOUND.format(type='movies')):
         # the year of TMDB's search is a strict filter: without it when nothing matches
-        tmdb_id = choose_movie(tmdb.search_movie_by_year(name, year), name, year)
-        if tmdb_id is None and year:
-            tmdb_id = choose_movie(tmdb.search_movie_by_year(name, None), name, year)
-    if tmdb_id is None:
+        movie_id = choose_movie(tmdb.search_movie_by_year(name, year), name, year)
+        if movie_id is None and year:
+            movie_id = choose_movie(tmdb.search_movie_by_year(name, None), name, year)
+        match = ('movies', movie_id) if movie_id else find_other_match(tmdb, name, year) if year else None
+    if match is None:
         raise NotFound(MEDIA_NOT_FOUND.format(type='movies'))
-    cache.set(key, tmdb_id, MATCH_LIFETIME)
-    return tmdb_id
+    cache.set(key, match, MATCH_LIFETIME)
+    return match
 
 
-def get_media(tmdb_id, language):
+def get_media(type, tmdb_id, language):
     """The saved media as it is: an import of thousands of films must not refresh all of them."""
-    return Media.objects.filter(tmdb_id=tmdb_id, type='movies').first() or fetch_new_media(tmdb_id, 'movies', language)
+    return Media.objects.filter(tmdb_id=tmdb_id, type=type).first() or fetch_new_media(tmdb_id, type, language)
 
 
 def with_retries(function, *args):
@@ -244,11 +293,29 @@ def save_film(account, media, **fields):
     LetterboxdFilm.objects.update_or_create(account=account, media=media, defaults=fields)
 
 
+def get_film_key(film):
+    return f'{film["name"]} ({film["year"]})' if film['year'] else film['name']
+
+
 def import_film(account, film, language):
+    """The media of the film, None when the user ignored it."""
+    key = get_film_key(film)
+    match = account.matches[key] if key in account.matches else with_retries(find_tmdb_id, film['name'], film['year'])
+    if match is None:
+        return None
+    media = with_retries(get_media, *match, language)
+    import_media(account, media, film, language)
+    return media
+
+
+def import_media(account, media, film, language):
     user = account.user
-    media = with_retries(get_media, with_retries(find_tmdb_id, film['name'], film['year']), language)
     logs = [Log(date.fromisoformat(log['date']), log['rewatch']) for log in film['logs']]
-    if logs:
+    if media.type == 'series':
+        if logs or film['watched']:
+            last = max((log.date for log in logs), default=None)
+            import_series(user, media, last, language, date.fromisoformat(film['watched']) if film['watched'] else None)
+    elif logs:
         import_logs(user, media, logs, whole_diary=True)
     elif film['watched']:
         import_undated(user, media, date.fromisoformat(film['watched']))
@@ -256,7 +323,48 @@ def import_film(account, film, language):
         import_watchlist(user, media, date.fromisoformat(film['watchlist']))
     known = {'watched': bool(film['logs'] or film['watched']), 'in_watchlist': bool(film['watchlist'])}
     save_film(account, media, **{field: True for field, value in known.items() if value})
-    return media
+
+
+def import_chosen_media(account, media, film, status, dates, language):
+    """A film not found, with the media, the status ('log', 'watched' or 'watchlist') and the dates chosen by the user."""
+    today = timezone.localdate().isoformat()
+    dates = [day.isoformat() for day in dates]
+    logs = film['logs'] if status == 'log' else []
+    chosen = {'name': film['name'], 'year': film['year'], 'logs': [], 'watched': None, 'watchlist': None}
+    if status == 'watchlist':
+        chosen['watchlist'] = dates[0] if dates else today
+    elif dates:
+        # the views stay linked to the date of their log, for the next imports
+        keep_links = media.type == 'movies' and len(logs) == len(dates)
+        chosen['logs'] = logs if keep_links else [{'date': day, 'rewatch': False} for day in dates]
+    else:
+        chosen['watched'] = film['watched'] or today
+    import_media(account, media, chosen, language)
+    if media.type == 'movies':
+        for log, day in zip(chosen['logs'], dates):
+            if log['date'] != day:
+                view = noon(date.fromisoformat(day))
+                UserHistory.objects.filter(user=account.user, media=media, letterboxd_date=log['date']).update(watched_at=view, updated_at=view)
+
+
+def read_not_found(account):
+    """Only the names were kept by the first imports."""
+    films = []
+    for film in account.not_found:
+        if isinstance(film, str):
+            match = re.fullmatch(r'(.*) \((\d{4})\)', film)
+            film = {'name': match[1] if match else film, 'year': match[2] if match else '', 'logs': [], 'watched': None, 'watchlist': None}
+        films.append(film)
+    return films
+
+
+@transaction.atomic
+def remove_not_found(account, key, match):
+    """match: (type, tmdb_id), or None to ignore the film."""
+    account = LetterboxdAccount.objects.select_for_update().get(id=account.id)
+    account.not_found = [film for film in read_not_found(account) if get_film_key(film) != key]
+    account.matches[key] = match
+    account.save(update_fields=['not_found', 'matches', 'updated_at'])
 
 
 # -------------------------------------------------------- VIEWS -------------------------------------------------------
@@ -339,6 +447,36 @@ def import_undated(user, media, added):
         set_rewatches(user, media)
 
 
+def import_series(user, serie, day, language, added=None):
+    """Letterboxd logs a series as one film: its episodes released at that time are watched, once whatever the number of logs.
+    day: the one of the log, None for a series only marked as watched, on the day added."""
+    until = day or added
+    episodes = []
+    for number in range(1, (serie.number_of_seasons or 0) + 1):
+        try:
+            season = with_retries(get_or_fetch_season_in, language, serie, number)
+        except NotFound:
+            continue
+        episodes += [episode for episode in season.episodes.all() if is_released(episode.release_date)]
+    # all of them when it was seen before its release, in a festival
+    episodes = [episode for episode in episodes if episode.release_date <= until.isoformat()] or episodes
+    if not episodes:
+        raise NotFound(MEDIA_NOT_FOUND.format(type='series'))
+    with transaction.atomic():
+        lock(user)
+        views = UserHistory.objects.filter(user=user, episode__in=episodes)
+        watched = set(views.filter(complete=True).values_list('episode_id', flat=True))
+        started = {view.episode_id: view for view in views.filter(complete=False)}
+        for episode in episodes:
+            if episode.id in watched:
+                continue
+            view = started.get(episode.id) or UserHistory(user=user, media=serie, episode=episode)
+            view.complete, view.pourcent, view.watched_at = True, 100, day and noon(day)
+            save_view(view, noon(until))
+        if get_serie_progress(serie, user)['complete']:
+            UserWatchlist.objects.filter(user=user, media=serie, created_at__lte=noon(until) + timedelta(days=1)).delete()
+
+
 def set_rewatches(user, media):
     """An older view was imported: the next ones are rewatches."""
     views = UserHistory.objects.filter(user=user, media=media, complete=True)
@@ -349,7 +487,8 @@ def set_rewatches(user, media):
 
 def import_watchlist(user, media, added):
     # watched since it was added: removed from the watchlist of HyperTube, but not from the one of Letterboxd
-    if UserHistory.objects.filter(user=user, media=media, complete=True, updated_at__date__gte=added).exists():
+    if UserHistory.objects.filter(user=user, media=media, complete=True, updated_at__date__gte=added).exists() and (
+            media.type == 'movies' or get_serie_progress(media, user)['complete']):
         return
     _, created = UserWatchlist.objects.get_or_create(user=user, media=media)
     if created:

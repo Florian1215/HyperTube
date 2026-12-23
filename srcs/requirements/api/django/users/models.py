@@ -145,7 +145,10 @@ class LetterboxdAccount(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=IDLE)
     done = models.IntegerField(default=0)
     total = models.IntegerField(default=0)
+    # the films to find by the user, as they are in the export
     not_found = models.JSONField(default=list, blank=True)
+    # what the user chose for them, for the next imports: {'Name (year)': [type, tmdb_id], or null when it's ignored}
+    matches = models.JSONField(default=dict, blank=True)
     imported_at = models.DateTimeField(null=True, blank=True)
     # when every film watched and the whole watchlist of Letterboxd were read: before, a missing film can just be unknown
     watched_known_at = models.DateTimeField(null=True, blank=True)

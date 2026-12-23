@@ -1325,7 +1325,12 @@ They all need to be authenticated, and return the connected account: `{"username
 - `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
 - `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`. Before the import of the
   whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done
+- `POST /users/letterboxd/not-found/` `{"name", "year", "type", "id", "status", "dates"}`: imports the media chosen for a film not found, `status` is
+  `log`, `watched` or `watchlist`. `DELETE` `{"name", "year"}` ignores it. Both are kept for the next imports
 - `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist), 10 MB maximum
+
+The films are found on TMDB by title and year (`find_tmdb_id`). Letterboxd also has some series: the episodes already released at the
+date of the log are marked as watched, once whatever the number of logs.
 
 A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).
 

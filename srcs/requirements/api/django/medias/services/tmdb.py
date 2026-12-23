@@ -87,15 +87,30 @@ class TMDBService:
                 TMDBService.format_serie(media_data)
         return res
 
-    def search_movie_by_year(self, title, year):
+    def search_movie_by_year(self, title, year, include_adult=False):
+        """The year is the one of any release date of the movie: a festival, another country..."""
         response = requests.get(
             f'{settings.TMDB_BASE_URL}/search/movie',
             headers=self.headers,
-            params={'language': self.lang4, 'query': title, **({'year': year} if year else {})},
+            params={'language': self.lang4, 'query': title, 'include_adult': include_adult, **({'year': year} if year else {})},
             timeout=10,
         )
         response.raise_for_status()
         return response.json()['results']
+
+    def get_movie_titles(self, movie_id):
+        """Every title of a movie, in all the countries and languages."""
+        response = requests.get(
+            f'{settings.TMDB_BASE_URL}/movie/{movie_id}',
+            headers=self.headers,
+            params={'append_to_response': 'alternative_titles,translations'},
+            timeout=10,
+        )
+        response.raise_for_status()
+        res = response.json()
+        titles = [title['title'] for title in res['alternative_titles']['titles']]
+        titles += [translation['data'].get('title') for translation in res['translations']['translations']]
+        return [title for title in titles if title]
 
     def get_media(self, type, tmdb_id, get_credits=True):
         type = TMDBService.get_type(type)

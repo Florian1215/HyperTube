@@ -10,9 +10,11 @@ import TextButton from "@/components/ui/Button/TextButton";
 import SmallText from "@/components/ui/SmallText";
 import Input from "@/components/ui/Input";
 import IconButton from "@/components/ui/Button/IconButton";
-import {BookmarkIcon, EyeIcon, LetterboxdIcon, RightIcon} from "@/components/Icons";
+import {BookmarkIcon, CrossIcon, EyeIcon, LetterboxdIcon, RightIcon} from "@/components/Icons";
 import {iUser} from "@/types/user";
-import {connectLetterboxd, disconnectLetterboxd, getLetterboxdFilmUrl, getLetterboxdProfileUrl, iLetterboxd, iLetterboxdFilm, importLetterboxd,
+import LetterboxdMatchModal from "@/app/settings/LetterboxdMatchModal";
+import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, getNotFoundStatus, iLetterboxdNotFound, ignoreLetterboxdFilm,
+    getLetterboxdFilmUrl, getLetterboxdProfileUrl, iLetterboxd, iLetterboxdChoice, iLetterboxdFilm, importLetterboxd,
     LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY, setLetterboxdDifferenceDone,
     tLetterboxdDifference, useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
@@ -96,7 +98,10 @@ function Connected({user, account, saving, runAction}: {user: iUser, account: iL
     const {addNotification} = useNotification();
     const fileRef = useRef<HTMLInputElement>(null);
     const importing = account.status === "importing";
-    const {done = 0, total = 0, not_found: notFound = []} = account;
+    const {done = 0, total = 0, not_found: notFound = [], watched_count: watchedCount = 0, series_count: seriesCount = 0,
+        watchlist_count: watchlistCount = 0} = account;
+    const imported = account.imported && !importing;
+    const openFiles = () => !saving && fileRef.current?.click();
 
     const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files ?? []);
@@ -115,31 +120,41 @@ function Connected({user, account, saving, runAction}: {user: iUser, account: iL
             link: (chunks) => <a className="font-semibold hover:text-accent" href={getLetterboxdProfileUrl(account.username ?? "")} target="_blank" rel="noopener noreferrer">{chunks}</a>,
         })}</p>
         <input ref={fileRef} type="file" accept=".zip,.csv" multiple className="hidden" onChange={upload}/>
-        <Button className="w-full mt-3" onClick={importing || saving ? undefined : () => fileRef.current?.click()}>
+        {imported ? <div className="flex justify-center gap-8 w-full mt-3">
+            <Count label={t("watchedCount", {count: watchedCount})} count={watchedCount}/>
+            {seriesCount > 0 && <Count label={t("seriesCount", {count: seriesCount})} count={seriesCount}/>}
+            <Count label={t("watchlistCount")} count={watchlistCount}/>
+        </div> : <Button className="w-full mt-3" onClick={importing ? undefined : openFiles}>
             {importing ? t("importing", {done, total}) : t("import")}
-        </Button>
+        </Button>}
         {importing && <div className="w-full h-1 bg-gray/30 rounded-full overflow-hidden">
             <div className="h-full bg-accent transition-[width] duration-500" style={{width: `${total ? (done / total) * 100 : 0}%`}}/>
         </div>}
         {account.status === "error" && <SmallText className={`${TEXT_CLASS} text-red!`}>{t("importError")}</SmallText>}
-        {account.status === "idle" && account.imported_at && <SmallText className={TEXT_CLASS}>{t("imported", {count: total - notFound.length})}</SmallText>}
+        {account.status === "idle" && account.imported_at && !imported && <SmallText className={TEXT_CLASS}>{t("imported", {count: total - notFound.length})}</SmallText>}
         {/* on one line, wider than the column: it only wraps on mobile */}
         {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
             link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,
+            // the button is hidden after the import: a new export is sent from here
+            import: (chunks) => imported ? <button type="button" className="italic underline hover:text-dblack" onClick={openFiles}>{chunks}</button> : chunks,
         })}</SmallText>}
-        {!importing && notFound.length > 0 && <details className="w-full text-xs text-gray text-center">
-            <summary className="cursor-pointer hover:text-dblack">{t("notFound", {count: notFound.length})}</summary>
-            <ul className="mt-2 max-h-40 overflow-y-auto">{notFound.map((film, index) => <li key={index}>{film}</li>)}</ul>
-        </details>}
+        {!importing && <NotFound user={user} films={notFound}/>}
         {!importing && <Differences user={user}/>}
         <TextButton className="mt-2 text-red hover:text-red-hover" onClick={() => void runAction(disconnectLetterboxd)}>{t("disconnect")}</TextButton>
     </>);
 }
 
+function Count({label, count}: {label: string, count: number}) {
+    const locale = useLocale();
+
+    return (<p className="flex flex-col items-center text-xs text-gray">
+        <span className="text-2xl font-bold text-dblack">{count.toLocaleString(locale)}</span>{label}
+    </p>);
+}
+
 /** The movies watched or in the watchlist here, but not on Letterboxd: each one opens its page there. */
 function Differences({user}: {user: iUser}) {
     const t = useTranslations("settings.letterboxd");
-    const [open, setOpen] = useState(false);
     const {data: differences} = useLetterboxdDifferences(user.id);
     const {execute} = useApiMutation();
     const queryClient = useQueryClient();
@@ -157,21 +172,68 @@ function Differences({user}: {user: iUser}) {
 
     if (!rows.length)
         return null;
+    return (<FilmList title={t("differences", {count: rows.length})}>
+        {rows.map(({film, type}) => <li key={`${type}-${film.id}`} className="flex items-center">
+            <a className={ROW_CLASS} title={film.title} href={getLetterboxdFilmUrl(film.id)} target="_blank" rel="noopener noreferrer">
+                <span className="truncate font-semibold group-hover:text-accent">{film.title}</span>
+                <span className="shrink-0 text-xs text-gray">{t(type === "log" ? "notLogged" : "notInWatchlist")}</span>
+            </a>
+            <IconButton color="gray" className="shrink-0 pl-3 py-2" title={t(type === "log" ? "setLogged" : "setInWatchlist")} onClick={() => void setDone(film, type)}>
+                {type === "log" ? <EyeIcon size={20} color="current"/> : <BookmarkIcon size={20} color="current"/>}
+            </IconButton>
+        </li>)}
+    </FilmList>);
+}
+
+const ROW_CLASS = "group flex flex-1 items-center justify-between gap-3 min-w-0 py-2.5 text-left";
+
+/** A title that opens the list of films under it. */
+function FilmList({title, children}: {title: string, children: React.ReactNode}) {
+    const [open, setOpen] = useState(false);
+
     return (<div className="flex flex-col items-center gap-3 w-full mt-2">
         <button type="button" aria-expanded={open} className="flex items-center gap-2 text-sm font-semibold hover:text-accent" onClick={() => setOpen(!open)}>
-            {t("differences", {count: rows.length})}
+            {title}
             <span className={`transition-transform duration-200 ${open ? "rotate-90" : ""}`}><RightIcon size={10} color="current"/></span>
         </button>
-        {open && <ul className="w-full max-h-72 overflow-y-auto divide-y divide-gray/30 text-sm">
-            {rows.map(({film, type}) => <li key={`${type}-${film.id}`} className="flex items-center">
-                <a className="group flex flex-1 items-center justify-between gap-3 min-w-0 py-2.5" title={film.title} href={getLetterboxdFilmUrl(film.id)} target="_blank" rel="noopener noreferrer">
-                    <span className="truncate font-semibold group-hover:text-accent">{film.title}</span>
-                    <span className="shrink-0 text-xs text-gray">{t(type === "log" ? "notLogged" : "notInWatchlist")}</span>
-                </a>
-                <IconButton color="gray" className="shrink-0 pl-3 py-2" title={t(type === "log" ? "setLogged" : "setInWatchlist")} onClick={() => void setDone(film, type)}>
-                    {type === "log" ? <EyeIcon size={20} color="current"/> : <BookmarkIcon size={20} color="current"/>}
-                </IconButton>
-            </li>)}
-        </ul>}
+        {open && <ul className="w-full max-h-72 overflow-y-auto divide-y divide-gray/30 text-sm">{children}</ul>}
     </div>);
+}
+
+/** The films that the import didn't find: a click on one to search it, the cross to ignore it. */
+function NotFound({user, films}: {user: iUser, films: iLetterboxdNotFound[]}) {
+    const t = useTranslations("settings.letterboxd");
+    const [selected, setSelected] = useState<iLetterboxdNotFound | null>(null);
+    const {execute} = useApiMutation();
+    const queryClient = useQueryClient();
+    const locale = useLocale();
+
+    const update = async (request: (locale: string) => Promise<iLetterboxd>) => {
+        const data = await execute(request);
+        if (data)
+            queryClient.setQueryData([LETTERBOXD_KEY, user.id, locale], data);
+        return !!data;
+    };
+    const choose = async (film: iLetterboxdNotFound, choice: iLetterboxdChoice) => {
+        const saved = await update((locale) => chooseLetterboxdMedia(locale, film, choice));
+        if (saved)
+            // added to the history or to the watchlist: every other page is outdated
+            void queryClient.invalidateQueries({predicate: (query) => query.queryKey[0] !== LETTERBOXD_KEY});
+        return saved;
+    };
+
+    if (!films.length)
+        return null;
+    return (<>
+        <FilmList title={t("notFound", {count: films.length})}>
+            {films.map((film) => <li key={`${film.name}-${film.year}`} className="flex items-center">
+                <button type="button" className={ROW_CLASS} title={film.name} onClick={() => setSelected(film)}>
+                    <span className="truncate font-semibold group-hover:text-accent">{film.name} {film.year && <span className="font-light text-gray">{film.year}</span>}</span>
+                    <span className="shrink-0 text-xs text-gray">{t(`status.${getNotFoundStatus(film)}`)}</span>
+                </button>
+                <IconButton color="gray" className="shrink-0 pl-3 py-2" title={t("ignore")} onClick={() => void update((locale) => ignoreLetterboxdFilm(locale, film))}><CrossIcon size={20} color="current"/></IconButton>
+            </li>)}
+        </FilmList>
+        {selected && <LetterboxdMatchModal film={selected} saveAction={(choice) => choose(selected, choice)} closeAction={() => setSelected(null)}/>}
+    </>);
 }

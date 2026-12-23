@@ -5,7 +5,7 @@ from django.db import DataError
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from users.letterboxd import finish_import, import_film, sync_feed
+from users.letterboxd import finish_import, get_film_key, import_film, sync_feed
 from users.models import LetterboxdAccount
 
 logger = logging.getLogger(__name__)
@@ -38,11 +38,11 @@ def import_letterboxd_export(account_id, films, language, files=()):
         for done, film in enumerate(films, 1):
             try:
                 media = import_film(account, film, language)
-                if film['watchlist']:
+                if media and film['watchlist']:
                     watchlist.append(media.id)
             except (APIException, DataError) as exc:
-                logger.warning('Letterboxd film not imported: %s (%s): %s', film['name'], film['year'], exc)
-                not_found.append(f'{film["name"]} ({film["year"]})' if film['year'] else film['name'])
+                logger.warning('Letterboxd film not imported: %s: %s', get_film_key(film), exc)
+                not_found.append(film)
             # updated_at tells that the import is still running. Disconnected meanwhile: nothing more to import
             if not accounts.update(done=done, updated_at=timezone.now()):
                 return
