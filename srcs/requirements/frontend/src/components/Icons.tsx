@@ -329,3 +329,13 @@ export function TorrentListIcon({color="current", size=20, className=""}) {
         <circle cx="4" cy="18" r="1.2" fill={fullColor} stroke="none"/>
     </svg>);
 }
+
+/** The three dots of Letterboxd, in the colors of the brand */
+export function LetterboxdIcon({size=16, className=""}) {
+    return (<svg className={className} width={size * 380 / 140} height={size} viewBox="0 0 380 140" aria-hidden={true} xmlns="http://www.w3.org/2000/svg">
+        <circle cx="70" cy="70" r="70" fill="#FF8000"/>
+        <circle cx="190" cy="70" r="70" fill="#00E054"/>
+        <circle cx="310" cy="70" r="70" fill="#40BCF4"/>
+        <path d="M130 33.94a70 70 0 0 1 0 72.12a70 70 0 0 1 0-72.12ZM250 33.94a70 70 0 0 1 0 72.12a70 70 0 0 1 0-72.12Z" fill="#FFFFFF"/>
+    </svg>);
+}

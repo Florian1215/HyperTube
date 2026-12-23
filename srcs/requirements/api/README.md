@@ -1323,6 +1323,8 @@ They all need to be authenticated, and return the connected account: `{"username
 - `GET /users/letterboxd/`: the account and the progress of the import (`status`: `idle`, `importing` or `error`, `done`, `total`, `not_found`)
 - `PUT /users/letterboxd/` `{"username"}`: connects a Letterboxd account. Its public RSS feed (the last logs) is read now, then every 15 minutes
 - `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
+- `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`. Before the import of the
+  whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done
 - `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist), 10 MB maximum
 
 A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).

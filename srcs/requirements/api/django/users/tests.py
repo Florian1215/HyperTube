@@ -141,16 +141,16 @@ class LetterboxdTests(TestCase):
 
     @patch('users.letterboxd.find_tmdb_id', return_value=550)
     def test_watched_and_watchlist(self, _):
-        import_film(self.user, self.film(watched='2024-01-01'), 'en')
-        import_film(self.user, self.film(watched='2024-01-01'), 'en')
+        import_film(self.account, self.film(watched='2024-01-01'), 'en')
+        import_film(self.account, self.film(watched='2024-01-01'), 'en')
         [view] = self.views()
         self.assertEqual((view.complete, view.watched_at, view.updated_at.date()), (True, None, date(2024, 1, 1)))
         # watched since it was added to the watchlist, then added again to be rewatched
-        import_film(self.user, self.film(watchlist='2023-01-01'), 'en')
+        import_film(self.account, self.film(watchlist='2023-01-01'), 'en')
         self.assertFalse(UserWatchlist.objects.exists())
-        import_film(self.user, self.film(watchlist='2025-01-01'), 'en')
+        import_film(self.account, self.film(watchlist='2025-01-01'), 'en')
         self.assertEqual(UserWatchlist.objects.get().created_at.date(), date(2025, 1, 1))
-        import_film(self.user, self.film(logs=[{'date': '2025-02-01', 'rewatch': True}]), 'en')
+        import_film(self.account, self.film(logs=[{'date': '2025-02-01', 'rewatch': True}]), 'en')
         self.assertFalse(UserWatchlist.objects.exists())
 
     def upload(self, *files):
@@ -199,6 +199,54 @@ class LetterboxdTests(TestCase):
         self.assertEqual(choose_movie(results[:2], 'Alien', '1979'), 2)
         self.assertIsNone(choose_movie(results, 'Alien', '2003'))
         self.assertEqual(choose_movie([movie(4, 'Amelie', '2001-04-25')], 'Amélie', '2001'), 4)
+
+    # differences
+
+    def differences(self, **done):
+        url = '/api/v1/users/letterboxd/differences/'
+        data = (self.client.post(url, done, format='json') if done else self.client.get(url)).data
+        return [film['id'] for film in data['to_log']], [film['id'] for film in data['to_watchlist']]
+
+    def import_export(self, *films, files=('diary', 'watched', 'watchlist')):
+        ids = {'Fight Club': 550, 'Alien': 348}
+        with patch('users.letterboxd.find_tmdb_id', side_effect=lambda name, year: ids[name]):
+            import_letterboxd_export(self.account.id, films, 'en', files)
+
+    def test_differences_before_an_import(self):
+        """Only what was watched since the connection can be compared."""
+        UserWatchlist.objects.create(user=self.user, media=create_movie(348, 'Alien', '1979'))
+        self.watch(at(1))
+        self.assertEqual(self.differences(), ([], []))
+        self.watch(timezone.now())
+        self.assertEqual(self.differences(), ([550], []))
+        self.sync([(550, Log(timezone.now().date(), id='1'))])
+        self.assertEqual(self.differences(), ([], []))
+
+    def test_differences(self):
+        alien = create_movie(348, 'Alien', '1979')
+        UserWatchlist.objects.create(user=self.user, media=alien)
+        self.watch(None)
+        self.import_export()
+        self.assertEqual(self.differences(), ([550], [348]))
+        # both on Letterboxd now, the film watched has no log there
+        self.import_export(self.film(watched='2024-01-01'), self.film(name='Alien', year='1979', watchlist='2024-01-01'))
+        self.assertEqual(self.differences(), ([], []))
+        # removed from the watchlist of Letterboxd, then the other files alone say nothing about it
+        self.import_export()
+        self.assertEqual(self.differences(), ([], [348]))
+        self.import_export(files=('diary',))
+        self.assertEqual(self.differences(), ([], [348]))
+
+    def test_differences_done(self):
+        UserWatchlist.objects.create(user=self.user, media=create_movie(348, 'Alien', '1979'))
+        self.watch(at(1))
+        self.import_export()
+        self.assertEqual(self.differences(id=550, type='log'), ([], [348]))
+        self.assertEqual(self.differences(id=348, type='watchlist'), ([], []))
+        # watched again
+        self.watch(timezone.now())
+        self.assertEqual(self.differences(), ([550], []))
+        self.assertEqual(self.client.post('/api/v1/users/letterboxd/differences/', {'id': 1, 'type': 'log'}, format='json').status_code, 404)
 
     # account
 

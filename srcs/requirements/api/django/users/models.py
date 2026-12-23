@@ -147,11 +147,32 @@ class LetterboxdAccount(models.Model):
     total = models.IntegerField(default=0)
     not_found = models.JSONField(default=list, blank=True)
     imported_at = models.DateTimeField(null=True, blank=True)
+    # when every film watched and the whole watchlist of Letterboxd were read: before, a missing film can just be unknown
+    watched_known_at = models.DateTimeField(null=True, blank=True)
+    watchlist_known_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f'{self.user} - {self.username}'
+
+
+class LetterboxdFilm(models.Model):
+    """What is known of a film on the Letterboxd account, to compare it with HyperTube."""
+    account = models.ForeignKey(LetterboxdAccount, on_delete=models.CASCADE, related_name='films')
+    media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='letterboxd_films')
+    watched = models.BooleanField(default=False)
+    in_watchlist = models.BooleanField(default=False)
+    # the views until this date don't have to be logged: marked as done by the user
+    log_done_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['account', 'media'], name='unique_letterboxd_film')
+        ]
+
+    def __str__(self):
+        return f'{self.account} - {self.media}'
 
 
 class TvLogin(models.Model):

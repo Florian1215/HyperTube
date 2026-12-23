@@ -28,7 +28,7 @@ from config.exceptions import ServiceUnavailable, external_service
 from medias.fetch import fetch_new_media
 from medias.models import Media
 from medias.services.tmdb import TMDBService
-from users.models import LetterboxdAccount, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdFilm, UserHistory, UserWatchlist
 
 # a film is often logged some days after it was watched, or with the date of the next day after midnight
 SAME_VIEW_DAYS = 3
@@ -97,7 +97,11 @@ def sync_feed(account, language='en'):
             waiting.update(log.id for log in logs if log.id not in seen)
             continue
         try:
-            import_logs(account.user, get_media(tmdb_id, language), logs)
+            media = get_media(tmdb_id, language)
+            import_logs(account.user, media, logs)
+            if any(log.id not in seen for log in logs):
+                # Letterboxd removes a film from the watchlist when it's logged
+                save_film(account, media, watched=True, in_watchlist=False)
         except APIException:
             # tried again at the next sync
             waiting.update(log.id for log in logs if log.id not in seen)
@@ -159,7 +163,8 @@ def parse_date(value):
 
 
 def parse_export(files):
-    """[{name, year, logs, watched, watchlist}], one per film. The dates are strings: it's sent to the worker."""
+    """[{name, year, logs, watched, watchlist}], one per film, and the names of the files that were sent.
+    The dates are strings: it's sent to the worker."""
     films = {}
 
     def get_film(row):
@@ -175,7 +180,7 @@ def parse_export(files):
         if name in contents:
             for row in read_csv(contents[name], ('Date', 'Name', 'Year')):
                 get_film(row)[name] = parse_date(row['Date']) or date.today().isoformat()
-    return [film for film in films.values() if film['name']]
+    return [film for film in films.values() if film['name']], sorted(contents)
 
 
 def normalize(title):
@@ -235,7 +240,12 @@ def with_retries(function, *args):
             time.sleep(delay)
 
 
-def import_film(user, film, language):
+def save_film(account, media, **fields):
+    LetterboxdFilm.objects.update_or_create(account=account, media=media, defaults=fields)
+
+
+def import_film(account, film, language):
+    user = account.user
     media = with_retries(get_media, with_retries(find_tmdb_id, film['name'], film['year']), language)
     logs = [Log(date.fromisoformat(log['date']), log['rewatch']) for log in film['logs']]
     if logs:
@@ -244,6 +254,9 @@ def import_film(user, film, language):
         import_undated(user, media, date.fromisoformat(film['watched']))
     if film['watchlist']:
         import_watchlist(user, media, date.fromisoformat(film['watchlist']))
+    known = {'watched': bool(film['logs'] or film['watched']), 'in_watchlist': bool(film['watchlist'])}
+    save_film(account, media, **{field: True for field, value in known.items() if value})
+    return media
 
 
 # -------------------------------------------------------- VIEWS -------------------------------------------------------
@@ -341,3 +354,38 @@ def import_watchlist(user, media, added):
     _, created = UserWatchlist.objects.get_or_create(user=user, media=media)
     if created:
         UserWatchlist.objects.filter(user=user, media=media).update(created_at=noon(added))
+
+
+# ----------------------------------------------------- DIFFERENCES ----------------------------------------------------
+def finish_import(account, files, watchlist):
+    """watchlist: the ids of the medias of the imported one. The other films were removed from it on Letterboxd."""
+    now = timezone.now()
+    if {'diary', 'watched'} <= set(files):
+        account.watched_known_at = now
+    if 'watchlist' in files:
+        account.films.filter(in_watchlist=True).exclude(media__in=watchlist).update(in_watchlist=False)
+        account.watchlist_known_at = now
+    LetterboxdAccount.objects.filter(id=account.id).update(watched_known_at=account.watched_known_at,
+                                                           watchlist_known_at=account.watchlist_known_at)
+
+
+def get_differences(account):
+    """The movies of HyperTube missing on Letterboxd: (the views to log, the medias to add to the watchlist)."""
+    films = {film.media_id: film for film in account.films.all()}
+    views = UserHistory.objects.filter(user=account.user, media__type='movies', complete=True, letterboxd_date__isnull=True)
+    if account.watched_known_at is None:
+        # only the new logs are known, from the feed
+        views = views.filter(watched_at__gte=account.created_at)
+    to_log = {}
+    for view in views.select_related('media').prefetch_related('media__languages').order_by('-updated_at'):
+        film = films.get(view.media_id)
+        if film and (film.watched and view.watched_at is None or film.log_done_at and view.updated_at <= film.log_done_at):
+            continue
+        to_log.setdefault(view.media_id, view)
+    to_watchlist = []
+    if account.watchlist_known_at:
+        items = UserWatchlist.objects.filter(user=account.user, media__type='movies').order_by('-created_at')
+        in_watchlist = {media_id for media_id, film in films.items() if film.in_watchlist}
+        to_watchlist = [item.media for item in items.select_related('media').prefetch_related('media__languages')
+                        if item.media_id not in in_watchlist]
+    return list(to_log.values()), to_watchlist

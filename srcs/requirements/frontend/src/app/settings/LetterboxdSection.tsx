@@ -9,9 +9,12 @@ import Button from "@/components/ui/Button/Button";
 import TextButton from "@/components/ui/Button/TextButton";
 import SmallText from "@/components/ui/SmallText";
 import Input from "@/components/ui/Input";
+import IconButton from "@/components/ui/Button/IconButton";
+import {BookmarkIcon, EyeIcon, LetterboxdIcon, RightIcon} from "@/components/Icons";
 import {iUser} from "@/types/user";
-import {connectLetterboxd, disconnectLetterboxd, getLetterboxdProfileUrl, iLetterboxd, importLetterboxd, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB,
-    LETTERBOXD_KEY, useLetterboxd} from "@/services/letterboxd.service";
+import {connectLetterboxd, disconnectLetterboxd, getLetterboxdFilmUrl, getLetterboxdProfileUrl, iLetterboxd, iLetterboxdFilm, importLetterboxd,
+    LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY, setLetterboxdDifferenceDone,
+    tLetterboxdDifference, useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
 const IMPORT_REFRESH_DELAY = 2000;
 // the first sync, right after the connection, is done in the background
@@ -19,7 +22,6 @@ const SYNC_REFRESH_DELAY = 5000;
 const TEXT_CLASS = "text-[0.6875rem]! sm:text-xs!";
 
 export default function LetterboxdSection({user}: {user: iUser}) {
-    const t = useTranslations("settings.letterboxd");
     const {data: account, refetch} = useLetterboxd(user.id);
     const {execute} = useApiMutation();
     const queryClient = useQueryClient();
@@ -51,6 +53,7 @@ export default function LetterboxdSection({user}: {user: iUser}) {
             queryClient.setQueryData([LETTERBOXD_KEY, user.id, locale], data);
             // the button to log a movie depends on the account
             void queryClient.invalidateQueries({queryKey: ["media"]});
+            void queryClient.invalidateQueries({queryKey: [LETTERBOXD_DIFFERENCES_KEY]});
         }
         setSaving(false);
     };
@@ -58,11 +61,10 @@ export default function LetterboxdSection({user}: {user: iUser}) {
     if (!account)
         return null;
     return (<div className="flex flex-col gap-3 items-center w-full">
-        <p className="uppercase font-bold">Letterboxd</p>
+        <p className="flex items-center gap-2 uppercase font-bold"><LetterboxdIcon/>Letterboxd</p>
         {account.username ?
-            <Connected account={account} saving={saving} runAction={run}/> :
+            <Connected user={user} account={account} saving={saving} runAction={run}/> :
             <Connect saving={saving} connectAction={(username) => void run((locale) => connectLetterboxd(locale, username))}/>}
-        {!account.username && <SmallText className={TEXT_CLASS}>{t("description")}</SmallText>}
     </div>);
 }
 
@@ -89,7 +91,7 @@ function Connect({saving, connectAction}: {saving: boolean, connectAction: (user
     </div>);
 }
 
-function Connected({account, saving, runAction}: {account: iLetterboxd, saving: boolean, runAction: (request: (locale: string) => Promise<iLetterboxd>) => Promise<void>}) {
+function Connected({user, account, saving, runAction}: {user: iUser, account: iLetterboxd, saving: boolean, runAction: (request: (locale: string) => Promise<iLetterboxd>) => Promise<void>}) {
     const t = useTranslations("settings.letterboxd");
     const {addNotification} = useNotification();
     const fileRef = useRef<HTMLInputElement>(null);
@@ -112,7 +114,6 @@ function Connected({account, saving, runAction}: {account: iLetterboxd, saving: 
             username: account.username ?? "",
             link: (chunks) => <a className="font-semibold hover:text-accent" href={getLetterboxdProfileUrl(account.username ?? "")} target="_blank" rel="noopener noreferrer">{chunks}</a>,
         })}</p>
-        <SmallText className={TEXT_CLASS}>{t("syncDescription")}</SmallText>
         <input ref={fileRef} type="file" accept=".zip,.csv" multiple className="hidden" onChange={upload}/>
         <Button className="w-full mt-3" onClick={importing || saving ? undefined : () => fileRef.current?.click()}>
             {importing ? t("importing", {done, total}) : t("import")}
@@ -122,13 +123,55 @@ function Connected({account, saving, runAction}: {account: iLetterboxd, saving: 
         </div>}
         {account.status === "error" && <SmallText className={`${TEXT_CLASS} text-red!`}>{t("importError")}</SmallText>}
         {account.status === "idle" && account.imported_at && <SmallText className={TEXT_CLASS}>{t("imported", {count: total - notFound.length})}</SmallText>}
-        {!importing && <SmallText className={TEXT_CLASS}>{t.rich("importDescription", {
+        {/* on one line, wider than the column: it only wraps on mobile */}
+        {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
             link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,
         })}</SmallText>}
         {!importing && notFound.length > 0 && <details className="w-full text-xs text-gray text-center">
             <summary className="cursor-pointer hover:text-dblack">{t("notFound", {count: notFound.length})}</summary>
             <ul className="mt-2 max-h-40 overflow-y-auto">{notFound.map((film, index) => <li key={index}>{film}</li>)}</ul>
         </details>}
+        {!importing && <Differences user={user}/>}
         <TextButton className="mt-2 text-red hover:text-red-hover" onClick={() => void runAction(disconnectLetterboxd)}>{t("disconnect")}</TextButton>
     </>);
+}
+
+/** The movies watched or in the watchlist here, but not on Letterboxd: each one opens its page there. */
+function Differences({user}: {user: iUser}) {
+    const t = useTranslations("settings.letterboxd");
+    const [open, setOpen] = useState(false);
+    const {data: differences} = useLetterboxdDifferences(user.id);
+    const {execute} = useApiMutation();
+    const queryClient = useQueryClient();
+    const locale = useLocale();
+    const rows: {film: iLetterboxdFilm, type: tLetterboxdDifference}[] = [
+        ...(differences?.to_log ?? []).map((film) => ({film, type: "log" as const})),
+        ...(differences?.to_watchlist ?? []).map((film) => ({film, type: "watchlist" as const})),
+    ];
+
+    const setDone = async (film: iLetterboxdFilm, type: tLetterboxdDifference) => {
+        const data = await execute((locale) => setLetterboxdDifferenceDone(locale, film.id, type));
+        if (data)
+            queryClient.setQueryData([LETTERBOXD_DIFFERENCES_KEY, user.id, locale], data);
+    };
+
+    if (!rows.length)
+        return null;
+    return (<div className="flex flex-col items-center gap-3 w-full mt-2">
+        <button type="button" aria-expanded={open} className="flex items-center gap-2 text-sm font-semibold hover:text-accent" onClick={() => setOpen(!open)}>
+            {t("differences", {count: rows.length})}
+            <span className={`transition-transform duration-200 ${open ? "rotate-90" : ""}`}><RightIcon size={10} color="current"/></span>
+        </button>
+        {open && <ul className="w-full max-h-72 overflow-y-auto divide-y divide-gray/30 text-sm">
+            {rows.map(({film, type}) => <li key={`${type}-${film.id}`} className="flex items-center">
+                <a className="group flex flex-1 items-center justify-between gap-3 min-w-0 py-2.5" title={film.title} href={getLetterboxdFilmUrl(film.id)} target="_blank" rel="noopener noreferrer">
+                    <span className="truncate font-semibold group-hover:text-accent">{film.title}</span>
+                    <span className="shrink-0 text-xs text-gray">{t(type === "log" ? "notLogged" : "notInWatchlist")}</span>
+                </a>
+                <IconButton color="gray" className="shrink-0 pl-3 py-2" title={t(type === "log" ? "setLogged" : "setInWatchlist")} onClick={() => void setDone(film, type)}>
+                    {type === "log" ? <EyeIcon size={20} color="current"/> : <BookmarkIcon size={20} color="current"/>}
+                </IconButton>
+            </li>)}
+        </ul>}
+    </div>);
 }

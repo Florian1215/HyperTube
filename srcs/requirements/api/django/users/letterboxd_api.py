@@ -6,13 +6,15 @@ from django.utils import timezone
 from django.utils.translation import get_language_from_request
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
+from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.errors import LETTERBOXD_FILE_INVALID, LETTERBOXD_IMPORTING, LETTERBOXD_NOT_CONNECTED, LETTERBOXD_USERNAME_INVALID
-from users.letterboxd import fetch_feed, parse_export
+from medias.models import Media
+from users.letterboxd import fetch_feed, get_differences, parse_export, save_film
 from users.models import LetterboxdAccount
 from users.tasks import import_letterboxd_export, sync_letterboxd_account
 
@@ -32,6 +34,11 @@ class LetterboxdSerializer(serializers.ModelSerializer):
         if obj.status == LetterboxdAccount.IMPORTING and obj.updated_at < timezone.now() - IMPORT_TIMEOUT:
             return LetterboxdAccount.ERROR
         return obj.status
+
+
+class LetterboxdDoneSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    type = serializers.ChoiceField(choices=['log', 'watchlist'])
 
 
 def get_account_data(user):
@@ -61,7 +68,9 @@ class LetterboxdApiView(APIView):
         account, created = LetterboxdAccount.objects.get_or_create(user=request.user, defaults={'username': username})
         if not created and account.username != username:
             account.username, account.seen_ids = username, []
-            account.save(update_fields=['username', 'seen_ids', 'updated_at'])
+            account.watched_known_at = account.watchlist_known_at = None
+            account.films.all().delete()
+            account.save(update_fields=['username', 'seen_ids', 'watched_known_at', 'watchlist_known_at', 'updated_at'])
         sync_letterboxd_account.delay(account.id, get_language_from_request(request))
         return Response(get_account_data(request.user))
 
@@ -80,12 +89,49 @@ class LetterboxdImportApiView(APIView):
         account = accounts.first()
         if account is None:
             raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
-        films = parse_export(request.FILES.getlist('file'))
+        films, files = parse_export(request.FILES.getlist('file'))
         if not films:
             raise ValidationError({'detail': LETTERBOXD_FILE_INVALID})
         now = timezone.now()
         running = Q(status=LetterboxdAccount.IMPORTING, updated_at__gte=now - IMPORT_TIMEOUT)
         if not accounts.exclude(running).update(status=LetterboxdAccount.IMPORTING, done=0, total=len(films), not_found=[], updated_at=now):
             raise ValidationError({'detail': LETTERBOXD_IMPORTING})
-        import_letterboxd_export.delay(account.id, films, get_language_from_request(request))
+        import_letterboxd_export.delay(account.id, films, get_language_from_request(request), files)
         return Response(get_account_data(request.user))
+
+
+def get_differences_data(account, language):
+    if account is None:
+        return {'to_log': [], 'to_watchlist': []}
+
+    def get_film(media, **fields):
+        titles = {media_lang.lang: media_lang.title for media_lang in media.languages.all()}
+        return {'id': media.tmdb_id, 'title': titles.get(language) or media.original_title, 'year': media.year, **fields}
+
+    to_log, to_watchlist = get_differences(account)
+    return {'to_log': [get_film(view.media, watched_at=view.watched_at) for view in to_log],
+            'to_watchlist': [get_film(media) for media in to_watchlist]}
+
+
+class LetterboxdDifferencesApiView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_account(self):
+        return LetterboxdAccount.objects.filter(user=self.request.user).first()
+
+    def get(self, request):
+        return Response(get_differences_data(self.get_account(), get_language_from_request(request)))
+
+    def post(self, request):
+        """Marks a film as done on Letterboxd, without waiting for the next sync or import."""
+        account = self.get_account()
+        if account is None:
+            raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
+        serializer = LetterboxdDoneSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        media = get_object_or_404(Media, type='movies', tmdb_id=serializer.validated_data['id'])
+        if serializer.validated_data['type'] == 'log':
+            save_film(account, media, log_done_at=timezone.now())
+        else:
+            save_film(account, media, in_watchlist=True)
+        return Response(get_differences_data(account, get_language_from_request(request)))

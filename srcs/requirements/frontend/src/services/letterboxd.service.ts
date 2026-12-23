@@ -11,13 +11,33 @@ export interface iLetterboxd {
     imported_at?: string | null
 }
 
+export interface iLetterboxdFilm {
+    id: number
+    title: string
+    year: string
+}
+
+/** The movies of HyperTube missing on Letterboxd. */
+export interface iLetterboxdDifferences {
+    to_log: iLetterboxdFilm[]
+    to_watchlist: iLetterboxdFilm[]
+}
+
+export type tLetterboxdDifference = "log" | "watchlist";
+
 export const LETTERBOXD_KEY = "letterboxd";
-export const LETTERBOXD_EXPORT_URL = "https://letterboxd.com/settings/data/";
+export const LETTERBOXD_DIFFERENCES_KEY = "letterboxd-differences";
+/** Downloads the .zip directly, after the sign in page when needed. */
+export const LETTERBOXD_EXPORT_URL = "https://letterboxd.com/data/export/";
 export const LETTERBOXD_FILE_MAX_SIZE_MB = 10;
 
 /** Letterboxd redirects the TMDB id to the page of the film. */
+export function getLetterboxdFilmUrl(movieId: string | number) {
+    return `https://letterboxd.com/tmdb/${movieId}/`;
+}
+
 export function openLetterboxd(movieId: string | number) {
-    window.open(`https://letterboxd.com/tmdb/${movieId}/`, "_blank", "noopener,noreferrer");
+    window.open(getLetterboxdFilmUrl(movieId), "_blank", "noopener,noreferrer");
 }
 
 export function getLetterboxdProfileUrl(username: string) {
@@ -45,4 +65,18 @@ export function importLetterboxd(locale: string, files: File[]) {
 
     files.forEach((file) => data.append("file", file));
     return apiClient<iLetterboxd>("users/letterboxd/import/", locale, {method: "POST", body: data});
+}
+
+export function useLetterboxdDifferences(userId: number) {
+    return useApiQuery(
+        [LETTERBOXD_DIFFERENCES_KEY, userId],
+        (locale, signal) => apiClient<iLetterboxdDifferences>("users/letterboxd/differences/", locale, {signal}),
+        true,
+        // always outdated: read again when the user comes back from Letterboxd
+        0
+    );
+}
+
+export function setLetterboxdDifferenceDone(locale: string, movieId: number, type: tLetterboxdDifference) {
+    return apiClient<iLetterboxdDifferences>("users/letterboxd/differences/", locale, {method: "POST", body: JSON.stringify({id: movieId, type})});
 }
