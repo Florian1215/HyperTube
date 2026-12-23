@@ -167,8 +167,13 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
         results: current.results.map((item) => sameMedia(item) ? {...item, ...newProgress} : item),
     });
     queryClient.setQueriesData<iMediaDetails>({queryKey: ["media", media.type, mediaId]}, (current) => current && {...current, ...newProgress});
-    if (newProgress.complete !== media.complete)
+    if (!progress || newProgress.complete !== media.complete)
         void queryClient.invalidateQueries({queryKey: ["media", media.type, mediaId]});
+    if (!progress) {
+        // only the last view is deleted: the media may still be watched thanks to a previous one
+        void queryClient.invalidateQueries({queryKey: ["medias", media.type]});
+        void queryClient.invalidateQueries({queryKey: ["person"], predicate: (query) => query.queryKey[2] === "medias"});
+    }
     if (media.type === "series")
         return;
 

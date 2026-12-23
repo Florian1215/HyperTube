@@ -96,9 +96,9 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
                 raise ValidationError()
             obj, _ = UserHistory.objects.get_or_create(**args, complete=False)
         else:
-            try:
-                obj = UserHistory.objects.get(**args)
-            except UserHistory.DoesNotExist:
+            # a media watched several times has one entry per view: the last one is the one displayed (MediaProgressMixin)
+            obj = UserHistory.objects.filter(**args).order_by('-updated_at').first()
+            if obj is None:
                 raise NotFound(PROGRESS_NOT_FOUND)
         return obj
 

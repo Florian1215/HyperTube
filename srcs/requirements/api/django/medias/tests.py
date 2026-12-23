@@ -3,9 +3,12 @@ from unittest.mock import patch
 import requests
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from redis.exceptions import RedisError
+from rest_framework.test import APIClient
 
 from medias.models import Media
+from users.models import User, UserHistory
 
 
 def movie(id, **fields):
@@ -65,3 +68,31 @@ class SearchTests(TestCase):
     def test_redis_down(self):
         with patch('medias.fetch.cache.get_many', side_effect=RedisError), patch('medias.fetch.cache.set', side_effect=RedisError):
             self.assertEqual(self.search(movie(1), movie(2), runtimes={1: 110, 2: 7}), ([1], [1, 2]))
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
+class DeleteProgressTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('user', password='x')
+        self.media = Media.objects.create(type='movies', tmdb_id=1, original_title='Movie', year='2025', release_date='2025-12-31', rating=8,
+                                          vote_count=8, status='Released', original_language='en', runtime=110, fetched_at=timezone.now(),
+                                          collection_id=0)
+        self.media.languages.create(lang='en', title='Movie', summary='')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def delete(self):
+        return self.client.delete('/api/v1/movies/1/progress/').status_code
+
+    def test_progress_of_a_movie_already_watched(self):
+        watched = UserHistory.objects.create(user=self.user, media=self.media, complete=True, pourcent=100, watched_at=timezone.now())
+        UserHistory.objects.create(user=self.user, media=self.media, progress=600, pourcent=10)
+        self.assertEqual(self.delete(), 204)
+        self.assertEqual(list(UserHistory.objects.all()), [watched])
+
+    def test_views_are_deleted_from_the_last_one(self):
+        first, _ = [UserHistory.objects.create(user=self.user, media=self.media, complete=True, pourcent=100) for _ in range(2)]
+        self.assertEqual(self.delete(), 204)
+        self.assertEqual(list(UserHistory.objects.all()), [first])
+        self.assertEqual(self.delete(), 204)
+        self.assertEqual(self.delete(), 404)
