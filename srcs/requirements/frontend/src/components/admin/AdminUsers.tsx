@@ -1,6 +1,7 @@
 import React, {useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {useAdminUsers} from "@/services/admin.service";
+import {getLetterboxdProfileUrl} from "@/services/letterboxd.service";
 import {iAdminUser} from "@/types/admin";
 import computeTotalPage from "@/utils/computeTotalPage";
 import formatRelativeDate from "@/utils/formatRelativeDate";
@@ -35,6 +36,9 @@ function UserRow({user}: {user: iAdminUser}) {
             <div className="flex flex-col gap-1">
                 <UserCell user={user}/>
                 {user.email && <p className="text-xs text-gray">{user.email}</p>}
+                {user.letterboxd_username && <p className="text-xs text-gray">
+                    Letterboxd : <a className="font-semibold hover:text-accent" href={getLetterboxdProfileUrl(user.letterboxd_username)} target="_blank" rel="noopener noreferrer">{user.letterboxd_username}</a>
+                </p>}
                 <div className="flex flex-wrap gap-x-2 gap-y-1 items-center">
                     {user.is_admin && <span className="text-xs uppercase text-gray">{t("admin")}</span>}
                     {user.can_feature && !user.is_admin && <span className="text-xs uppercase text-gray">{t("canFeature")}</span>}

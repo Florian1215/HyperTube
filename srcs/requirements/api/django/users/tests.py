@@ -212,6 +212,13 @@ class LetterboxdTests(TestCase):
         self.assertIsNone(self.client.delete('/api/v1/users/letterboxd/').data['username'])
         self.assertEqual(self.upload(SimpleUploadedFile('a.zip', b''))[0].status_code, 400)
 
+    def test_profile_in_the_admin_users(self):
+        User.objects.create_superuser('admin', password='x')
+        self.assertEqual(self.client.get('/api/v1/admin-panel/users/').status_code, 403)
+        self.client.force_authenticate(User.objects.get(username='admin'))
+        users = self.client.get('/api/v1/admin-panel/users/').data['results']
+        self.assertEqual({user['username']: user['letterboxd_username'] for user in users}, {'user': 'user', 'admin': None})
+
     def test_to_log(self):
         def to_log():
             return self.client.get('/api/v1/movies/550/').data['to_log_on_letterboxd']

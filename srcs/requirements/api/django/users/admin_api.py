@@ -224,11 +224,12 @@ class AdminUserSerializer(UserSerializer):
     followers_count = serializers.IntegerField()
     downloads_count = serializers.IntegerField()
     last_activity = serializers.SerializerMethodField()
+    letterboxd_username = serializers.CharField(source='letterboxd.username', default=None)
 
     class Meta(UserSerializer.Meta):
         fields = UserSerializer.Meta.fields + ['email', 'is_active', 'is_admin', 'can_feature', 'can_set_default_torrent', 'last_login', 'movies_watched',
                                                'episodes_watched', 'watchlist_count', 'following_count',
-                                               'followers_count', 'downloads_count', 'last_activity']
+                                               'followers_count', 'downloads_count', 'last_activity', 'letterboxd_username']
 
     @staticmethod
     def get_is_admin(obj):
@@ -281,7 +282,7 @@ class AdminUsersApiView(generics.ListAPIView):
             downloads_count=count('downloads'),
             last_activity_id=Subquery(last_activity.values('id')[:1]),
             last_activity_at=Subquery(last_activity.values('updated_at')[:1]),
-        ).order_by('-is_active', '-last_activity_at', '-created_at').prefetch_related('user_permissions', 'groups')
+        ).order_by('-is_active', '-last_activity_at', '-created_at').select_related('letterboxd').prefetch_related('user_permissions', 'groups')
 
     def get_serializer_context(self):
         context = {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2], 'last_activity': {}}

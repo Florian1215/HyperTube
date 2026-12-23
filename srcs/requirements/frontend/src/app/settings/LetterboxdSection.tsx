@@ -10,7 +10,7 @@ import TextButton from "@/components/ui/Button/TextButton";
 import SmallText from "@/components/ui/SmallText";
 import Input from "@/components/ui/Input";
 import {iUser} from "@/types/user";
-import {connectLetterboxd, disconnectLetterboxd, iLetterboxd, importLetterboxd, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB,
+import {connectLetterboxd, disconnectLetterboxd, getLetterboxdProfileUrl, iLetterboxd, importLetterboxd, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB,
     LETTERBOXD_KEY, useLetterboxd} from "@/services/letterboxd.service";
 
 const IMPORT_REFRESH_DELAY = 2000;
@@ -110,7 +110,7 @@ function Connected({account, saving, runAction}: {account: iLetterboxd, saving: 
     return (<>
         <p className="text-sm">{t.rich("connected", {
             username: account.username ?? "",
-            link: (chunks) => <a className="font-semibold hover:text-accent" href={`https://letterboxd.com/${account.username}/`} target="_blank" rel="noopener noreferrer">{chunks}</a>,
+            link: (chunks) => <a className="font-semibold hover:text-accent" href={getLetterboxdProfileUrl(account.username ?? "")} target="_blank" rel="noopener noreferrer">{chunks}</a>,
         })}</p>
         <SmallText className={TEXT_CLASS}>{t("syncDescription")}</SmallText>
         <input ref={fileRef} type="file" accept=".zip,.csv" multiple className="hidden" onChange={upload}/>

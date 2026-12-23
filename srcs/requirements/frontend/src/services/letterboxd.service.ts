@@ -20,6 +20,10 @@ export function openLetterboxd(movieId: string | number) {
     window.open(`https://letterboxd.com/tmdb/${movieId}/`, "_blank", "noopener,noreferrer");
 }
 
+export function getLetterboxdProfileUrl(username: string) {
+    return `https://letterboxd.com/${username}/`;
+}
+
 export function useLetterboxd(userId?: number) {
     return useApiQuery(
         [LETTERBOXD_KEY, userId],

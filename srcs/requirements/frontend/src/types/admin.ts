@@ -55,6 +55,7 @@ export interface iAdminUser extends iUser {
     following_count: number
     followers_count: number
     downloads_count: number
+    letterboxd_username: string | null
     last_activity: {
         date: string
         complete: boolean
