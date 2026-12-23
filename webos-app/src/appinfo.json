@@ -1,0 +1,16 @@
+{
+  "id": "com.hypertube.tv",
+  "version": "1.0.0",
+  "vendor": "HyperTube",
+  "type": "web",
+  "main": "index.html",
+  "title": "HyperTube",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#212121",
+  "iconColor": "#ffffff",
+  "resolution": "1920x1080",
+  "requiredACG": [],
+  "disableBackHistoryAPI": true
+}

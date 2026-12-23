@@ -1,0 +1,18 @@
+{
+  "name": "hypertube-webos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && ares-package --no-minify dist -o build",
+    "dev": "node build.mjs && node dev.mjs"
+  },
+  "dependencies": {
+    "hls.js": "1.6.16",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "3.2.6",
+    "acorn": "^8.15.0"
+  }
+}

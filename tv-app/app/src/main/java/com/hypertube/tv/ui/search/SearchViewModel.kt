@@ -132,7 +132,7 @@ class SearchViewModel(private val container: AppContainer, type: String?, query:
         }
     }
 
-    // Same filter as the website search: hides the medias without images or with too few votes
+    // Hides the medias without images and the series with too few votes: the API already filters the movies
     private fun isRelevant(media: Media) = !media.posterUrl.isNullOrBlank() && !media.backdropUrl.isNullOrBlank() &&
-        (media.voteCount > 50 || media.releaseDate.isNullOrBlank() || isFuture(media.releaseDate))
+        (media.type == MOVIES || media.voteCount > 50 || media.releaseDate.isNullOrBlank() || isFuture(media.releaseDate))
 }
