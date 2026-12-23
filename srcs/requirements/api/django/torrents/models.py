@@ -101,6 +101,27 @@ class DownloadMedia(models.Model):
         return sum(f.stat().st_size for f in stream_dir.rglob('*') if f.is_file())
 
 
+class StreamSubtitle(models.Model):
+    """A subtitle an admin added to a stream, or the delay they gave to one of the video (its content is then empty).
+    Kept with the torrent: a stream downloaded again after its expiry has the same subtitles."""
+    torrent = models.ForeignKey(Torrent, on_delete=models.CASCADE, related_name='subtitles')
+    stream_id = models.CharField()
+    # its name in the directory of the stream
+    file = models.CharField()
+    language = models.CharField(max_length=3, blank=True)
+    content = models.TextField(blank=True)
+    is_added = models.BooleanField(default=False)
+    # in seconds, displayed later when it's positive
+    offset = models.FloatField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['stream_id', 'file'], name='unique_stream_subtitle')]
+
+    def __str__(self):
+        return f'{self.stream_id}/{self.file}'
+
+
 class TorrentReplacement(models.Model):
     """A download whose .torrent expired on C411, restarted with another torrent: the clients still following
     the old torrent are sent to the new download."""

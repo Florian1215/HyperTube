@@ -1,6 +1,9 @@
 """Admin pages of the site (downloads, requests and users), the equivalent of the Django admin lists."""
+import math
 import re
+import uuid
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils.translation import get_language_from_request
@@ -10,9 +13,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.cache import old_release_cutoff
-from config.errors import TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND, USER_NOT_FOUND, USER_REQUIRED
+from config.errors import MEDIA_NOT_FOUND, SUBTITLE_FILE_REQUIRED, SUBTITLE_FILE_TOO_LARGE, SUBTITLE_LANGUAGE_INVALID, SUBTITLE_NOT_FOUND, \
+    SUBTITLE_OFFSET_INVALID, TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND, USER_NOT_FOUND, USER_REQUIRED
+from config.exceptions import external_service
+from medias.models import Media
+from medias.services.tmdb import TMDBService
 from torrents.imports import import_torrent
-from torrents.models import DownloadMedia, FileDeletionError, TorrentRequest
+from torrents.models import DownloadMedia, FileDeletionError, StreamSubtitle, TorrentRequest
+from torrents.subtitles import convert_to_vtt, get_subtitles
 from users.models import User, UserHistory
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
@@ -88,8 +96,12 @@ class AdminDownloadsApiView(generics.ListAPIView):
     filter_backends = []
 
     def get_queryset(self):
-        return DownloadMedia.objects.select_related('torrent__media', 'requested_by') \
-            .prefetch_related('torrent__media__languages').order_by('-created_at')
+        downloads = DownloadMedia.objects.select_related('torrent__media', 'requested_by') \
+            .prefetch_related('torrent__media__languages').defer('torrent__file').order_by('-created_at')
+        if 'imported' in self.request.query_params:
+            # only the ones of the .torrent files given to the requests
+            downloads = downloads.filter(torrent__file__isnull=False)
+        return downloads
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2]}
@@ -109,6 +121,96 @@ class AdminDownloadDeleteApiView(generics.DestroyAPIView):
                 return super().destroy(request, *args, **kwargs)
         except FileDeletionError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
+
+
+class AdminDownloadImdbApiView(APIView):
+    """The IMDb id of a downloaded movie, to search its subtitles on other sites: unlike the one of TMDB, it can't be the id of a series too."""
+    permission_classes = [IsSiteAdmin]
+
+    @staticmethod
+    def get(request, pk):
+        media = Media.objects.filter(torrents__downloaded=pk).first()
+        if media is None or media.type != 'movies':
+            raise NotFound()
+        with external_service('TMDB', MEDIA_NOT_FOUND.format(type=media.type)):
+            media_data = TMDBService(None).get_media(media.type, media.tmdb_id, False)
+        return Response({'imdb_id': media_data.get('imdb_id') or None})
+
+
+class AdminSubtitlesView(APIView):
+    """The subtitles of a download, with their delay: the same for everyone who watches it."""
+    permission_classes = [IsSiteAdmin]
+
+    @staticmethod
+    def get_download(pk):
+        download = DownloadMedia.objects.filter(id=pk).first()
+        if download is None:
+            raise NotFound()
+        return download
+
+    @staticmethod
+    def get_directory(download):
+        return (settings.STREAM_DIR / download.id).resolve()
+
+    def get_response(self, download, code=status.HTTP_200_OK):
+        return Response([{
+            'file': track['file'],
+            'language': track['language'],
+            'title': track['title'],
+            'forced': track.get('forced', False),
+            'is_added': subtitle is not None and subtitle.is_added,
+            'offset': subtitle.offset if subtitle else 0,
+        } for track, subtitle in get_subtitles(self.get_directory(download))], status=code)
+
+
+class AdminSubtitlesApiView(AdminSubtitlesView):
+    MAX_FILE_SIZE = 5 * 1024 * 1024
+    LANGUAGE_RE = re.compile(r'[a-z]{2,3}')
+
+    def get(self, request, pk):
+        return self.get_response(self.get_download(pk))
+
+    def post(self, request, pk):
+        """Adds a .srt or .vtt file."""
+        download = self.get_download(pk)
+        file = request.FILES.get('file')
+        if file is None:
+            raise ValidationError({'detail': SUBTITLE_FILE_REQUIRED})
+        if file.size > self.MAX_FILE_SIZE:
+            raise ValidationError({'detail': SUBTITLE_FILE_TOO_LARGE})
+        language = str(request.data.get('language', ''))
+        if not self.LANGUAGE_RE.fullmatch(language):
+            raise ValidationError({'detail': SUBTITLE_LANGUAGE_INVALID})
+        StreamSubtitle.objects.create(torrent_id=download.torrent_id, stream_id=download.id, file=f'added_{uuid.uuid4().hex}.vtt',
+                                      language=language, content=convert_to_vtt(file.read()), is_added=True)
+        return self.get_response(download, status.HTTP_201_CREATED)
+
+
+class AdminSubtitleApiView(AdminSubtitlesView):
+    MAX_OFFSET = 60 * 60
+
+    def patch(self, request, pk, file):
+        """Synchronizes a subtitle: its offset in seconds, displayed later when it's positive."""
+        download = self.get_download(pk)
+        try:
+            offset = float(request.data.get('offset'))
+        except (TypeError, ValueError):
+            offset = math.nan
+        if not abs(offset) <= self.MAX_OFFSET:
+            raise ValidationError({'detail': SUBTITLE_OFFSET_INVALID})
+        track = next((track for track, _ in get_subtitles(self.get_directory(download)) if track['file'] == file), None)
+        if track is None:
+            raise NotFound(SUBTITLE_NOT_FOUND)
+        StreamSubtitle.objects.update_or_create(stream_id=download.id, file=file, defaults={'offset': round(offset, 3)}, create_defaults={
+            'torrent_id': download.torrent_id, 'language': '', 'offset': round(offset, 3)})
+        return self.get_response(download)
+
+    def delete(self, request, pk, file):
+        """Removes an added subtitle, the ones of the video can't be."""
+        download = self.get_download(pk)
+        if not StreamSubtitle.objects.filter(stream_id=download.id, file=file, is_added=True).delete()[0]:
+            raise NotFound(SUBTITLE_NOT_FOUND)
+        return self.get_response(download)
 
 
 class AdminRequestUserSerializer(UserSerializer):
@@ -177,7 +279,9 @@ class AdminRequestImportApiView(APIView):
             raise ValidationError({'detail': TORRENT_FILE_TOO_LARGE})
         torrent = import_torrent(torrent_request, file.read())
         # a pack is available for every episode of the season, not only the requested one
-        return Response({'torrent_id': torrent.id, 'is_season_pack': torrent.is_season_pack}, status=status.HTTP_201_CREATED)
+        episode = torrent_request.episode
+        download_id = torrent.get_stream_id(episode.episode_number, episode.season.season_number) if episode else torrent.id
+        return Response({'torrent_id': torrent.id, 'is_season_pack': torrent.is_season_pack, 'download_id': download_id}, status=status.HTTP_201_CREATED)
 
 
 class AdminRequestUserApiView(APIView):

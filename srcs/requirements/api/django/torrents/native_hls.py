@@ -10,6 +10,8 @@ import re
 from django.conf.locale import LANG_INFO
 from django.utils.translation import gettext, override
 
+from torrents import subtitles
+
 MASTER_PLAYLIST = 'stream.m3u8'
 VIDEO_PLAYLIST = 'track_0.m3u8'
 NATIVE_PLAYLIST = 'native.m3u8'
@@ -46,11 +48,7 @@ def get_native_file(directory, filename):
 
 
 def get_tracks(directory):
-    try:
-        tracks = json.loads((directory / 'tracks.json').read_text(encoding='utf-8'))
-    except (FileNotFoundError, ValueError):
-        tracks = {}
-    return {'audio': tracks.get('audio', []), 'subtitles': tracks.get('subtitles', [])}
+    return subtitles.get_tracks(directory) or {'audio': [], 'subtitles': []}
 
 
 def get_track_label(track, index, locale):
@@ -125,7 +123,7 @@ def get_master_playlist(directory):
 
 def get_subtitle_playlist(directory, track_index):
     """The playlist of the video, with a subtitle segment for each segment of the video."""
-    get_subtitle_path(directory, track_index)
+    get_subtitle_content(directory, track_index)
     lines = []
     segment = 0
     for line in (directory / VIDEO_PLAYLIST).read_text(encoding='utf-8').splitlines():
@@ -136,14 +134,8 @@ def get_subtitle_playlist(directory, track_index):
     return '\n'.join(lines) + '\n'
 
 
-def get_subtitle_path(directory, track_index):
-    path = directory / get_tracks(directory)['subtitles'][track_index]['file']
-    # while transcoding, ffmpeg writes in the .part file and the other one is a copy, late by a few seconds
-    part = path.with_name(path.name + '.part')
-    path = part if part.is_file() else path
-    if not path.is_file():
-        raise FileNotFoundError(path)
-    return path
+def get_subtitle_content(directory, track_index):
+    return subtitles.read_subtitle(directory, get_tracks(directory)['subtitles'][track_index]['file'], live=True)
 
 
 def get_subtitle_segment(directory, track_index, segment):
@@ -151,7 +143,7 @@ def get_subtitle_segment(directory, track_index, segment):
     start = sum(durations[:segment])
     end = start + durations[segment]
     cues = []
-    content = get_subtitle_path(directory, track_index).read_text(encoding='utf-8', errors='replace').replace('\r', '')
+    content = get_subtitle_content(directory, track_index).replace('\r', '')
     # the last cue may still be being written: only the ones followed by an empty line are complete
     for block in re.split(r'\n{2,}', content)[:-1]:
         lines = block.split('\n')

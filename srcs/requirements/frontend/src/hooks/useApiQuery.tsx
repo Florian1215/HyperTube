@@ -1,18 +1,19 @@
-import {InfiniteData, QueryClient, useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {InfiniteData, Query, QueryClient, useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {useLocale} from "next-intl";
 import {tListResponse} from "@/types/api";
 import {iCollection, iMedia, iMediaDetails} from "@/types/media";
 
-export default function useApiQuery<T>(key: unknown[], fn: (locale: string, signal?: AbortSignal) => Promise<T>, enabled = true, staleTime?: number) {
+export default function useApiQuery<T>(key: unknown[], fn: (locale: string, signal?: AbortSignal) => Promise<T>, enabled = true, staleTime?: number, refetchInterval?: (data?: NoInfer<T>) => number | false) {
     const locale = useLocale();
     const queryKey = [...key, locale];
 
-    return useQuery({
+    return useQuery<T>({
         ...(staleTime !== undefined && {staleTime}),
         queryKey: queryKey,
         queryFn: ({signal}) => fn(locale, signal),
         enabled: enabled && !!locale,
-        retry: false
+        retry: false,
+        refetchInterval: (query: Query<T>) => refetchInterval?.(query.state.data) ?? false
     });
 }
 

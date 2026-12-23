@@ -28,6 +28,16 @@ export interface iAdminDownload {
     last_watched_at: string
 }
 
+/** A subtitle of a download; `offset` is in seconds, later when it's positive. */
+export interface iAdminSubtitle {
+    file: string
+    language: string
+    title: string
+    forced: boolean
+    is_added: boolean
+    offset: number
+}
+
 export interface iAdminRequestUser extends iUser {
     is_admin: boolean
 }

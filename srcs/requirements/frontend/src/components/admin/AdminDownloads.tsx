@@ -6,21 +6,14 @@ import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
-import {iAdminDownload, tDownloadStatus} from "@/types/admin";
+import {iAdminDownload} from "@/types/admin";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
 import IconButton from "@/components/ui/Button/IconButton";
 import {TrashIcon} from "@/components/Icons";
+import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
-
-const STATUS_CLASSNAMES: Record<tDownloadStatus, string> = {
-    "not-downloaded": "bg-dwhite-light text-dblack",
-    downloading: "bg-blue text-black",
-    transcoding: "bg-yellow text-black",
-    completed: "bg-green text-black",
-    error: "bg-red text-black",
-};
 
 /** Every download of the site, like the Django admin list: who asked for it, when, and its status. */
 export default function AdminDownloads() {
@@ -121,10 +114,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
-            <span className={`inline-block rounded-xs px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap ${STATUS_CLASSNAMES[download.status]}`}>
-                {t(`statuses.${download.status}`)}{download.status === "downloading" || (download.status === "transcoding" && download.progress < 100) ? ` ${Math.round(download.progress)}%` : ""}
-            </span>
-            {download.error && <p className="text-xs text-red mt-1 line-clamp-2 break-all" title={download.error}>{download.error}</p>}
+            <DownloadStatus download={download}/>
         </AdminCell>
         <AdminCell className="w-0 text-right">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>

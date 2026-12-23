@@ -1,3 +1,6 @@
+import json
+import re
+
 import requests
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils.http import content_disposition_header
@@ -13,7 +16,11 @@ from config.exceptions import external_service
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
 from torrents.native_hls import get_native_file
+from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, get_download_language, start_download
+
+# the subtitles of the video (sub_) and the ones added by the admins (added_)
+SUBTITLE_FILE_RE = re.compile(r'(?:sub|added)_\w+\.vtt')
 
 
 def is_transcode_unreachable(error):
@@ -112,6 +119,20 @@ class TorrentFileApiView(APIView):
         })
 
 
+def get_generated_file(directory, filename, raw=False):
+    """The files that aren't served as they are on the disk, None for the other ones: the playlists of the native player,
+    and the subtitles, with the ones added by the admins and their delay."""
+    if filename == TRACKS_FILE:
+        tracks = get_tracks(directory)
+        return None if tracks is None else json.dumps(tracks)
+    if SUBTITLE_FILE_RE.fullmatch(filename):
+        try:
+            return read_subtitle(directory, filename, raw=raw)
+        except FileNotFoundError:
+            return None
+    return get_native_file(directory, filename)
+
+
 class TorrentHLSApiView(APIView):
     @staticmethod
     def get(request, torrent_id, filename):
@@ -119,8 +140,8 @@ class TorrentHLSApiView(APIView):
         file_path = (base_dir / filename).resolve()
         if base_dir.resolve() not in file_path.parents:
             raise Http404()
-        native_file = get_native_file(file_path.parent, file_path.name)
-        if native_file is None and not file_path.is_file():
+        generated = get_generated_file(file_path.parent, file_path.name, raw='raw' in request.query_params)
+        if generated is None and not file_path.is_file():
             raise Http404()
         if file_path.suffix.lower() == '.m3u8':
             stream_id = file_path.parent.relative_to(settings.STREAM_DIR).as_posix()
@@ -130,6 +151,6 @@ class TorrentHLSApiView(APIView):
             '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json',
         }
         content_type = content_types.get(file_path.suffix.lower(), 'application/octet-stream')
-        if native_file is not None:
-            return HttpResponse(native_file, content_type=content_type)
+        if generated is not None:
+            return HttpResponse(generated, content_type=content_type)
         return FileResponse(open(file_path, 'rb'), content_type=content_type)

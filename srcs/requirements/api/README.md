@@ -1355,6 +1355,20 @@ Returns the HLS playlist (`stream.m3u8`).
 
 Playlist of the native iOS player, built on request from the files of the stream (`torrents/native_hls.py`): `stream.m3u8` with the subtitles and the names of the tracks, for the menu of iOS.
 
+### Subtitles of a stream
+
+`tracks.json` and the `.vtt` files are served with the subtitles added by the admins and the delay they gave them (`torrents/subtitles.py`):
+every player has the same ones. `?raw` on a `.vtt` gives it without its delay. For the admins only, `{id}` being the one of the download:
+
+- `GET /admin-panel/downloads/?imported=1`: only the downloads of the .torrent files given to the requests
+- `GET /admin-panel/downloads/{id}/imdb/`: `{"imdb_id"}` of a movie, to search its subtitles on OpenSubtitles
+- `GET /admin-panel/downloads/{id}/subtitles/`: `[{"file", "language", "title", "forced", "is_added", "offset"}]`, also returned by the next ones
+- `POST /admin-panel/downloads/{id}/subtitles/`: adds a `file` (.srt or .vtt, 5 MB maximum) in a `language` (`fr`)
+- `PATCH /admin-panel/downloads/{id}/subtitles/{file}/`: `{"offset"}` in seconds, displayed later when it's positive
+- `DELETE /admin-panel/downloads/{id}/subtitles/{file}/`: removes an added subtitle
+
+They are kept when the download expires, with its torrent.
+
 ### GET /stream/{id}/{segment}
 
 Serves a single `.ts` segment (e.g. `stream0.ts`). The player fetches these automatically from the playlist.

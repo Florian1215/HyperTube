@@ -250,6 +250,18 @@ export function PlayPauseIcon({color = "white", isPlaying = false, size=25, clas
     </svg>);
 }
 
+export function SubDelayIcon({direction="left", color="white", size=20}) {
+    const fullColor = `var(--color-${color})`;
+
+    if (direction === "left")
+        return (<svg width={size} height={size} viewBox="0 0 30 27" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M30.0042 26.0039C30.0041 26.7859 29.147 27.2649 28.4808 26.8555L17.0042 19.8028L17.0042 25.6914C17.0042 26.5334 16.0269 26.9987 15.3733 26.4678L0.369424 14.2793C-0.123173 13.8792 -0.123101 13.1268 0.369424 12.7266L15.3733 0.538104C16.0269 0.00720582 17.0042 0.472477 17.0042 1.31447L17.0042 7.20314L28.4808 0.149431C29.147 -0.259802 30.0042 0.22 30.0042 1.00197L30.0042 26.0039Z" fill={fullColor}/>
+        </svg>);
+    return (<svg width={size} height={size} viewBox="0 0 30 27" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 1.00122C0.00012226 0.219265 0.857203 -0.259781 1.52344 0.149658L13 7.20239V1.31372C13 0.471751 13.9773 0.00646258 14.6309 0.537354L29.6348 12.7258C30.1274 13.126 30.1273 13.8783 29.6348 14.2786L14.6309 26.467C13.9773 26.9979 13 26.5327 13 25.6907V19.802L1.52344 26.8557C0.857186 27.2649 -3.4181e-08 26.7851 0 26.0032V1.00122Z" fill={fullColor}/>
+    </svg>);
+}
+
 export function FullScreenIcon({color="white", iFullScreen=false, size=21}) {
     const fullColor = `var(--color-${color})`;
 
