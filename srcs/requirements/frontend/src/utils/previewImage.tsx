@@ -3,7 +3,7 @@ import path from "node:path";
 import React from "react";
 import {ImageResponse} from "next/og";
 import sharp, {OverlayOptions} from "sharp";
-import {tPreviewTile} from "@/utils/previewTiles";
+import {tPreview, tPreviewSearch, tPreviewTile} from "@/utils/previewTiles";
 
 // Server side only: draws the image of the link previews with the look of the media cards of the site
 export const PREVIEW_WIDTH = 1280;
@@ -17,6 +17,13 @@ const BLACK = "#212121";
 const COLORS = ["#FFD600", "#FFA5F5", "#00F475", "#747AF5", "#AEF0FF", "#FF4742"];
 // The capitals of the condensed font are about this wide, compared to the font size
 const LETTER_WIDTH = 0.42;
+// Search bar: same layout as the search page, the text on a line and the cards under it
+const SEARCH_MARGIN = 40;
+const SEARCH_GAP = 24;
+const SEARCH_LINE_TOP = 222;
+const SEARCH_CARDS_TOP = SEARCH_LINE_TOP + 32;
+const CARD_RADIUS = 8;
+const PLACEHOLDER_COLOR = "#878787";
 
 type tBox = {left: number, top: number, width: number, height: number};
 
@@ -61,20 +68,28 @@ function getBoxes(tiles: tPreviewTile[]): tBox[] {
     return [0, bottom].flatMap((top) => [0, right].map((left) => ({left, top, width, height})));
 }
 
+/** The cards under the search bar, side by side */
+function getSearchBoxes(count: number): tBox[] {
+    const width = Math.floor((PREVIEW_WIDTH - SEARCH_MARGIN * 2 - SEARCH_GAP * (count - 1)) / count);
+    return Array.from({length: count}, (_, i) => ({left: SEARCH_MARGIN + i * (width + SEARCH_GAP), top: SEARCH_CARDS_TOP, width, height: PREVIEW_HEIGHT - BAR_HEIGHT - SEARCH_MARGIN + 8 - SEARCH_CARDS_TOP}));
+}
+
 /** The original TMDB pictures weigh several MB */
 function resizedUrl(url: string, box: tBox) {
     return url.replace(/\/t\/p\/\w+\//, `/t/p/${box.width > 780 || box.height > 440 ? "w1280" : "w780"}/`);
 }
 
-async function loadPicture({image, portrait}: tPreviewTile, box: tBox): Promise<OverlayOptions | undefined> {
+async function loadPicture({image, portrait}: tPreviewTile, box: tBox, rounded: boolean): Promise<OverlayOptions | undefined> {
     if (!image)
         return undefined;
     try {
         const res = await fetch(portrait ? image.replace(/\/t\/p\/\w+\//, "/t/p/w500/") : resizedUrl(image, box), {signal: AbortSignal.timeout(TIMEOUT_MS)});
         if (!res.ok)
             return undefined;
-        const input = await sharp(Buffer.from(await res.arrayBuffer()))
+        const picture = await sharp(Buffer.from(await res.arrayBuffer()))
             .resize(box.width, box.height, {fit: "cover", position: portrait ? "top" : "centre"}).removeAlpha().toBuffer();
+        const input = rounded ? await sharp(picture).composite([{blend: "dest-in", input: Buffer.from(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${box.width}" height="${box.height}"><rect width="100%" height="100%" rx="${CARD_RADIUS}"/></svg>`)}]).png().toBuffer() : picture;
         return {input, left: box.left, top: box.top};
     } catch {
         return undefined;
@@ -103,14 +118,29 @@ function TileTitle({tile, box, large, size}: {tile: tPreviewTile, box: tBox, lar
     </div>);
 }
 
+function SearchBar({text, placeholder}: tPreviewSearch) {
+    const width = PREVIEW_WIDTH - SEARCH_MARGIN * 2;
+    const crossSize = 56;
+    const textWidth = placeholder ? width : width - crossSize - SEARCH_GAP;
+    const size = Math.round(Math.min(150, Math.max(80, textWidth / (text.length * LETTER_WIDTH))));
+
+    return (<div style={{position: "absolute", left: SEARCH_MARGIN, top: 0, width, height: SEARCH_LINE_TOP, display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 16, borderBottom: "2px solid white"}}>
+        <div style={{display: "block", maxWidth: textWidth, lineClamp: 1, textTransform: "uppercase", fontFamily: "Condensed", fontSize: size, lineHeight: 1.2, letterSpacing: "0.025em", color: placeholder ? PLACEHOLDER_COLOR : "white"}}>{text}</div>
+        {!placeholder && <svg width={crossSize} height={crossSize} viewBox="0 0 36 36" fill="none">
+            <line x1="9.3" y1="9.3" x2="27.3" y2="27.3" stroke="white"/>
+            <line x1="27.3" y1="9.3" x2="9.3" y2="27.3" stroke="white"/>
+        </svg>}
+    </div>);
+}
+
 /** complete: every picture could be loaded, the image can be kept */
-export async function drawPreview(tiles: tPreviewTile[]): Promise<{image: Buffer, complete: boolean}> {
+export async function drawPreview({tiles, search}: tPreview): Promise<{image: Buffer, complete: boolean}> {
     const {noise, condensed, hairline} = await loadAssets();
-    const boxes = getBoxes(tiles);
-    const pictures = (await Promise.all(tiles.map((tile, i) => loadPicture(tile, boxes[i])))).filter((picture) => !!picture);
+    const boxes = search ? getSearchBoxes(tiles.length) : getBoxes(tiles);
+    const pictures = (await Promise.all(tiles.map((tile, i) => loadPicture(tile, boxes[i], !!search)))).filter((picture) => !!picture);
 
     // Without any media, the colors take the whole image
-    const barHeight = tiles.length ? BAR_HEIGHT : PREVIEW_HEIGHT;
+    const barHeight = tiles.length || search ? BAR_HEIGHT : PREVIEW_HEIGHT;
     const stripe = PREVIEW_WIDTH / COLORS.length;
     const bar = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${PREVIEW_WIDTH}" height="${barHeight}" shape-rendering="crispEdges">${
         COLORS.map((color, i) => `<rect x="${Math.round(i * stripe)}" width="${Math.ceil(stripe) + 1}" height="${barHeight}" fill="${color}"/>`).join("")}</svg>`);
@@ -119,12 +149,14 @@ export async function drawPreview(tiles: tPreviewTile[]): Promise<{image: Buffer
         {input: bar, left: 0, top: PREVIEW_HEIGHT - barHeight},
         {input: noise, tile: true, blend: "overlay"}];
 
-    if (tiles.length) {
-        const large = tiles.length === 1;
+    if (tiles.length || search) {
+        const large = tiles.length === 1 && !search;
         // Every title has the same size, like the cards of the site
         const size = Math.min(...tiles.map((tile, i) => getTitleLayout(tile, boxes[i], large).size));
         const titles = new ImageResponse(<div style={{display: "flex", width: "100%", height: "100%"}}>
+            {search && <SearchBar {...search}/>}
             {tiles.map((tile, i) => <TileTitle key={i} tile={tile} box={boxes[i]} large={large} size={size}/>)}
+            {search && boxes.map((box, i) => <div key={i} style={{position: "absolute", ...box, border: "2px solid white", borderRadius: CARD_RADIUS}}/>)}
         </div>, {
             width: PREVIEW_WIDTH,
             height: PREVIEW_HEIGHT,

@@ -91,6 +91,8 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const t = useTranslations("search");
     const inputRef = useRef<HTMLInputElement>(null);
     const resultsRef = useRef<HTMLDivElement>(null);
+    // the type just chosen, until the URL has it: the results can arrive before
+    const chosenType = useRef<tSearch>(null);
 
     useEffect(() => {
         if (!modal || hasModal)
@@ -137,6 +139,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
     }, []);
 
     useEffect(() => {
+        chosenType.current = null;
         const savedViewType = localStorage.getItem("searchViewType") as tViewType;
         const savedSearchType = localStorage.getItem("searchType") as tSearch;
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -153,6 +156,12 @@ export default function Search({modal = false}: {modal?: boolean}) {
             params.set("q", q);
         else
             params.delete("q");
+        // the type is only saved in this browser: in the URL, a shared link opens and previews the same search
+        const savedType = localStorage.getItem("searchType");
+        if (chosenType.current)
+            params.set("type", chosenType.current);
+        else if (!params.has("type") && savedType && savedType !== "movies")
+            params.set("type", savedType);
         router.push(`${pathname}?${params.toString()}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [mediasPages?.pages[0], users, people]);
@@ -166,7 +175,8 @@ export default function Search({modal = false}: {modal?: boolean}) {
         localStorage.setItem("searchType", value);
         setTypeSearch(value);
         setPage(1);
-        if (type && !modal) {
+        if (!modal) {
+            chosenType.current = value;
             const params = new URLSearchParams(searchParams.toString());
             params.set("type", value);
             router.replace(`${pathname}?${params.toString()}`);

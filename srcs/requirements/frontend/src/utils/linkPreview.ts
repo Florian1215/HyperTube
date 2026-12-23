@@ -25,7 +25,7 @@ export async function fetchApi<T>(path: string, locale: string): Promise<T | und
     }
 }
 
-/** The page the image is drawn for, see getPreviewTiles. version: changes when the image does, the messaging apps keep the images by URL. */
+/** The page the image is drawn for, see getPreview. version: changes when the image does, the messaging apps keep the images by URL. */
 export type tPreviewPage = {page: "home" | "media" | "search" | "person" | "user", version?: string} & Record<string, string | undefined>;
 
 /** The public address of the site, or the one the page was asked on when it only runs locally. */
