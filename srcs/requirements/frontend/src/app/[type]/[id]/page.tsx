@@ -29,6 +29,7 @@ import {BookmarkIcon, PlayPauseIcon, StarIcon, TorrentListIcon, TvIcon} from "@/
 import {useQueryClient} from "@tanstack/react-query";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
+import {openLetterboxd} from "@/services/letterboxd.service";
 
 /** The download failed: its detail, and its code when it's the same with every torrent. */
 class StreamError extends Error {
@@ -369,6 +370,7 @@ export default function MediaPage() {
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden lg:block custom-caps-trim">{t("castToTv")}</span></Button>}
                 </div>
                 </div>
+                {media?.to_log_on_letterboxd && <Button variant="outline" darkMode={false} className={classNameFlex} onClick={() => openLetterboxd(media.id)}><span className="custom-caps-trim">{t("logOnLetterboxd")}</span></Button>}
                 {c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
                     {t("c411Down")}
                     <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void refetchTorrents()}>{t("retryTorrents")}</TextButton>

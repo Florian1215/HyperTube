@@ -124,7 +124,8 @@
     "startError": "Error: {error}",
     "startErrorUnknown": "An unknown error occurred.",
     "retryOtherTorrent": "Try again with another torrent.",
-    "transcodeUnreachable": "The transcode server is down, please try again later."
+    "transcodeUnreachable": "The transcode server is down, please try again later.",
+    "logOnLetterboxd": "Log on Letterboxd"
   },
   "people": {
     "cast": "Actor",
@@ -195,6 +196,22 @@
       "public": "Everyone can see your history, watchlist and comments on your profile.",
       "friends": "Only people you follow who also follow you can see your history, watchlist and comments on your profile.",
       "private": "Only you can see your history, watchlist and comments on your profile."
+    },
+    "letterboxd": {
+      "connect": "Connect to Letterboxd",
+      "connecting": "Connecting...",
+      "username": "Letterboxd username",
+      "description": "Import your watched films and your watchlist, and log on Letterboxd the films you just finished.",
+      "connected": "Connected: <link>{username}</link>",
+      "syncDescription": "Your new logs are added to your history every 15 minutes.",
+      "import": "Import my whole account",
+      "importing": "Importing: {done} / {total}",
+      "importDescription": "For all your watched films and your watchlist: <link>export your data</link> from Letterboxd, then import the .zip file here (or its .csv files).",
+      "imported": "{count, plural, one {# film imported.} other {# films imported.}}",
+      "importError": "The import was interrupted. Start it again: the films already imported won't be added twice.",
+      "notFound": "{count, plural, one {# film was not imported} other {# films were not imported}}",
+      "tooLarge": "The file is too large ({max} MB maximum).",
+      "disconnect": "Disconnect from Letterboxd"
     }
   },
   "profile": {

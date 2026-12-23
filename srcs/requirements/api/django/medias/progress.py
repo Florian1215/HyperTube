@@ -1,12 +1,18 @@
+from datetime import timedelta
+
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from comments.models import Comment
 from medias.models import Media
 from series.models import Episode
-from users.models import User, UserFollow, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, User, UserFollow, UserHistory, UserWatchlist
 from users.serializers import UserSerializer
 from users.visibility import history_visible
+
+# how long the button to log a finished movie on Letterboxd stays on its page
+LETTERBOXD_LOG_DELAY = timedelta(days=7)
 
 
 def get_progress_ratio(watched, total):
@@ -107,6 +113,14 @@ def get_next_episode(serie, user):
     if current and not current.complete:
         res['progress'] = current.progress
     return res
+
+
+def is_to_log_on_letterboxd(user, media):
+    """The movie was finished these last days, and its view is not on Letterboxd yet."""
+    if not user.is_authenticated or media.type != 'movies' or not LetterboxdAccount.objects.filter(user=user).exists():
+        return False
+    last = UserHistory.objects.filter(user=user, media=media, complete=True, watched_at__isnull=False).order_by('-watched_at').first()
+    return last is not None and last.letterboxd_date is None and last.watched_at > timezone.now() - LETTERBOXD_LOG_DELAY
 
 
 def remove_watched_from_watchlist(user, media):

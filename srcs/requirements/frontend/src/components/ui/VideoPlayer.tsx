@@ -10,6 +10,7 @@ import {useLocale} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {patchUser} from "@/services/users.service";
 import {syncMediaProgress, updateMediaProgress} from "@/services/medias.service";
+import {openLetterboxd, useLetterboxd} from "@/services/letterboxd.service";
 import {iMediaDetails} from "@/types/media";
 import IconButton from "@/components/ui/Button/IconButton";
 import {useQueryClient} from "@tanstack/react-query";
@@ -113,6 +114,10 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
     const barDuration = Math.max(fullDuration, downloadDuration);
     const controlsVisible = showControls || showAudioMenu || showSubtitleMenu;
     const showNextEpisode = !!nextEpisodeAction && fullDuration > 0 && seekTime + min5 > fullDuration;
+
+    const {data: letterboxd} = useLetterboxd(media.type === "movies" ? user?.id : undefined);
+    // the end credits of a movie
+    const showLetterboxd = !!letterboxd?.username && media.type === "movies" && fullDuration > 0 && seekTime + min5 > fullDuration;
 
     useEffect(() => {
         if (showNextEpisode)
@@ -407,6 +412,17 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         }
     };
 
+    const handleEnded = () => {
+        // the controls stay visible with the button to log the movie
+        setShowControls(true);
+        endedAction?.();
+    };
+
+    const logOnLetterboxd = () => {
+        videoRef.current?.pause();
+        openLetterboxd(media.id);
+    };
+
     const getTimeFromClientX = (clientX: number) => {
         const video = videoRef.current;
         if (!video || !progressBarRef.current)
@@ -644,7 +660,7 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         </div>)}
 
         <video ref={videoRef} className={`size-full ${!isPlaying ? "custom-cursor-play" : (showControls ? "" : "cursor-none")}`}
-            onPointerDown={(e) => pointerTypeRef.current = e.pointerType} onClick={handleVideoClick} onTimeUpdate={handleTimeUpdate} onEnded={endedAction} controls={false}
+            onPointerDown={(e) => pointerTypeRef.current = e.pointerType} onClick={handleVideoClick} onTimeUpdate={handleTimeUpdate} onEnded={handleEnded} controls={false}
             onWaiting={() => setIsBuffering(true)}
             onPlaying={() => setIsBuffering(false)}
             onCanPlay={() => setIsBuffering(false)}>
@@ -663,6 +679,8 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         <div className={`absolute inset-0 flex items-end pointer-events-none transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "opacity-0"}`}>
             {showNextEpisode &&
                 <button onClick={nextEpisodeAction} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-md border bg-white text-black hover:bg-white-light">{tAction("nextEpisode")}</button>}
+            {showLetterboxd &&
+                <button onClick={logOnLetterboxd} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-md border bg-white text-black hover:bg-white-light">{tAction("logOnLetterboxd")}</button>}
             <div className="bg-gradient" />
             {seasonNumber !== undefined && episodeNumber !== undefined && <div className="absolute top-2 left-3 sm:top-4 sm:left-6 z-20 max-w-1/2 text-left text-white">
                 {episodeName && <p className="font-semibold uppercase truncate sm:text-lg">{episodeName}</p>}

@@ -104,6 +104,9 @@ class UserHistory(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     watched_at = models.DateTimeField(null=True, blank=True)
     rewatch = models.BooleanField(default=False)
+    # the day of the Letterboxd log this view is linked to (users/letterboxd.py), and the id of this log when it's known
+    letterboxd_date = models.DateField(null=True, blank=True)
+    letterboxd_id = models.CharField(max_length=64, blank=True, default='')
 
     def __str__(self):
         return f'{self.user} - {self.media}[{self.pourcent}%]'
@@ -125,6 +128,30 @@ class UserWatchlist(models.Model):
 
     def __str__(self):
         return f'{self.user} - {self.media}'
+
+
+class LetterboxdAccount(models.Model):
+    IDLE = 'idle'
+    IMPORTING = 'importing'
+    ERROR = 'error'
+    STATUS_CHOICES = [(IDLE, 'Idle'), (IMPORTING, 'Importing'), (ERROR, 'Error')]
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='letterboxd')
+    username = models.CharField(max_length=32)
+    # the logs of the RSS feed already imported: one deleted on HyperTube must not come back at the next sync
+    seen_ids = models.JSONField(default=list, blank=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
+    # the import of the exported files
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=IDLE)
+    done = models.IntegerField(default=0)
+    total = models.IntegerField(default=0)
+    not_found = models.JSONField(default=list, blank=True)
+    imported_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'{self.user} - {self.username}'
 
 
 class TvLogin(models.Model):

@@ -87,6 +87,16 @@ class TMDBService:
                 TMDBService.format_serie(media_data)
         return res
 
+    def search_movie_by_year(self, title, year):
+        response = requests.get(
+            f'{settings.TMDB_BASE_URL}/search/movie',
+            headers=self.headers,
+            params={'language': self.lang4, 'query': title, **({'year': year} if year else {})},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json()['results']
+
     def get_media(self, type, tmdb_id, get_credits=True):
         type = TMDBService.get_type(type)
         params = {

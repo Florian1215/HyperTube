@@ -47,6 +47,7 @@ export interface iMediaDetails extends iMedia{
     feature: boolean
     feature_at: string | null
     watched_by: iWatchedBy[]
+    to_log_on_letterboxd?: boolean
 }
 
 export interface iCollectionPart extends iMedia {
@@ -80,6 +81,7 @@ export interface iPerson extends iPeople {
 
 export const PERSON_ROLES = ["cast", "directing", "writing", "crew"] as const;
 export type tPersonRole = (typeof PERSON_ROLES)[number];
+export const PERSON_DEPARTMENT_ROLES: Record<string, tPersonRole> = {Acting: "cast", Directing: "directing", Writing: "writing", Creator: "writing"};
 
 export interface iPersonMedia extends iMedia {
     roles: string[]

@@ -124,7 +124,8 @@
     "startError": "Fehler: {error}",
     "startErrorUnknown": "Ein unbekannter Fehler ist aufgetreten.",
     "retryOtherTorrent": "Versuchen Sie es mit einem anderen Torrent erneut.",
-    "transcodeUnreachable": "Der Transcode-Server ist nicht verfügbar, bitte versuchen Sie es später erneut."
+    "transcodeUnreachable": "Der Transcode-Server ist nicht verfügbar, bitte versuchen Sie es später erneut.",
+    "logOnLetterboxd": "Auf Letterboxd loggen"
   },
   "people": {
     "cast": "Schauspieler",
@@ -195,6 +196,22 @@
       "public": "Alle können deinen Verlauf, deine Watchlist und deine Kommentare auf deinem Profil sehen.",
       "friends": "Nur Personen, denen du folgst und die dir folgen, können deinen Verlauf, deine Watchlist und deine Kommentare auf deinem Profil sehen.",
       "private": "Nur du kannst deinen Verlauf, deine Watchlist und deine Kommentare auf deinem Profil sehen."
+    },
+    "letterboxd": {
+      "connect": "Mit Letterboxd verbinden",
+      "connecting": "Verbindung...",
+      "username": "Letterboxd-Name",
+      "description": "Importiere deine gesehenen Filme und deine Watchlist und logge auf Letterboxd die Filme, die du gerade beendet hast.",
+      "connected": "Verbunden: <link>{username}</link>",
+      "syncDescription": "Deine neuen Logs werden alle 15 Minuten zu deinem Verlauf hinzugefügt.",
+      "import": "Ganzes Konto importieren",
+      "importing": "Import läuft: {done} / {total}",
+      "importDescription": "Für alle gesehenen Filme und deine Watchlist: <link>Exportiere deine Daten</link> aus Letterboxd und importiere dann hier die .zip-Datei (oder ihre .csv-Dateien).",
+      "imported": "{count, plural, one {# Film importiert.} other {# Filme importiert.}}",
+      "importError": "Der Import wurde unterbrochen. Starte ihn erneut: Bereits importierte Filme werden nicht doppelt hinzugefügt.",
+      "notFound": "{count, plural, one {# Film wurde nicht importiert} other {# Filme wurden nicht importiert}}",
+      "tooLarge": "Die Datei ist zu groß (maximal {max} MB).",
+      "disconnect": "Von Letterboxd trennen"
     }
   },
   "profile": {

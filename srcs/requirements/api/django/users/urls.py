@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityApiView, UserWatchlistApiView, \
     UserContinueWatchingApiView, UserComingSoonApiView
 
+from users.letterboxd_api import LetterboxdApiView, LetterboxdImportApiView
 from medias.urls import get_media_path
 from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadsApiView, AdminRequestImportApiView, AdminRequestsApiView, \
     AdminRequestUserApiView, AdminUsersApiView
@@ -19,6 +20,8 @@ urlpatterns = [
     path('admin-panel/requests/<int:pk>/import/', AdminRequestImportApiView.as_view(), name='admin-request-import'),
     path('admin-panel/requests/<int:pk>/user/', AdminRequestUserApiView.as_view(), name='admin-request-user'),
     path('admin-panel/users/', AdminUsersApiView.as_view(), name='admin-users'),
+    path('users/letterboxd/', LetterboxdApiView.as_view(), name='letterboxd'),
+    path('users/letterboxd/import/', LetterboxdImportApiView.as_view(), name='letterboxd-import'),
     path('', include(router.urls)),
     path('users/<int:user_id>/history/', UserHistoryApiView.as_view(), name='user-history'),
     path('users/<int:user_id>/continue-watching/', UserContinueWatchingApiView.as_view(), name='user-continue-watching'),

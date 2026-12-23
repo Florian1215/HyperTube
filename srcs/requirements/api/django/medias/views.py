@@ -9,7 +9,8 @@ from rest_framework.response import Response
 
 from config.errors import MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, TORRENT_NOT_FOUND
 from medias.context import LangHistoryContext
-from medias.fetch import get_media_collection, get_or_fetch_media, fetch_search, set_custom_backdrops
+from medias.fetch import get_media_collection, get_or_fetch_media, fetch_search, filter_obscure_movies, \
+    set_custom_backdrops
 from medias.models import Media
 from medias.pagination import TMDBPagination
 from medias.permissions import CanRecommendMedia, CanSetDefaultTorrent
@@ -51,7 +52,10 @@ class MediasListView(LangHistoryContext, generics.ListAPIView):
         except ValueError:
             page = 1
         self.tmdb_request = fetch_search(self.kwargs['type'], query, language, page)
-        return set_custom_backdrops(self.tmdb_request['results'], self.kwargs['type'])
+        results = set_custom_backdrops(self.tmdb_request['results'], self.kwargs['type'])
+        if self.kwargs['type'] == 'movies':
+            results = self.tmdb_request['results'] = filter_obscure_movies(results)
+        return results
 
 
 class MediaFeatureApiView(generics.UpdateAPIView):

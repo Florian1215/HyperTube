@@ -6,7 +6,8 @@ from series.serializers import SmallEpisodeSerializer
 from torrents.models import DownloadMedia, Torrent
 from medias.fetch import get_or_fetch_media_lang
 from medias.models import Media, Cast, Crew
-from medias.progress import get_watched_by, MediaProgressMixin, MediaWatchlistMixin, get_next_episode, remove_watched_from_watchlist
+from medias.progress import get_watched_by, MediaProgressMixin, MediaWatchlistMixin, get_next_episode, is_to_log_on_letterboxd, \
+    remove_watched_from_watchlist
 from users.models import UserHistory
 from users.serializers import UserSerializer
 
@@ -116,6 +117,7 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
     backdrops_url = serializers.SerializerMethodField()
     next_episode = serializers.SerializerMethodField()
     watched_by = serializers.SerializerMethodField()
+    to_log_on_letterboxd = serializers.SerializerMethodField()
 
     class Meta:
         model = Media
@@ -147,6 +149,7 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
             'pourcent',
             'watched_at',
             'watched_by',
+            'to_log_on_letterboxd',
             'in_watchlist',
             'type',
 
@@ -176,6 +179,9 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
         if obj.type == 'series':
             return []
         return get_watched_by(self.context['request'].user, obj)
+
+    def get_to_log_on_letterboxd(self, obj):
+        return is_to_log_on_letterboxd(self.context['request'].user, obj)
 
 
 class MediaFeatureSerializer(serializers.ModelSerializer):

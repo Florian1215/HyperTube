@@ -20,6 +20,7 @@ SECRET_KEY = environ['SECRET_KEY']
 TMDB_API_KEY = environ['TMDB_API_KEY']
 TMDB_BASE_URL = 'https://api.themoviedb.org/3'
 TMDB_MEDIAS_URL = 'https://image.tmdb.org/t/p'
+LETTERBOXD_URL = 'https://letterboxd.com'
 C411_BASE_URL = 'https://c411.org/api'
 C411_API_KEY = environ['C411_API_KEY']
 CELERY_BROKER_URL = environ.get('CELERY_BROKER_URL', 'redis://localhost:6379/0')
@@ -32,6 +33,10 @@ CELERY_BEAT_SCHEDULE = {
     'check-requested-torrents': {
         'task': 'torrents.tasks.check_requested_torrents',
         'schedule': crontab(hour=5, minute=0),
+    },
+    'sync-letterboxd-accounts': {
+        'task': 'users.tasks.sync_letterboxd_accounts',
+        'schedule': crontab(minute='*/15'),
     },
     'rotate-featured-medias': {
         'task': 'medias.tasks.rotate_featured_medias',

@@ -7,7 +7,7 @@ import useAuth from "@/contexts/AuthContext";
 import useHandleError from "@/hooks/useHandleError";
 import {ApiError} from "@/services/apiClient";
 import {usePerson, usePersonMedias} from "@/services/people.service";
-import {iPerson, PERSON_ROLES, tPersonRole} from "@/types/media";
+import {iPerson, PERSON_DEPARTMENT_ROLES, PERSON_ROLES, tPersonRole} from "@/types/media";
 import computeTotalPage from "@/utils/computeTotalPage";
 import useFormatDate from "@/utils/formatDate";
 import ExpandableText from "@/components/ui/ExpandableText";
@@ -26,8 +26,6 @@ const INFO_CLASSNAME = "flex flex-col sm:flex-row gap-4 sm:gap-8 items-center sm
 const PICTURE_CLASSNAME = "relative border w-4/5 sm:w-62 aspect-3/2 sm:aspect-5/6 shrink-0 overflow-hidden";
 const TEXT_CLASSNAME = "flex flex-col gap-2 xl:gap-4 min-w-0 items-center sm:items-start text-center sm:text-left mt-4 sm:mt-8 max-w-9/10";
 
-const DEPARTMENT_ROLES: Record<string, tPersonRole> = {Acting: "cast", Directing: "directing", Writing: "writing", Creator: "writing"};
-
 export default function Page() {
     const params = useParams();
     const id = params.id as string;
@@ -42,7 +40,7 @@ export default function Page() {
     const [index, setIndex] = useState(1);
     const [counts, setCounts] = useState<Record<tPersonRole, number>>();
     const roles = PERSON_ROLES.filter((role) => !counts || counts[role] > 0);
-    const mainRole = DEPARTMENT_ROLES[person?.department ?? ""] ?? "crew";
+    const mainRole = PERSON_DEPARTMENT_ROLES[person?.department ?? ""] ?? "crew";
     const activeRole = selectedRole ?? (roles.includes(mainRole) ? mainRole : roles[0] ?? mainRole);
     const {data: medias} = usePersonMedias(id, activeRole, index, user?.id, !!person);
 

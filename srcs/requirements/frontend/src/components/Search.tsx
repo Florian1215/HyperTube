@@ -267,8 +267,9 @@ function PeopleResults({t, people}: {t: tT, people?: iPeople[]}) {
 function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore, onFilterEmptyChange}: {t: tT, medias?: iMedia[], search: string, viewType: tViewType, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre: undefined | iGenre, hasMore: boolean, onFilterEmptyChange: (empty: boolean) => void}) {
     const locale = useLocale();
 
+    // the API may have filtered every movie of the first section
     if (medias && medias.length === 0)
-        return (<SmallText>{t("noResults")}</SmallText>);
+        return hasMore ? null : (<SmallText>{t("noResults")}</SmallText>);
 
     if (search === SEARCH_UPCOMING)
         return (<MediasGrid mediaSets={medias} showEpisode={true} showProgress={false} getLabel={(media) => formatReleaseDate(media, locale)}/>);
@@ -280,8 +281,9 @@ function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore,
         return (<MediasGrid mediaSets={medias}/>);
 
     const today = new Date();
+    // the movies with few votes are already filtered by the API, with their runtime
     if (medias)
-        medias = medias.filter(m => m.poster_url?.length > 0 && m.backdrop_url?.length > 0 && (m.vote_count > 10 || !m.release_date || new Date(m.release_date) > today));
+        medias = medias.filter(m => m.poster_url?.length > 0 && m.backdrop_url?.length > 0 && (m.type === "movies" || m.vote_count > 10 || !m.release_date || new Date(m.release_date) > today));
 
     // the next sections are loaded while the filtered list is empty
     if (medias && medias.length === 0)

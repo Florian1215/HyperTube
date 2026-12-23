@@ -5,7 +5,7 @@ import React from "react";
 import type {Metadata, Viewport} from "next";
 import {NextIntlClientProvider} from "next-intl";
 import {getLocale, getMessages, getTranslations} from "next-intl/server";
-import {getFeatured, linkPreview, SITE_NAME} from "@/utils/linkPreview";
+import {getFeatured, linkPreview, previewVersion, SITE_NAME} from "@/utils/linkPreview";
 import Providers from "@/app/providers";
 import Colors from "@/components/Colors";
 import {AuthProvider} from "@/contexts/AuthContext";
@@ -44,7 +44,7 @@ const baseMetadata: Metadata = {
 };
 
 /** The preview of a link to the site: the media featured on the home page, the most recent first.
- * The media pages replace it with their own one. */
+ * The media, search, person and user pages replace it with their own one. */
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getLocale();
     const t = await getTranslations("meta");
@@ -53,10 +53,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
     return {
         ...baseMetadata,
-        ...linkPreview({
+        ...await linkPreview({
             title: SITE_NAME,
             description: titles ? t("featuredDescription", {titles}) : t("defaultDescription"),
-            images: featured.map((media) => media.backdrop_url),
+            page: {page: "home", version: previewVersion(featured.map((media) => media.backdrop_url))},
+            locale,
         }),
     };
 }

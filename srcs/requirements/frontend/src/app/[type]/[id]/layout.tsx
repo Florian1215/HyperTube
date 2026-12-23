@@ -2,7 +2,7 @@ import React from "react";
 import type {Metadata} from "next";
 import {getLocale, getTranslations} from "next-intl/server";
 import {iMediaDetails} from "@/types/media";
-import {fetchApi, linkPreview} from "@/utils/linkPreview";
+import {fetchApi, linkPreview, previewVersion} from "@/utils/linkPreview";
 
 /** The preview of a link to a movie or a series: its title, its summary and its backdrop. */
 export async function generateMetadata({params}: {params: Promise<{type: string, id: string}>}): Promise<Metadata> {
@@ -18,7 +18,8 @@ export async function generateMetadata({params}: {params: Promise<{type: string,
     return linkPreview({
         title: media.year ? `${media.title} (${media.year})` : media.title,
         description: media.summary || t("mediaDescription", {title: media.title}),
-        images: [media.backdrop_url],
+        page: {page: "media", type, id, version: previewVersion([media.backdrop_url])},
+        locale,
     });
 }
 

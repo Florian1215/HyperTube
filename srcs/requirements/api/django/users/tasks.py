@@ -1,0 +1,50 @@
+import logging
+
+from celery import shared_task
+from django.db import DataError
+from django.utils import timezone
+from rest_framework.exceptions import APIException
+
+from users.letterboxd import import_film, sync_feed
+from users.models import LetterboxdAccount
+
+logger = logging.getLogger(__name__)
+
+
+@shared_task
+def sync_letterboxd_accounts():
+    for account in LetterboxdAccount.objects.filter(user__is_active=True).select_related('user'):
+        try:
+            sync_feed(account)
+        except APIException as exc:
+            logger.warning('Letterboxd of %s not synced: %s', account.user, exc)
+
+
+@shared_task
+def sync_letterboxd_account(account_id, language):
+    account = LetterboxdAccount.objects.select_related('user').filter(id=account_id).first()
+    if account:
+        sync_feed(account, language)
+
+
+@shared_task
+def import_letterboxd_export(account_id, films, language):
+    accounts = LetterboxdAccount.objects.filter(id=account_id)
+    account = accounts.select_related('user').first()
+    if account is None:
+        return
+    not_found = []
+    try:
+        for done, film in enumerate(films, 1):
+            try:
+                import_film(account.user, film, language)
+            except (APIException, DataError) as exc:
+                logger.warning('Letterboxd film not imported: %s (%s): %s', film['name'], film['year'], exc)
+                not_found.append(f'{film["name"]} ({film["year"]})' if film['year'] else film['name'])
+            # updated_at tells that the import is still running. Disconnected meanwhile: nothing more to import
+            if not accounts.update(done=done, updated_at=timezone.now()):
+                return
+    except Exception:
+        accounts.update(status=LetterboxdAccount.ERROR, not_found=not_found)
+        raise
+    accounts.update(status=LetterboxdAccount.IDLE, not_found=not_found, imported_at=timezone.now())

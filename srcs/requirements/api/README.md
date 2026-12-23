@@ -1316,6 +1316,17 @@ When no profile picture is stored, responses include `"profile_picture": null`.
 
 ---
 
+## Letterboxd endpoints
+
+They all need to be authenticated, and return the connected account: `{"username": null}` without one.
+
+- `GET /users/letterboxd/`: the account and the progress of the import (`status`: `idle`, `importing` or `error`, `done`, `total`, `not_found`)
+- `PUT /users/letterboxd/` `{"username"}`: connects a Letterboxd account. Its public RSS feed (the last logs) is read now, then every 15 minutes
+- `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
+- `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist), 10 MB maximum
+
+A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).
+
 ## Stream endpoints *(temporarily public — will move behind auth)*
 
 ### GET /stream/{id}
