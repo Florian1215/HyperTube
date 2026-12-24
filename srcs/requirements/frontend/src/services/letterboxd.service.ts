@@ -128,10 +128,13 @@ export function getLetterboxdSuggestions(locale: string, films: iLetterboxdNotFo
     });
 }
 
-export function getNotFoundStatus(film: iLetterboxdNotFound): tLetterboxdStatus {
+/** From the files of the export that have the film. null: the first imports only kept its name, it can't be guessed. */
+export function getNotFoundStatus(film: iLetterboxdNotFound): tLetterboxdStatus | null {
     if (film.logs.length)
         return "log";
-    return film.watchlist && !film.watched ? "watchlist" : "watched";
+    if (film.watched)
+        return "watched";
+    return film.watchlist ? "watchlist" : null;
 }
 
 export function chooseLetterboxdMedia(locale: string, {name, year}: iLetterboxdNotFound, choice: iLetterboxdChoice) {

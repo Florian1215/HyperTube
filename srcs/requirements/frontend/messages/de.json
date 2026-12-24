@@ -229,6 +229,7 @@
       "notFound": "{count, plural, one {Titel nicht gefunden} other {Titel nicht gefunden}} ({count})",
       "notFoundWarning": "{count, plural, one {# Titel nicht gefunden} other {# Titel nicht gefunden}}",
       "tooLarge": "Die Datei ist zu groß (maximal {max} MB).",
+      "unknownFile": "{count, plural, one {# Titel stammt aus einem alten Import} other {# Titel stammen aus einem alten Import}}: Importieren Sie Ihren Export erneut, um zu wissen, ob sie geloggt oder in der Watchlist waren.",
       "disconnect": "Von Letterboxd trennen"
     }
   },

@@ -10,6 +10,7 @@ import {MEDIA_TYPES, tMedia} from "@/types/utils";
 import ModalLayout from "@/components/layout/ModalLayout";
 import Button from "@/components/ui/Button/Button";
 import IconButton from "@/components/ui/Button/IconButton";
+import SmallText from "@/components/ui/SmallText";
 import {TitleMedia} from "@/components/Title";
 import {Backdrop, BACKDROP_CLASS, FilmStatus, FilmTitle, LIST_CLASS, POPUP_CLASS, ROW_CLASS} from "@/app/settings/LetterboxdFilm";
 import {getLetterboxdSuggestions, getNotFoundKey, getNotFoundStatus, iLetterboxdAccepted, iLetterboxdChoice, iLetterboxdNotFound, iLetterboxdSuggestion,
@@ -23,8 +24,10 @@ const MENU_MARGIN = 8;
 const ROW_TOP = 72;
 
 /** Imported as it is on Letterboxd: logged, watched or in the watchlist, with its dates. */
-function getChoice(film: iLetterboxdNotFound, media: iLetterboxdSuggestion): iLetterboxdChoice {
+function getChoice(film: iLetterboxdNotFound, media: iLetterboxdSuggestion): iLetterboxdChoice | null {
     const status = getNotFoundStatus(film);
+    if (!status)
+        return null;
     const dates: (string | null)[] = {log: film.logs, watched: [film.watched], watchlist: [film.watchlist]}[status];
 
     return {type: media.type, id: Number(media.id), status, dates: dates.filter((date): date is string => !!date)};
@@ -68,10 +71,11 @@ export default function LetterboxdMatchModal({films, progress, acceptAction, ign
         return {film, key, media: key in changes ? changes[key] : suggestions[key]?.[0] ?? null};
     });
     const loading = rows.some(({key}) => suggestions[key] === undefined);
-    const count = rows.filter(({media}) => media).length;
+    const count = rows.filter(({film, media}) => media && getNotFoundStatus(film)).length;
+    const unknown = rows.filter(({film}) => !getNotFoundStatus(film)).length;
 
-    // the films whose search failed stay in the list
-    const acceptAll = () => acceptAction(rows.filter(({key, media}) => media || key in changes || suggestions[key])
+    // the films whose search failed stay in the list, and the ones without a known file until the next import
+    const acceptAll = () => acceptAction(rows.filter(({film, key, media}) => getNotFoundStatus(film) && (media || key in changes || suggestions[key]))
         .map(({film, key, media}) => ({film, choice: media && getChoice(film, media), ignored: key in changes})));
 
     // the menu open can already be the one of another film
@@ -98,6 +102,7 @@ export default function LetterboxdMatchModal({films, progress, acceptAction, ign
                         }}/>)}
                 </ul>
             </div>
+            {unknown > 0 && <SmallText className="shrink-0 mt-5 text-center">{t("unknownFile", {count: unknown})}</SmallText>}
             <Button className="w-full shrink-0 mt-5" onClick={count && !loading && !progress ? acceptAll : undefined}>
                 {progress ? t("importing", progress) : loading ? t("searching") : t("acceptAll", {count})}
             </Button>

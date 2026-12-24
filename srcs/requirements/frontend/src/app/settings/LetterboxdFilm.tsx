@@ -36,12 +36,15 @@ export function Backdrop({media, disabled}: {media: {backdrop_url: string}, disa
 }
 
 /** An eye when it was watched, with its date when it was logged, or the icon of the watchlist. */
-export function FilmStatus({status, date, className}: {status: tLetterboxdStatus, date?: string | null, className: string}) {
+export function FilmStatus({status, date, className}: {status: tLetterboxdStatus | null, date?: string | null, className: string}) {
     const t = useTranslations("settings.letterboxd");
     const locale = useLocale();
     // a day without a time would be read in UTC: it could be the day before
     const day = date && new Date(date.length === 10 ? `${date}T12:00` : date);
 
+    // the columns keep their place
+    if (!status)
+        return <span className={className}/>;
     return (<span title={t(`status.${status}`)} className={`flex items-center gap-1.5 text-xs text-gray whitespace-nowrap ${className}`}>
         {status === "watchlist" ? <BookmarkIcon size={18} color="current"/> : <EyeIcon size={18} color="current"/>}
         <span className="sr-only">{t(`status.${status}`)}</span>
