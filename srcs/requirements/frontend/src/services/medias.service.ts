@@ -127,6 +127,7 @@ export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia,
     queryClient.setQueriesData<iCollection>({queryKey: ["collection"]}, (current) => current?.parts && {...current, parts: current.parts.map(setWatchlist)});
     queryClient.setQueriesData<iMediaDetails>({queryKey: ["media", media.type, mediaId]}, (current) => current && {...current, in_watchlist: inWatchlist});
     void queryClient.invalidateQueries({queryKey: ["user-watchlist"]});
+    void queryClient.invalidateQueries({queryKey: ["user-library"]});
 }
 
 const NO_PROGRESS: iProgress = {progress: 0, complete: false, pourcent: 0, watched_at: ""};
@@ -137,6 +138,7 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
 
     void queryClient.invalidateQueries({queryKey: ["user-media-history", userId, "continue"]});
     void queryClient.invalidateQueries({queryKey: ["user-media-history", "following"]});
+    void queryClient.invalidateQueries({queryKey: ["user-library", userId]});
     void queryClient.invalidateQueries({queryKey: ["medias", media.type, SEARCH_FRIENDS]});
 
     void queryClient.invalidateQueries({queryKey: ["people"]});

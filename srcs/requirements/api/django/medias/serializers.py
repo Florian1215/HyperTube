@@ -6,8 +6,8 @@ from series.serializers import SmallEpisodeSerializer
 from torrents.models import DownloadMedia, Torrent
 from medias.fetch import get_or_fetch_media_lang
 from medias.models import Media, Cast, Crew
-from medias.progress import get_watched_by, MediaProgressMixin, MediaWatchlistMixin, get_next_episode, is_to_log_on_letterboxd, \
-    remove_watched_from_watchlist
+from medias.progress import count_watched_serie_episodes, get_views, get_watched_by, MediaProgressMixin, MediaWatchlistMixin, get_next_episode, \
+    is_to_log_on_letterboxd, remove_watched_from_watchlist
 from users.models import UserHistory
 from users.serializers import UserSerializer
 
@@ -42,6 +42,32 @@ class SmallMediaSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistMi
     class Meta:
         model = Media
         fields = SMALL_MEDIA_FIELDS
+
+
+class MediaLibrarySerializer(SmallMediaSerializer):
+    genres = serializers.SerializerMethodField()
+    # the dates of the views of the user of the list, the last one first: null when it's unknown
+    views = serializers.SerializerMethodField()
+    # of the user of the list, null for a movie
+    watched_episodes = serializers.SerializerMethodField()
+    listed_at = serializers.DateTimeField(read_only=True)
+    viewer_watched = serializers.BooleanField(read_only=True)
+
+    class Meta(SmallMediaSerializer.Meta):
+        fields = SMALL_MEDIA_FIELDS + ['genres', 'rating', 'views', 'watched_episodes', 'number_of_episodes', 'listed_at', 'viewer_watched']
+
+    def get_views(self, obj):
+        user = self.context['user_history']
+        if not obj.history.filter(user=user, complete=True).exists():
+            return []
+        return get_views(obj, user)
+
+    def get_watched_episodes(self, obj):
+        return count_watched_serie_episodes(obj, self.context['user_history']) if obj.type == 'series' else None
+
+    @staticmethod
+    def get_genres(obj):
+        return [g.genre_id for g in obj.genres.all()]
 
 
 class MediaDirectStreamSerializer(SmallMediaSerializer):

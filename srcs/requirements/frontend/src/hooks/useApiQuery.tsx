@@ -1,4 +1,4 @@
-import {InfiniteData, Query, QueryClient, useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {InfiniteData, keepPreviousData, Query, QueryClient, useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {useLocale} from "next-intl";
 import {tListResponse} from "@/types/api";
 import {iCollection, iMedia, iMediaDetails} from "@/types/media";
@@ -17,7 +17,7 @@ export default function useApiQuery<T>(key: unknown[], fn: (locale: string, sign
     });
 }
 
-export function useApiInfiniteQuery<T>(key: unknown[], fn: (locale: string, page: number, signal?: AbortSignal) => Promise<tListResponse<T>>, enabled = true) {
+export function useApiInfiniteQuery<T, R extends tListResponse<T> = tListResponse<T>>(key: unknown[], fn: (locale: string, page: number, signal?: AbortSignal) => Promise<R>, enabled = true, keepPrevious = false) {
     const locale = useLocale();
     const queryKey = [...key, locale];
 
@@ -27,6 +27,8 @@ export function useApiInfiniteQuery<T>(key: unknown[], fn: (locale: string, page
         initialPageParam: 1,
         getNextPageParam: (lastPage, _, lastPageParam) => lastPage.next ? lastPageParam + 1 : undefined,
         enabled: enabled && !!locale,
+        // the previous results stay until the new ones are loaded
+        ...(keepPrevious && {placeholderData: keepPreviousData}),
         retry: false
     });
 }
@@ -81,7 +83,7 @@ export function updateMediaBackdrop(queryClient: QueryClient, media: Pick<iMedia
     const setBackdrop = <T extends Pick<iMedia, "id" | "type" | "backdrop_url">>(v: T): T =>
         (v.type === media.type && String(v.id) === String(media.id)) ? {...v, backdrop_url: media.backdrop_url} : v;
 
-    ["medias", "user-media-history", "user-watchlist"].forEach((key) => {
+    ["medias", "user-media-history", "user-watchlist", "user-library"].forEach((key) => {
         queryClient.getQueriesData<tListData<iMedia>>({queryKey: [key]}).forEach(([queryKey, current]) => {
             if (current)
                 queryClient.setQueryData(queryKey, mapListData(current, (list) => list.results ? {...list, results: list.results.map(setBackdrop)} : list));

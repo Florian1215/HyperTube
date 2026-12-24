@@ -6,7 +6,7 @@ import {blockUser} from "@/services/users.service";
 import {iUser} from "@/types/user";
 
 // everything a block can change: profiles, follows, lists of users and the friends activity
-const BLOCK_QUERIES = ["user", "users", "user-follows", "user-blocked", "user-media-history"];
+const BLOCK_QUERIES = ["user", "users", "user-follows", "user-blocked", "user-media-history", "user-library"];
 
 export default function useBlockUser() {
     const {execute} = useApiMutation();

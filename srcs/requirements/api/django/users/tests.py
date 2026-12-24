@@ -12,7 +12,8 @@ from rest_framework.exceptions import APIException, NotFound
 from rest_framework.test import APIClient
 
 from config.exceptions import ServiceUnavailable
-from medias.models import Media
+from medias.models import Genre, Media
+from series.models import Episode, Season
 from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_series, sync_feed
 from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
 from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserWatchlist
@@ -617,3 +618,137 @@ class UsernameTests(TestCase):
         for username, status in (('nino', 400), ('ab', 400), ('new_user', 201)):
             response = self.client.post('/api/v1/users/', {'username': username, 'password': 'a-Long-pass-42'}, format='json')
             self.assertEqual(response.status_code, status, username)
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
+class LibraryTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('user', password='x')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        drama, crime = (Genre.objects.create(genre_id=genre_id) for genre_id in (18, 80))
+        for tmdb_id, title, year, rating, type, genres in ((1, 'Zodiac', '2007', 7.5, 'movies', [drama, crime]), (2, 'Élite', '2018', 8, 'series', [crime]),
+                                                           (3, 'eXistenZ', '1999', 6.8, 'movies', []), (4, 'Amélie', '2001', 7.9, 'movies', [drama])):
+            media = create_movie(tmdb_id, title, year)
+            Media.objects.filter(id=media.id).update(type=type, rating=rating)
+            media.genres.set(genres)
+            UserWatchlist.objects.create(user=self.user, media=media)
+
+    def library(self, name='watchlist', **params):
+        response = self.client.get(f'/api/v1/users/{self.user.id}/library/{name}/', params)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], len(response.data['results']))
+        return [int(media['id']) for media in response.data['results']]
+
+    def test_sort(self):
+        self.assertEqual(self.library(), [4, 3, 2, 1])
+        self.assertEqual(self.library(sort='title', order='asc'), [4, 2, 3, 1])
+        self.assertEqual(self.library(sort='title', order='desc'), [1, 3, 2, 4])
+        self.assertEqual(self.library(sort='year', order='desc'), [2, 1, 4, 3])
+        self.assertEqual(self.library(sort='grade', order='asc'), [3, 1, 4, 2])
+        self.assertEqual(self.library(sort='password'), [4, 3, 2, 1])
+
+    def test_filters(self):
+        for search in ('amelie', 'AMÉLIE', ' mél '):
+            self.assertEqual(self.library(search=search), [4], search)
+        self.assertEqual(self.library(search='%'), [])
+        self.assertEqual(self.library(type='series'), [2])
+        self.assertEqual(self.library(type='movies'), [4, 3, 1])
+        self.assertEqual(self.library(genres='18'), [4, 1])
+        self.assertEqual(self.library(genres='18,80'), [1])
+        self.assertEqual(self.library(genres='x'), [4, 3, 2, 1])
+        self.assertEqual(self.library(genres='80', type='movies', search='zod', sort='title'), [1])
+
+    def test_original_title(self):
+        media = Media.objects.get(tmdb_id=4)
+        media.languages.update(title='The Fabulous Destiny')
+        self.assertEqual((self.library(search='amelie'), self.library(search='fabulous')), ([4], [4]))
+        self.assertEqual(self.library(sort='title'), [2, 3, 4, 1])
+
+    def test_history_has_each_media_once(self):
+        zodiac, amelie = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 4))
+        for media in (zodiac, amelie, zodiac):
+            UserHistory.objects.create(user=self.user, media=media, complete=True, pourcent=100)
+        self.assertEqual(self.library('history'), [1, 4])
+        self.assertEqual(self.library('history', genres='18,80'), [1])
+        result = self.client.get(f'/api/v1/users/{self.user.id}/library/history/').data['results'][0]
+        self.assertEqual((result['genres'], result['rating'], result['complete']), ([18, 80], 7.5, True))
+
+    def test_years(self):
+        self.assertEqual(self.library(year='2001'), [4])
+        self.assertEqual(self.library(year='2000s'), [4, 1])
+        self.assertEqual(self.library(year='200'), [4, 3, 2, 1])
+        response = self.client.get(f'/api/v1/users/{self.user.id}/library/watchlist/', {'type': 'movies', 'year': '2001'})
+        self.assertEqual(response.data['years'], ['2007', '2001', '1999'])
+
+    def test_rating(self):
+        self.assertEqual((self.library(rating='7'), self.library(rating='8'), self.library(rating='x')), ([4, 2, 1], [2], [4, 3, 2, 1]))
+
+    def test_language(self):
+        Media.objects.filter(tmdb_id=4).update(original_language='fr')
+        Media.objects.filter(tmdb_id=2).update(original_language='es')
+        self.assertEqual((self.library(language='fr'), self.library(language='en'), self.library(language='x')), ([4], [3, 1], [4, 3, 2, 1]))
+        response = self.client.get(f'/api/v1/users/{self.user.id}/library/watchlist/', {'type': 'movies', 'language': 'fr'})
+        self.assertEqual(response.data['languages'], ['en', 'fr'])
+
+    def test_year_of_the_views(self):
+        zodiac, amelie = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 4))
+        for media, year in ((zodiac, 2024), (zodiac, 2026), (amelie, 2026)):
+            UserHistory.objects.create(user=self.user, media=media, complete=True, watched_at=datetime(year, 6, 1, tzinfo=tz.utc))
+        self.assertEqual((self.library('history', viewed='2024'), self.library('history', viewed='2025')), ([1], []))
+        self.assertEqual(sorted(self.library('history', viewed='2026')), [1, 4])
+        self.assertEqual(self.client.get(f'/api/v1/users/{self.user.id}/library/history/').data['viewed_years'], [2026, 2024])
+
+    def test_watched_by_the_viewer(self):
+        def watched():
+            results = self.client.get(f'/api/v1/users/{self.user.id}/library/watchlist/').data['results']
+            return [int(media['id']) for media in results if media['viewer_watched']]
+
+        other = User.objects.create_user('other', password='x')
+        zodiac, elite = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 2))
+        UserHistory.objects.create(user=other, media=zodiac, complete=True)
+        UserHistory.objects.create(user=self.user, media=Media.objects.get(tmdb_id=4), complete=True)
+        # a series is watched with its last episode
+        Media.objects.filter(id=elite.id).update(number_of_episodes=2)
+        season = Season.objects.create(serie=elite, season_number=1, rating=8, release_date='2018-10-05')
+        episodes = [Episode.objects.create(serie=elite, season=season, episode_number=number, runtime=50, rating=8) for number in (1, 2)]
+        self.client.force_authenticate(other)
+        self.assertEqual(watched(), [1])
+        UserHistory.objects.create(user=other, media=elite, episode=episodes[0], complete=True)
+        self.assertEqual(watched(), [1])
+        UserHistory.objects.create(user=other, media=elite, episode=episodes[1], complete=True)
+        self.assertEqual(watched(), [2, 1])
+        self.client.force_authenticate(None)
+        self.assertEqual(watched(), [])
+
+    def test_watched_episodes(self):
+        elite, amelie = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (2, 4))
+        Media.objects.filter(id=elite.id).update(number_of_episodes=3)
+        for season_number in (0, 1):
+            season = Season.objects.create(serie=elite, season_number=season_number, rating=8, release_date='2018-10-05')
+            for number in (1, 2):
+                episode = Episode.objects.create(serie=elite, season=season, episode_number=number, runtime=50, rating=8)
+                # watched twice, or not finished for the last one
+                for _ in range(2):
+                    UserHistory.objects.create(user=self.user, media=elite, episode=episode, complete=season_number == 0 or number == 1)
+        UserHistory.objects.create(user=self.user, media=amelie, complete=True)
+        # the ones of the user of the list, whoever looks at it
+        self.client.force_authenticate(User.objects.create_user('other', password='x'))
+        results = self.client.get(f'/api/v1/users/{self.user.id}/library/history/').data['results']
+        self.assertEqual({media['id']: (media['watched_episodes'], media['number_of_episodes']) for media in results}, {'2': (1, 3), '4': (None, None)})
+
+    def test_views(self):
+        zodiac, amelie, existenz = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 4, 3))
+        for media, watched_at, complete in ((amelie, at(12), True), (zodiac, at(10), True), (zodiac, at(15), True), (existenz, None, False)):
+            UserHistory.objects.create(user=self.user, media=media, complete=complete, watched_at=watched_at)
+        UserHistory.objects.filter(media=existenz).update(updated_at=at(1))
+        # sorted by the day of the views, not by the day they were added
+        self.assertEqual((self.library('history'), self.library('history', order='asc')), ([1, 4, 3], [3, 4, 1]))
+        results = self.client.get(f'/api/v1/users/{self.user.id}/library/history/').data['results']
+        self.assertEqual([media['views'] for media in results], [[at(15), at(10)], [at(12)], []])
+
+    def test_private(self):
+        User.objects.filter(id=self.user.id).update(history_visibility='private')
+        self.assertEqual(len(self.library()), 4)
+        self.client.force_authenticate(User.objects.create_user('other', password='x'))
+        self.assertEqual((self.library(), self.library('history')), ([], []))

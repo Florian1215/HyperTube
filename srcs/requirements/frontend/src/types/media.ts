@@ -33,6 +33,18 @@ export interface iMediaActivity extends iMedia {
     has_comment?: boolean
 }
 
+/** A media of the history or of the watchlist of a user */
+export interface iLibraryMedia extends iMedia {
+    /** the dates of the views of this user, the last one first: null when it's unknown */
+    views: (string | null)[]
+    /** by this user and without the specials, null for a movie */
+    watched_episodes: number | null
+    number_of_episodes: number | null
+    listed_at: string
+    /** entirely watched by the user who is looking at the list */
+    viewer_watched: boolean
+}
+
 export interface iMediaDetails extends iMedia{
     original_title: string
     original_language: string

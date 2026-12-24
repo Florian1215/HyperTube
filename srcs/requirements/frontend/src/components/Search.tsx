@@ -2,7 +2,7 @@
 
 import {iGenre} from "@/types/genre";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {GridIcon, ListIcon} from "@/components/Icons";
+import ViewTypeButtons from "@/components/ViewTypeButtons";
 import {useLocale, useTranslations} from "next-intl";
 import {useDebounce} from "use-debounce";
 import useGenres from "@/hooks/useGenres";
@@ -14,11 +14,10 @@ import CloseButton from "@/components/ui/Button/CloseButton";
 import MediasGrid from "@/components/MediasGrid";
 import {GAP, PAGE_PX} from "@/utils/spacing";
 import SmallText from "@/components/ui/SmallText";
-import IconButton from "@/components/ui/Button/IconButton";
 import {usePathname, useRouter} from "@/i18n/navigation";
 import {useSearchParams} from "next/navigation";
 import MediasList from "@/app/search/MediasList";
-import {iSort, SEARCH_TYPES, tSearch, tSort, tT} from "@/types/utils";
+import {iSort, SEARCH_TYPES, tSearch, tSort, tT, tViewType} from "@/types/utils";
 import {iMedia, iMediaActivity, iPeople} from "@/types/media";
 import RadioButton from "@/components/ui/Button/RadioButton";
 import HorizontalScroll from "@/components/ui/HorizontalScroll";
@@ -36,8 +35,6 @@ import {UserContextMenu} from "@/components/UserRightClick";
 import useAuth from "@/contexts/AuthContext";
 import useModal from "@/contexts/ModalContext";
 import {Link} from "@/i18n/navigation";
-
-type tViewType = | "grid" | "list";
 
 const NO_PARAMS = new URLSearchParams();
 
@@ -209,10 +206,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
             </div>
             {
                 showResults && (typeSearch === "movies" || typeSearch === "series") && debouncedSearch !== SEARCH_UPCOMING && debouncedSearch !== SEARCH_FRIENDS &&
-                <div className="flex shrink-0 gap-4">
-                    <IconButton color={viewType == "grid" ? "dblack" : "gray"} accent={true} onClick={() => handleSetViewType("grid")}><GridIcon color="current"/></IconButton>
-                    <IconButton color={viewType == "list" ? "dblack" : "gray"} accent={true} onClick={() => handleSetViewType("list")}><ListIcon color="current"/></IconButton>
-                </div>
+                <ViewTypeButtons viewType={viewType} onChange={handleSetViewType}/>
             }
         </div>
 

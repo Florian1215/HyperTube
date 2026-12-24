@@ -2,9 +2,9 @@ import {iUser} from "@/types/user";
 import useApiQuery, {useApiInfiniteQuery} from "@/hooks/useApiQuery";
 import {tListResponse} from "@/types/api";
 import apiClient from "@/services/apiClient";
-import {iMedia, iMediaActivity} from "@/types/media";
+import {iLibraryMedia, iMedia, iMediaActivity} from "@/types/media";
 import {useDebounce} from "use-debounce";
-import {tMedia} from "@/types/utils";
+import {iSort, tMedia} from "@/types/utils";
 
 export function getUser(locale: string, userId: string) {
     return apiClient<iUser>(`users/${userId}/`, locale);
@@ -87,6 +87,48 @@ export function useUserWatchlist(userId?: number, page = 1) {
         ["user-watchlist", userId, page],
         (locale: string) => apiClient<tListResponse<iMedia>>(`users/${userId}/watchlist/?page=${page}`, locale),
         !!userId
+    );
+}
+
+export type tLibrary = "history" | "watchlist";
+
+/** Empty when it isn't filtered. year: "2024", or "2020s" for the decade; rating: the lowest one; language: the original one;
+ * viewed: the year when the user watched it. */
+export interface iLibraryFilters {
+    year: string
+    rating: string
+    language: string
+    viewed: string
+}
+
+type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort};
+type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[]};
+
+/** The medias of a list of the user, each one once, filtered and sorted by the API. */
+export function useUserLibrary(userId: number, list: tLibrary, {search, type, genres, sort, ...filters}: tLibraryParams) {
+    const [debouncedSearch] = useDebounce(search.trim(), 200);
+    const params = new URLSearchParams();
+    if (debouncedSearch)
+        params.set("search", debouncedSearch);
+    if (type)
+        params.set("type", type);
+    if (genres.length > 0)
+        params.set("genres", genres.join(","));
+    Object.entries(filters).forEach(([name, value]) => value && params.set(name, value));
+    if (!sort.type && !sort.side)
+        params.set("order", "asc");
+    if (sort.type) {
+        // first side: from A to Z, but the newest and the best rated first
+        params.set("sort", sort.type);
+        params.set("order", (sort.type === "title") === sort.side ? "asc" : "desc");
+    }
+    const query = params.toString();
+
+    return useApiInfiniteQuery<iLibraryMedia, tLibraryResponse>(
+        ["user-library", userId, list, query],
+        (locale, page, signal) => apiClient(`users/${userId}/library/${list}/?${query}&page=${page}`, locale, {signal}),
+        true,
+        true
     );
 }
 

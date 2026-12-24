@@ -6,6 +6,8 @@ export interface iAxe {
     y: number
 }
 
+export type tViewType = "grid" | "list";
+
 export type tSort = "title" | "genre" | "grade" | "year";
 export interface iSort {
     type?: tSort;

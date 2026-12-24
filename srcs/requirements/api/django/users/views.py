@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Value
 from django.utils import timezone
+from django.utils.translation import get_language_from_request
 from rest_framework import viewsets, generics
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -14,7 +15,8 @@ from config.errors import CANNOT_BLOCK_YOURSELF, CANNOT_FOLLOW_BLOCKED, CANNOT_F
 from medias.context import LangHistoryContext
 from medias.models import Media
 from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaContinueWatchingSerializer, MediaHistorySerializer, \
-    SmallMediaSerializer
+    MediaLibrarySerializer, SmallMediaSerializer
+from users.library import filter_library, get_library, get_options
 from users.models import User, UserBlock, UserFollow, UserHistory
 from users.permissions import IsUserOwner
 from users.visibility import blocked_viewer, can_see_history, history_visible
@@ -214,6 +216,24 @@ class UserWatchlistApiView(LangHistoryContext, generics.ListAPIView):
         if media_type in ('movies', 'series'):
             queryset = queryset.filter(type=media_type)
         return queryset.order_by('-watchlist__created_at')
+
+
+class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
+    """The medias of the history or of the watchlist, each one once, searched, filtered and sorted."""
+    serializer_class = MediaLibrarySerializer
+
+    def get_queryset(self):
+        library = get_library(self.kwargs['user_id'], self.kwargs['list'])
+        return library if can_see_history(self.request.user, self.kwargs['user_id']) else library.none()
+
+    def filter_queryset(self, queryset):
+        return filter_library(queryset, self.request.query_params, get_language_from_request(self.request), self.request.user,
+                              self.kwargs['user_id'])
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        response.data.update(get_options(self.get_queryset(), request.query_params, self.kwargs['user_id']))
+        return response
 
 
 class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):

@@ -1,6 +1,6 @@
 import {Link, useRouter} from "@/i18n/navigation";
 import {useTranslations} from "next-intl";
-import React, {Dispatch, SetStateAction, useState} from "react";
+import React, {Dispatch, ReactNode, SetStateAction, useState} from "react";
 import LoadingText from "@/components/LoadingText";
 import {iGenre} from "@/types/genre";
 import Button from "@/components/ui/Button/Button";
@@ -17,7 +17,7 @@ import {TitleMedia} from "@/components/Title";
 import Rating from "@/components/Rating";
 
 
-export default function MediaCardList({media, user, setFilterGenre} : {media?: iMedia, user?: iUser, setFilterGenre: Dispatch<SetStateAction<iGenre[]>>}) {
+export default function MediaCardList({media, user, setFilterGenre, details, date, extra, faded=false} : {extra?: ReactNode, faded?: boolean, media?: iMedia, details?: ReactNode, date?: ReactNode, user?: iUser, setFilterGenre: Dispatch<SetStateAction<iGenre[]>>}) {
     const router = useRouter();
     const t = useTranslations("media");
     const [contextMenu, setContextMenu] = useState<iAxe>();
@@ -32,7 +32,7 @@ export default function MediaCardList({media, user, setFilterGenre} : {media?: i
     };
 
     return (<tr onContextMenu={handleContextMenu}>
-        <td className="p-2 xl:p-4">
+        <td className={`p-2 xl:p-4 transition-opacity ${faded ? "opacity-25" : ""}`}>
             {user && media && <MediaRightClick user={user} media={media} contextMenu={contextMenu} setContextMenu={setContextMenu}/>}
             <HoverEffect className="aspect-3/2 relative" innerClassName="border overflow-hidden rounded-media" disabled={!media || !!contextMenu}>
                 <div className="custom-noise"/>
@@ -48,11 +48,12 @@ export default function MediaCardList({media, user, setFilterGenre} : {media?: i
                 </Link>}
             </HoverEffect>
         </td>
-        <td className="sm:px-3">
+        <td className={`sm:px-3 ${details ? "py-2" : ""}`}>
             {media ? <Link href={formatURL(media)}>
                     <TitleMedia media={media} clickable={true} tightTruncate={true} className="sm:gap-2"/>
                 </Link> :
                 <LoadingText/>}
+            {details}
         </td>
         <td/>
         <td className="*:hidden lg:*:flex">
@@ -61,8 +62,10 @@ export default function MediaCardList({media, user, setFilterGenre} : {media?: i
         <td className="*:hidden sm:*:flex">
             <Rating media={media} className="font-medium"/>
         </td>
-        <td className="*:hidden sm:*:inline-block text-right sm:pr-2 xl:pr-4">
-            <Button className="px-3" onClick={() => media && router.push(formatURL(media))}>{t("watch")}</Button>
-        </td>
+        {extra !== undefined && <td className="*:hidden md:*:block">{extra}</td>}
+        {date !== undefined ? <td className="*:hidden sm:*:block text-right">{date}</td> :
+            <td className="*:hidden sm:*:inline-block text-right sm:pr-2 xl:pr-4">
+                <Button className="px-3" onClick={() => media && router.push(formatURL(media))}>{t("watch")}</Button>
+            </td>}
     </tr>);
 }

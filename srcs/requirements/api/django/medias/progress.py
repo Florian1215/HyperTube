@@ -25,6 +25,11 @@ def count_watched_episodes(user, **filters):
     return UserHistory.objects.filter(user=user, complete=True, **filters).values('episode').distinct().count()
 
 
+def count_watched_serie_episodes(serie, user):
+    """Without the specials, that number_of_episodes doesn't count either."""
+    return count_watched_episodes(user, media=serie, episode__season__season_number__gte=1)
+
+
 def get_views(media, user):
     history = UserHistory.objects.filter(user=user, media=media, complete=True).order_by('id')
     if media.type != 'series':
@@ -83,8 +88,7 @@ def get_serie_progress(serie, user):
         return res
     res['progress'] = last.progress
     res['watched_at'] = last.watched_at
-    watched = count_watched_episodes(user, media=serie, episode__season__season_number__gte=1)
-    res.update(get_progress_ratio(watched, serie.number_of_episodes))
+    res.update(get_progress_ratio(count_watched_serie_episodes(serie, user), serie.number_of_episodes))
     return res
 
 

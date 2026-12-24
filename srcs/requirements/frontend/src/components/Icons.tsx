@@ -178,6 +178,14 @@ export function ListIcon({color="dblack", size=20}) {
     </svg>);
 }
 
+export function FilterIcon({color="dblack", size=20, filled=false}) {
+    const fullColor = `var(--color-${color})`;
+
+    return (<svg height={size} width={size} fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+        <path d="M2 3H18L12 10.2V15.5L8 17.5V10.2L2 3Z" fill={filled ? fullColor : "none"} stroke={fullColor} strokeWidth="2" strokeLinejoin="round"/>
+    </svg>);
+}
+
 export function SortIcon({sideUp=true, color="dblack", size=15}) {
     const fullColor = `var(--color-${color})`;
 
