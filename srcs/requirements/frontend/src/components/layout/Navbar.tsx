@@ -13,7 +13,7 @@ import IconButton from "@/components/ui/Button/IconButton";
 import Colors from "@/components/Colors";
 import {PAGE_PX} from "@/utils/spacing";
 import hasPerm from "@/utils/hasPerm";
-import {useAdminRequests} from "@/services/admin.service";
+import {useAdminImports, useAdminRequests} from "@/services/admin.service";
 
 interface iMenuItem {
     name: string
@@ -39,19 +39,21 @@ export default function Navbar() {
 
     const isAdmin = hasPerm(user ?? undefined, "admin");
     const {data: requests} = useAdminRequests(1, isAdmin);
+    const {data: imports} = useAdminImports(1, isAdmin, false);
     const requestsCount = requests?.count ?? 0;
 
     const adminItems: iMenuItem[] = isAdmin ? [
-        ...(requestsCount > 0 ? [{name: `${t("requests")} (${requestsCount})`, href: "/requests"}] : []),
+        // the imported torrents stay in the page until they are deleted
+        ...(requestsCount > 0 || imports?.count ? [{name: t("requests") + (requestsCount > 0 ? ` (${requestsCount})` : ""), href: "/requests"}] : []),
         {name: t("downloads"), href: "/downloads"},
         {name: t("users"), href: "/users"},
         {name: t("admin"), href: "/admin/", external: true},
     ] : [];
     const menuItems: iMenuItem[] = user ? [
         {name: t("profile"), href: `/users/${user.id}`},
-        ...adminItems.map((item, index) => ({...item, separated: index === 0})),
-        {name: t("settings"), href: "/settings", separated: isAdmin},
+        {name: t("settings"), href: "/settings"},
         {name: t("logout"), action: logout, danger: true, icon: (selected) => <ExitDoorIcon selected={selected} color="current"/>},
+        ...adminItems.map((item, index) => ({...item, separated: index === 0})),
     ] : [
         {name: t("signin"), action: () => openModal({type: "signin"})},
         {name: t("createAccount"), action: () => openModal({type: "register"})},
@@ -137,7 +139,7 @@ function AccountMenu({label, items, onClick, hasMenu, children}: {label: string,
         {isOpen && <div className="absolute z-50 top-full right-0 pt-2 sm:pt-4" role="menu">
             <div className="flex flex-col gap-1 items-start bg-dwhite py-4 px-5 custom-shadow-m border border-dblack rounded-media">
                 {items.map((item) => <React.Fragment key={item.name}>
-                    {item.separated && <hr className="w-full my-2 border-gray"/>}
+                    {item.separated && <hr className="self-stretch -mx-5 my-2 border-gray"/>}
                     {item.href && item.external ?
                         <a role="menuitem" className={`${itemClassName} flex items-center justify-between gap-4 w-full hover:text-accent`} href={item.href} target="_blank" rel="noopener noreferrer" onClick={() => setIsOpen(false)}>
                             {item.name}
