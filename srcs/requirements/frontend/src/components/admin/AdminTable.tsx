@@ -55,8 +55,9 @@ export function UserCell({user}: {user: iUser | null}) {
     </Link>);
 }
 
+/** Always the time of Paris, on 24 hours, whatever the language and the time zone of the browser. */
 export function formatDateTime(date: string, locale: string) {
-    return new Date(date).toLocaleString(locale, {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+    return new Date(date).toLocaleString(locale, {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris"});
 }
 
 export function episodeCode(season: number | null, episode: number | null) {
