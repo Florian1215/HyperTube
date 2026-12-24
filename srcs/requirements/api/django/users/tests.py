@@ -798,8 +798,9 @@ class LibraryTests(TestCase):
             for number in (1, 2):
                 episode = Episode.objects.create(serie=elite, season=season, episode_number=number, runtime=50, rating=8)
                 # watched twice, or not finished for the last one
-                for _ in range(2):
-                    UserHistory.objects.create(user=self.user, media=elite, episode=episode, complete=season_number == 0 or number == 1)
+                complete = season_number == 0 or number == 1
+                for _ in range(2 if complete else 1):
+                    UserHistory.objects.create(user=self.user, media=elite, episode=episode, complete=complete)
         UserHistory.objects.create(user=self.user, media=amelie, complete=True)
         # the ones of the user of the list, whoever looks at it
         self.client.force_authenticate(User.objects.create_user('other', password='x'))

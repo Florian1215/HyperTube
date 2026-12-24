@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 
+from django.db import transaction
 from django.db.models import Max
 from django.utils.translation import get_language_from_request
 from rest_framework import generics, status
@@ -76,7 +77,7 @@ class MediasFeatureApiView(LangHistoryContext, generics.ListAPIView):
 class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generics.DestroyAPIView):
     serializer_class = MediaProgressSerializer
 
-    def get_object(self):
+    def get_target(self):
         media = get_or_fetch_media(self.request, self.kwargs['media_id'], self.kwargs['type'])
         args = {
             'user': self.request.user,
@@ -91,16 +92,28 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
                 args['episode'] = season.episodes.get(episode_number=data['episode_number'])
             except (Episode.DoesNotExist, ValueError):
                 raise NotFound(MEDIA_NOT_FOUND.format(type='episode'))
-        if self.request.method in ['PUT', 'PATCH']:
-            if not isinstance(self.request.data, Mapping) or (not self.request.data.get('progress') and not self.request.data.get('complete') and not self.request.data.get('pourcent')):
-                raise ValidationError()
-            obj, _ = UserHistory.objects.get_or_create(**args, complete=False)
-        else:
-            # a media watched several times has one entry per view: the last one is the one displayed (MediaProgressMixin)
-            obj = UserHistory.objects.filter(**args).order_by('-updated_at').first()
-            if obj is None:
-                raise NotFound(PROGRESS_NOT_FOUND)
+        return args
+
+    def get_object(self):
+        # a media watched several times has one entry per view: the last one is the one displayed (MediaProgressMixin)
+        obj = UserHistory.objects.filter(**self.get_target()).order_by('-updated_at').first()
+        if obj is None:
+            raise NotFound(PROGRESS_NOT_FOUND)
         return obj
+
+    def update(self, request, *args, partial=False, **kwargs):
+        # can call TMDB: before the transaction, that locks the view
+        target = self.get_target()
+        data = request.data
+        if not isinstance(data, Mapping) or not (data.get('progress') or data.get('complete') or data.get('pourcent')):
+            raise ValidationError()
+        with transaction.atomic():
+            # two saves at the same time (two devices, the end of the video): the second one waits for the first one
+            obj, _ = UserHistory.objects.select_for_update().get_or_create(**target, complete=False)
+            serializer = self.get_serializer(obj, data=data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+        return Response(serializer.data)
 
     def get_queryset(self):
         media = get_or_fetch_media(self.request, self.kwargs['media_id'], self.kwargs['type'])

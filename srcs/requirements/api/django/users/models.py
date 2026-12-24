@@ -108,6 +108,13 @@ class UserHistory(models.Model):
     letterboxd_date = models.DateField(null=True, blank=True)
     letterboxd_id = models.CharField(max_length=64, blank=True, default='')
 
+    class Meta:
+        constraints = [
+            # one view in progress at a time, whatever the number of finished ones. A movie has no episode
+            models.UniqueConstraint(fields=['user', 'media', 'episode'], condition=models.Q(complete=False),
+                                    nulls_distinct=False, name='unique_history_in_progress')
+        ]
+
     def __str__(self):
         return f'{self.user} - {self.media}[{self.pourcent}%]'
 
