@@ -1,7 +1,7 @@
 "use client";
 
 import React, {useEffect, useRef, useState} from "react";
-import {ExitDoorIcon, HypertubResponsiveLogo, SearchIcon, UserIcon} from "@/components/Icons";
+import {ExitDoorIcon, HypertubResponsiveLogo, SearchIcon, UpRightArrowIcon, UserIcon} from "@/components/Icons";
 import {Link, usePathname, useRouter} from "@/i18n/navigation";
 import {useSearchParams} from "next/navigation";
 import {useTranslations} from "next-intl";
@@ -18,7 +18,10 @@ import {useAdminRequests} from "@/services/admin.service";
 interface iMenuItem {
     name: string
     href?: string
+    // opened in another tab, with an arrow at the end of its line
     external?: boolean
+    // a line above it, to start a new group
+    separated?: boolean
     action?: () => void
     danger?: boolean
     icon?: (selected: boolean) => React.ReactNode
@@ -38,11 +41,16 @@ export default function Navbar() {
     const {data: requests} = useAdminRequests(1, isAdmin);
     const requestsCount = requests?.count ?? 0;
 
+    const adminItems: iMenuItem[] = isAdmin ? [
+        ...(requestsCount > 0 ? [{name: `${t("requests")} (${requestsCount})`, href: "/requests"}] : []),
+        {name: t("downloads"), href: "/downloads"},
+        {name: t("users"), href: "/users"},
+        {name: t("admin"), href: "/admin/", external: true},
+    ] : [];
     const menuItems: iMenuItem[] = user ? [
         {name: t("profile"), href: `/users/${user.id}`},
-        ...(isAdmin && requestsCount > 0 ? [{name: `${t("requests")} (${requestsCount})`, href: "/requests"}] : []),
-        ...(isAdmin ? [{name: t("downloads"), href: "/downloads"}, {name: t("users"), href: "/users"}] : []),
-        {name: t("settings"), href: "/settings"},
+        ...adminItems.map((item, index) => ({...item, separated: index === 0})),
+        {name: t("settings"), href: "/settings", separated: isAdmin},
         {name: t("logout"), action: logout, danger: true, icon: (selected) => <ExitDoorIcon selected={selected} color="current"/>},
     ] : [
         {name: t("signin"), action: () => openModal({type: "signin"})},
@@ -128,21 +136,26 @@ function AccountMenu({label, items, onClick, hasMenu, children}: {label: string,
         </button>
         {isOpen && <div className="absolute z-50 top-full right-0 pt-2 sm:pt-4" role="menu">
             <div className="flex flex-col gap-1 items-start bg-dwhite py-4 px-5 custom-shadow-m border border-dblack rounded-media">
-                {items.map((item) => item.href && item.external ?
-                    <a key={item.name} role="menuitem" className={`${itemClassName} hover:text-accent`} href={item.href} target="_blank" rel="noopener noreferrer" onClick={() => setIsOpen(false)}>{item.name}</a> :
-                    item.href ?
-                    <Link key={item.name} role="menuitem" className={`${itemClassName} hover:text-accent`} href={item.href} onClick={() => setIsOpen(false)}>{item.name}</Link> :
-                    <IconButton key={item.name} role="menuitem" className={`${itemClassName} flex items-center gap-2`} hoverColor={item.danger ? "red" : "accent"} onClick={() => {
-                        setIsOpen(false);
-                        item.action?.();
-                    }}>
-                        {item.icon && <>
-                            <span className="group-hover:hidden">{item.icon(false)}</span>
-                            <span className="hidden group-hover:block">{item.icon(true)}</span>
-                        </>}
-                        {item.name}
-                    </IconButton>
-                )}
+                {items.map((item) => <React.Fragment key={item.name}>
+                    {item.separated && <hr className="w-full my-2 border-gray"/>}
+                    {item.href && item.external ?
+                        <a role="menuitem" className={`${itemClassName} flex items-center justify-between gap-4 w-full hover:text-accent`} href={item.href} target="_blank" rel="noopener noreferrer" onClick={() => setIsOpen(false)}>
+                            {item.name}
+                            <UpRightArrowIcon color="current"/>
+                        </a> :
+                        item.href ?
+                        <Link role="menuitem" className={`${itemClassName} hover:text-accent`} href={item.href} onClick={() => setIsOpen(false)}>{item.name}</Link> :
+                        <IconButton role="menuitem" className={`${itemClassName} flex items-center gap-2`} hoverColor={item.danger ? "red" : "accent"} onClick={() => {
+                            setIsOpen(false);
+                            item.action?.();
+                        }}>
+                            {item.icon && <>
+                                <span className="group-hover:hidden">{item.icon(false)}</span>
+                                <span className="hidden group-hover:block">{item.icon(true)}</span>
+                            </>}
+                            {item.name}
+                        </IconButton>}
+                </React.Fragment>)}
             </div>
         </div>}
     </div>);

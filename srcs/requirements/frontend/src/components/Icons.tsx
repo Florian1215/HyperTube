@@ -323,6 +323,14 @@ export function TorrentListIcon({color="current", size=20, className=""}) {
     </svg>);
 }
 
+export function UpRightArrowIcon({color="dblack", size=13}) {
+    const fullColor = `var(--color-${color})`;
+
+    return (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 21 20 4M6 4h14v14" stroke={fullColor} strokeWidth="3.5"/>
+    </svg>);
+}
+
 /** The three dots of Letterboxd, in the colors of the brand */
 export function LetterboxdIcon({size=16, className=""}) {
     return (<svg className={className} width={size * 380 / 140} height={size} viewBox="0 0 380 140" aria-hidden={true} xmlns="http://www.w3.org/2000/svg">
