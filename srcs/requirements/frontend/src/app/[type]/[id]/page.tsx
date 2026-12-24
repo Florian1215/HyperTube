@@ -24,12 +24,12 @@ import SerieSeasonsSection from "@/app/[type]/[id]/SerieSeasonsSection";
 import MovieCollectionSection from "@/app/[type]/[id]/MovieCollectionSection";
 import {useSeason} from "@/services/series.service";
 import {iMovieDetails} from "@/types/movie";
+import LetterboxdButton from "@/components/LetterboxdButton";
 import useWatchlist from "@/hooks/useWatchlist";
 import {BookmarkIcon, PlayPauseIcon, StarIcon, TorrentListIcon, TvIcon} from "@/components/Icons";
 import {useQueryClient} from "@tanstack/react-query";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
-import {openLetterboxd} from "@/services/letterboxd.service";
 
 /** The download failed: its detail, and its code when it's the same with every torrent. */
 class StreamError extends Error {
@@ -359,7 +359,7 @@ export default function MediaPage() {
                     </div>
                 </div>}
                 {/* the labels appear one after the other as the screen grows, so the whole row always fits in the image */}
-                <div className={`flex justify-center ${gapClass}`}>
+                <div className={`flex flex-wrap justify-center ${gapClass}`}>
                     <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={16} className="size-3 sm:size-4" color={onClick ? "black" : "gray"}/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
                     {startError !== undefined && !transcodeDown && <Button variant="secondary" darkMode={false} className={selectTorrentClass} onClick={() => handleRightClick()}>
                         <span title={tModal("title")}><TorrentListIcon size={20} className="size-4 sm:size-5"/></span>
@@ -368,9 +368,9 @@ export default function MediaPage() {
                     {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden md:block custom-caps-trim">{t("setFeature")}</span><span className="block md:hidden -translate-y-px"><StarIcon size={19} color="black"/></span></Button>}
                     {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden lg:block custom-caps-trim">{t("watchlist")}</span></Button>}
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden lg:block custom-caps-trim">{t("castToTv")}</span></Button>}
+                    {media?.to_log_on_letterboxd && <LetterboxdButton movieId={media.id} label={t("logOnLetterboxd")} darkMode={false} className={classNameFlex}/>}
                 </div>
                 </div>
-                {media?.to_log_on_letterboxd && <Button variant="outline" darkMode={false} className={classNameFlex} onClick={() => openLetterboxd(media.id)}><span className="custom-caps-trim">{t("logOnLetterboxd")}</span></Button>}
                 {c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
                     {t("c411Down")}
                     <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void refetchTorrents()}>{t("retryTorrents")}</TextButton>
