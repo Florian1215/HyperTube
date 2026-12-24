@@ -45,6 +45,10 @@ export default function useApiMutation(setErrorsAction?: (errors: Record<string,
                     setErrorsAction({"username-signin": tValidationError("invalidCredentials")});
                     setFocusedIndex(0);
                     return null;
+                } else if (error.status === 429 && setErrorsAction && formType === "signin") {
+                    // without the focus: the message must stay, trying again now is useless
+                    setErrorsAction({"username-signin": tValidationError("tooManyAttempts")});
+                    return null;
                 } else if (error.status === 401) {
                     setCallbackUrl(pathname);
                     openModal({type: "signin"});

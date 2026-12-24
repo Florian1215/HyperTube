@@ -235,6 +235,8 @@ REST_FRAMEWORK = {
         'rest_framework.filters.OrderingFilter',
     ],
     'DEFAULT_PAGINATION_CLASS': 'config.pagination.CustomPagination',
+    # nginx: the address it adds at the end of X-Forwarded-For is the one of the visitor (config/limits.py)
+    'NUM_PROXIES': 1,
 }
 
 

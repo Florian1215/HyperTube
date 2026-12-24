@@ -126,6 +126,7 @@
     "startErrorUnknown": "Une erreur inconnue est survenue.",
     "retryOtherTorrent": "Réessayez avec un autre torrent.",
     "transcodeUnreachable": "Le serveur Transcode n'est pas disponible, veuillez réessayer plus tard.",
+    "downloadLimit": "Sans compte, le nombre de téléchargements par heure est limité : connectez-vous, ou réessayez plus tard.",
     "logOnLetterboxd": "Loguer sur Letterboxd"
   },
   "people": {
@@ -228,8 +229,8 @@
       },
       "notFound": "{count, plural, one {Titre non trouvé} other {Titres non trouvés}} ({count})",
       "notFoundWarning": "{count, plural, one {# titre non trouvé} other {# titres non trouvés}}",
-      "tooLarge": "Le fichier est trop lourd ({max} Mo maximum).",
       "unknownFile": "{count, plural, one {# titre vient d'un ancien import : réimportez votre export pour savoir s'il était logué ou en watchlist.} other {# titres viennent d'un ancien import : réimportez votre export pour savoir s'ils étaient logués ou en watchlist.}}",
+      "tooLarge": "Le fichier est trop lourd ({max} Mo maximum).",
       "disconnect": "Se déconnecter de Letterboxd"
     }
   },
@@ -372,6 +373,7 @@
   },
   "validationErrors": {
     "invalidCredentials": "Nom d'utilisateur ou mot de passe invalide.",
+    "tooManyAttempts": "Trop de tentatives, réessayez dans 15 minutes.",
     "usernameTooShort": "Le nom d'utilisateur est trop court.",
     "usernameTooLong": "Le nom d'utilisateur est trop long.",
     "usernameInvalid": "Nom d’utilisateur invalide.",

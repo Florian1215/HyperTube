@@ -103,7 +103,7 @@ Registers a new password user and returns a bearer token.
 | `username` | string | yes | 3-32 characters. Letters, digits, and underscores only. |
 | `first_name` | string | yes | 1-100 characters after trimming. |
 | `last_name` | string | yes | 1-100 characters after trimming. |
-| `password` | string | yes | 8-72 bytes. Stored as a bcrypt hash. |
+| `password` | string | yes | At least 3 characters. |
 
 Unknown JSON fields, malformed JSON, multiple JSON documents, and request bodies
 larger than 1 MiB are rejected.
@@ -181,6 +181,9 @@ Example:
 
 Logs in an existing password user by email or username and returns an access
 token plus a refresh token.
+
+After 5 failures on an account, or 20 on any account, from the same IP address, the answer is a `429` for 15 minutes
+(`Retry-After` header), even with the right password. The Django admin login has the same limit (`users/login.py`).
 
 #### Request body
 

@@ -11,9 +11,9 @@ import libtorrent as lt
 from rest_framework.exceptions import APIException, NotFound
 
 from config.cache import is_old, is_released
-from config.errors import DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, \
-    VIDEO_FILE_NOT_FOUND
-from config.notify import notify
+from config.errors import DOWNLOAD_FAILED, DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_FILE_UNAVAILABLE, TORRENT_NOT_FOUND, \
+    TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, VIDEO_FILE_NOT_FOUND
+from config.notify import notify, redact
 from config.settings import DOWNLOAD_RETENTION, STREAM_DIR, TORRENT_DIR, TRANSCODE_URL
 from torrents.fetch import fetch_torrents, get_or_fetch_torrent
 from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentReplacement, TorrentRequest
@@ -37,6 +37,15 @@ class DownloadError(Exception):
     """The download itself failed: no video in the torrent, an invalid .torrent, no data received."""
 
 
+class TorrentFileError(DownloadError):
+    """C411 didn't give the .torrent. Its url holds the API key: the error shown to everyone never says it,
+    and the detail sent to ntfy has it masked."""
+    def __init__(self, exc):
+        super().__init__(TORRENT_FILE_UNAVAILABLE)
+        self.status_code = exc.response.status_code if exc.response is not None else None
+        self.detail = redact(f'{type(exc).__name__}: {exc}')
+
+
 class TranscodeError(Exception):
     """The transcode server failed or could not be reached: its message is the one shown to the user,
     its detail the whole error sent to ntfy."""
@@ -56,6 +65,25 @@ def get_transcode_error(response):
     if not lines:
         return TRANSCODE_FAILED.format(error=f'HTTP {response.status_code}')
     return TRANSCODE_FAILED.format(error=lines[-1][:300])
+
+
+def get_public_error(exc):
+    """The error shown to the users: only our own messages, the other ones can hold a url with an API key."""
+    return str(exc) if isinstance(exc, (DownloadError, TranscodeError)) else DOWNLOAD_FAILED
+
+
+def fetch_torrent_file(url):
+    """The content of the .torrent, None when C411 doesn't have it anymore."""
+    try:
+        response = requests.get(url, timeout=30)
+        if response.status_code in UNAVAILABLE_STATUSES:
+            return None
+        response.raise_for_status()
+        return response.content
+    except requests.RequestException as exc:
+        error = TorrentFileError(exc)
+    # raised out of the except: the original error, with the API key, would be in the logs of the worker
+    raise error
 
 
 def remove_source_video(torrent, stream_id, video_path):
@@ -280,12 +308,11 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         if torrent.is_imported:
             torrent_path.write_bytes(torrent.file)
         else:
-            response = requests.get(torrent.url, timeout=30)
-            if response.status_code in UNAVAILABLE_STATUSES:
+            content = fetch_torrent_file(torrent.url)
+            if content is None:
                 replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_number, season_number, replacements)
                 return
-            response.raise_for_status()
-            torrent_path.write_bytes(response.content)
+            torrent_path.write_bytes(content)
         torrent_path.chmod(0o777)
 
         # -----------------------------
@@ -332,7 +359,7 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
         set_status(torrent, stream_id, 'completed')
         DownloadMedia.objects.filter(id=stream_id).update(size=DownloadMedia(id=stream_id).compute_size())
     except Exception as exc:
-        set_status(torrent, stream_id, 'error', str(exc))
+        set_status(torrent, stream_id, 'error', get_public_error(exc))
         if torrent.is_imported:
             reopen_requests(torrent, season_number)
         notify_download_error(torrent, stream_id, exc)
@@ -348,8 +375,8 @@ def notify_download_error(torrent, stream_id, exc):
             notify('Transcode server down', f'{torrent.title} ({stream_id})\n{exc.detail}', throttle_key='transcode:down', priority=5)
         else:
             notify('Transcode error', f'{torrent.title} ({stream_id})\n{exc}\n\n{exc.detail}')
-    elif isinstance(exc, requests.HTTPError) and exc.response.status_code in (400, 401):
-        notify('C411 error: .torrent download', f'{type(exc).__name__}: {exc}\n{torrent.title} ({torrent.id})', throttle_key='C411:torrent-download')
+    elif isinstance(exc, TorrentFileError) and exc.status_code in (400, 401):
+        notify('C411 error: .torrent download', f'{exc.detail}\n{torrent.title} ({torrent.id})', throttle_key='C411:torrent-download')
 
 
 def reopen_requests(torrent, season_number):

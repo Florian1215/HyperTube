@@ -126,6 +126,7 @@
     "startErrorUnknown": "An unknown error occurred.",
     "retryOtherTorrent": "Try again with another torrent.",
     "transcodeUnreachable": "The transcode server is down, please try again later.",
+    "downloadLimit": "Without an account, the number of downloads per hour is limited: sign in, or try again later.",
     "logOnLetterboxd": "Log on Letterboxd"
   },
   "people": {
@@ -228,8 +229,8 @@
       },
       "notFound": "{count, plural, one {Title not found} other {Titles not found}} ({count})",
       "notFoundWarning": "{count, plural, one {# title not found} other {# titles not found}}",
-      "tooLarge": "The file is too large ({max} MB maximum).",
       "unknownFile": "{count, plural, one {# title comes from an old import: import your export again to know if it was logged or in the watchlist.} other {# titles come from an old import: import your export again to know if they were logged or in the watchlist.}}",
+      "tooLarge": "The file is too large ({max} MB maximum).",
       "disconnect": "Disconnect from Letterboxd"
     }
   },
@@ -372,6 +373,7 @@
   },
   "validationErrors": {
     "invalidCredentials": "Invalid username or password.",
+    "tooManyAttempts": "Too many attempts, try again in 15 minutes.",
     "usernameTooShort": "Username is too short.",
     "usernameTooLong": "Username is too long.",
     "usernameInvalid": "Username is invalid.",

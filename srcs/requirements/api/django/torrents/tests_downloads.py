@@ -1,0 +1,133 @@
+import tempfile
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import requests
+from django.core.cache import caches
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from config.exceptions import InsufficientStorage, external_service
+from medias.models import Media
+from torrents.models import DownloadMedia, Torrent
+from torrents.tasks import TorrentFileError, download_and_transcode
+from users.models import User
+
+LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
+KEY = 'C411-KEY'
+URL = f'https://c411.org/api?t=get&id=1&apikey={KEY}'
+
+
+def create_torrents(count):
+    media = Media.objects.create(type='movies', tmdb_id=1, original_title='Movie', year='2025', release_date='2025-12-31', rating=8,
+                                 vote_count=8, status='Released', original_language='en', runtime=110, fetched_at=timezone.now())
+    return [Torrent.objects.create(id=f't{i}', media=media, title='Movie', url=URL, size=1, seeders=1, peers=1, quality='1080p',
+                                   language='VO', published_at=timezone.now()) for i in range(count)]
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'downloads'}, 'local': LOCAL})
+class AnonymousDownloadTests(TestCase):
+    def setUp(self):
+        caches['default'].clear()
+        create_torrents(6)
+        self.client = APIClient()
+        for name in ('torrents.tasks.download_and_transcode.delay', 'torrents.tasks.ensure_disk_space'):
+            patcher = patch(name)
+            self.addCleanup(patcher.stop)
+            self.disk_space = patcher.start()
+
+    def start(self, number, ip='1.1.1.1'):
+        return self.client.post(f'/api/v1/torrents/t{number}/', {}, format='json', headers={'X-Forwarded-For': ip})
+
+    def test_three_downloads_per_hour(self):
+        self.assertEqual([self.start(i).status_code for i in range(3)], [201] * 3)
+        response = self.start(3)
+        self.assertEqual(response.status_code, 429)
+        self.assertTrue(3500 < int(response['Retry-After']) <= 3600)
+        self.assertFalse(DownloadMedia.objects.filter(id='t3').exists())
+        # the ones already started can still be watched
+        self.assertEqual(self.start(0).status_code, 200)
+        self.assertEqual(self.start(3, '2.2.2.2').status_code, 201)
+
+    def test_no_limit_with_an_account(self):
+        self.client.force_authenticate(User.objects.create_user('user'))
+        self.assertEqual([self.start(i).status_code for i in range(6)], [201] * 6)
+
+    def test_what_is_not_started_does_not_count(self):
+        DownloadMedia.objects.create(id='t5', torrent_id='t5', language='en', status='completed')
+        self.assertEqual([self.start(5).status_code for _ in range(5)], [200] * 5)
+        self.disk_space.side_effect = InsufficientStorage
+        self.assertEqual([self.start(0).status_code for _ in range(4)], [507] * 4)
+        self.disk_space.side_effect = None
+        self.assertEqual([self.start(i).status_code for i in range(4)], [201] * 3 + [429])
+
+
+@override_settings(NTFY_TOPIC='topic', C411_API_KEY=KEY, CACHES={'default': {**LOCAL, 'LOCATION': 'errors'}, 'local': LOCAL})
+class ApiKeyTests(TestCase):
+    def setUp(self):
+        caches['default'].clear()
+        create_torrents(1)
+        DownloadMedia.objects.create(id='t0', torrent_id='t0', language='en')
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+
+    def get_error(self, exception, **request):
+        with patch('torrents.tasks.requests.get', **request), patch('config.notify.send') as send, \
+                patch('torrents.tasks.TORRENT_DIR', self.directory):
+            with self.assertRaises(exception) as context:
+                download_and_transcode('t0', 'en')
+        # what the worker logs and stores
+        self.assertNotIn(KEY, repr(context.exception))
+        self.assertNotIn(KEY, str(context.exception.__context__))
+        self.assertNotIn(KEY, str(send.call_args_list))
+        for model in (Torrent, DownloadMedia):
+            self.assertNotIn(KEY, model.objects.get().error)
+        response = self.client.get('/api/v1/torrents/t0/')
+        self.assertNotIn(KEY, response.content.decode())
+        return response.json()['error'], send.call_count
+
+    @staticmethod
+    def answer(status_code):
+        response = requests.Response()
+        response.status_code, response.url, response.reason = status_code, URL, 'Error'
+        return response
+
+    def test_c411_error(self):
+        self.assertEqual(self.get_error(TorrentFileError, return_value=self.answer(500)), ('The .torrent file could not be downloaded.', 0))
+
+    def test_c411_refuses_the_key(self):
+        error, alerts = self.get_error(TorrentFileError, return_value=self.answer(401))
+        self.assertEqual(error, 'The .torrent file could not be downloaded.')
+        self.assertEqual(alerts, 1)
+
+    def test_c411_unreachable(self):
+        self.get_error(TorrentFileError, side_effect=requests.ConnectionError(f'Max retries exceeded with url: {URL}'))
+
+    def test_unexpected_error(self):
+        response = Mock(status_code=200, content=b'')
+        with patch('torrents.tasks.lt.torrent_info', side_effect=OSError('/stream/torrents/t0')):
+            self.assertEqual(self.get_error(OSError, return_value=response)[0], 'The download failed.')
+
+    def test_logs(self):
+        with self.assertLogs('config.exceptions') as logs, self.assertRaises(Exception):
+            with external_service('C411', ''):
+                raise requests.ConnectionError(f'Max retries exceeded with url: {URL}')
+        self.assertNotIn(KEY, str(logs.output))
+
+
+class ErrorsMigrationTests(TransactionTestCase):
+    def test_saved_keys_are_removed(self):
+        create_torrents(2)
+        Torrent.objects.filter(id='t0').update(error=f'500 Server Error for url: {URL}')
+        Torrent.objects.filter(id='t1').update(error='File not found')
+        DownloadMedia.objects.create(id='t0', torrent_id='t0', language='en', error=f'500 Server Error for url: {URL}')
+        executor = MigrationExecutor(connection)
+        executor.migrate([('torrents', '0010_torrentrequest_season')])
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        self.assertEqual(set(Torrent.objects.values_list('error', flat=True)), {'The .torrent file could not be downloaded.', 'File not found'})
+        self.assertEqual(DownloadMedia.objects.get().error, 'The .torrent file could not be downloaded.')

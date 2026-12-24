@@ -5,14 +5,15 @@ import requests
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils.http import content_disposition_header
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, Throttled
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
 from config import settings
-from config.errors import TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
+from config.errors import ANONYMOUS_DOWNLOAD_LIMIT, TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
 from config.exceptions import external_service
+from config.limits import Limit, get_visitor
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
 from torrents.native_hls import get_native_file
@@ -21,6 +22,10 @@ from torrents.tasks import UNAVAILABLE_STATUSES, get_download_language, start_do
 
 # the subtitles of the video (sub_) and the ones added by the admins (added_)
 SUBTITLE_FILE_RE = re.compile(r'(?:sub|added)_\w+\.vtt')
+
+
+# the downloads a visitor without an account can start
+ANONYMOUS_DOWNLOADS = Limit('download', 3, 60 * 60)
 
 
 def is_transcode_unreachable(error):
@@ -89,7 +94,19 @@ class TorrentsApiView(APIView):
         lang = get_download_language(request.user, torrent.media)
         stream_id = torrent.get_stream_id(episode_number, season_number)
         user = request.user if request.user.is_authenticated else None
-        download, started = start_download(torrent, lang, user, episode_number, season_number)
+        slot = None
+        # a video already downloaded, or being downloaded, can be watched without a limit
+        if user is None and not DownloadMedia.objects.filter(id=stream_id).exclude(status='error').exists():
+            slot, wait = ANONYMOUS_DOWNLOADS.take(get_visitor(request))
+            if slot is None:
+                raise Throttled(wait, ANONYMOUS_DOWNLOAD_LIMIT.format(count=ANONYMOUS_DOWNLOADS.count))
+        started = False
+        try:
+            download, started = start_download(torrent, lang, user, episode_number, season_number)
+        finally:
+            # nothing was started: not enough disk space, or someone else just did
+            if slot is not None and not started:
+                ANONYMOUS_DOWNLOADS.release(slot)
         if not started:
             return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)

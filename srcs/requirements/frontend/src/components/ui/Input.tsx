@@ -29,7 +29,7 @@ export default function Input(
                 else if (newValue && !usernameRegex.test(newValue))
                     message = t("usernameInvalid");
             } else if (id.includes("password")) {
-                if (newValue && newValue.length < 8)
+                if (newValue && newValue.length < 3)
                     message = t("passwordTooShort");
                 else if (newValue.length > 72)
                     message = t("passwordTooLong");

@@ -7,7 +7,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound
 
 from config.errors import SERVICE_ERROR, SERVICE_INVALID_RESPONSE, SERVICE_TIMEOUT, SERVICE_UNAVAILABLE
-from config.notify import notify
+from config.notify import notify, redact
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ def external_service(service, not_found):
     except APIException:
         raise
     except requests.Timeout as exc:
-        logger.warning('%s timeout: %s', service, exc)
+        logger.warning('%s timeout: %s', service, redact(str(exc)))
         raise GatewayTimeout(SERVICE_TIMEOUT.format(service=service)) from exc
     except requests.HTTPError as exc:
         code = exc.response.status_code
@@ -62,12 +62,12 @@ def external_service(service, not_found):
             raise ServiceUnavailable(SERVICE_UNAVAILABLE.format(service=service)) from exc
         raise BadGateway(SERVICE_ERROR.format(service=service)) from exc
     except (requests.exceptions.JSONDecodeError, ExpatError) as exc:
-        logger.warning('%s invalid response: %s', service, exc)
+        logger.warning('%s invalid response: %s', service, redact(str(exc)))
         raise BadGateway(SERVICE_INVALID_RESPONSE.format(service=service)) from exc
     except requests.RequestException as exc:
-        logger.warning('%s unreachable: %s', service, exc)
+        logger.warning('%s unreachable: %s', service, redact(str(exc)))
         raise ServiceUnavailable(SERVICE_UNAVAILABLE.format(service=service)) from exc
     except (KeyError, IndexError, TypeError, ValueError) as exc:
-        logger.warning('%s unexpected response: %r', service, exc)
+        logger.warning('%s unexpected response: %s', service, redact(repr(exc)))
         notify_service_error(service, 'unexpected response', exc)
         raise BadGateway(SERVICE_INVALID_RESPONSE.format(service=service)) from exc

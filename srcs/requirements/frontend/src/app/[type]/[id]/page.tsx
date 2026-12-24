@@ -71,7 +71,7 @@ export default function MediaPage() {
     const {addNotification} = useNotification();
     const [errorStr, setError] = useState<undefined | string>();
     // the stream could not be started: shown above the buttons, a click opens the torrent selection
-    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"]} | undefined>();
+    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"] | "download_limit"} | undefined>();
     const tError = useTranslations("notifications.error");
     const tSuccess = useTranslations("notifications.success");
     const locale = useLocale();
@@ -204,9 +204,9 @@ export default function MediaPage() {
                     if (cancelled)
                         return;
                     // the detail of the error (API, download or transcode server), an empty one shows "unknown error"
-                    setStartError({message: error instanceof Error ? error.message : "", code: error instanceof StreamError ? error.code : null});
-                    // the transcode server is down: not the torrent's fault, it can be retried later
-                    if (error instanceof StreamError && error.code === "transcode_unreachable") {
+                    setStartError({message: error instanceof Error ? error.message : "", code: error instanceof StreamError ? error.code : error instanceof ApiError && error.status === 429 ? "download_limit" : null});
+                    // the transcode server is down, or too many downloads without an account: not the torrent's fault, it can be retried later
+                    if (error instanceof StreamError && error.code === "transcode_unreachable" || error instanceof ApiError && error.status === 429) {
                         setTorrentId(undefined);
                         return;
                     }
@@ -334,6 +334,9 @@ export default function MediaPage() {
             const classNameFlex = `${className} flex items-center gap-1 sm:gap-3.5`;
             const selectTorrentClass = `${className} px-2! sm:px-3! flex items-center justify-center`;
             const transcodeDown = startError?.code === "transcode_unreachable";
+            const downloadLimit = startError?.code === "download_limit";
+            // another torrent would fail the same way
+            const noRetry = transcodeDown || downloadLimit;
             const errorButtonClass = "h-auto! py-1.5 sm:py-2 text-white! bg-red! enabled:hover:bg-red-hover!";
 
             if (startVideo || torrentId)
@@ -349,10 +352,10 @@ export default function MediaPage() {
                 {startError !== undefined && <div>
                     <div className="flex w-0 min-w-full">
                         {/* the next torrent of the automatic selection: the failed ones are skipped */}
-                        {/* the transcode server is down: every torrent would fail the same way, nothing to click */}
-                        <Button variant="secondary" darkMode={false} onClick={transcodeDown ? undefined : (onClick ?? (() => handleRightClick()))}
+                        {/* the transcode server is down, or the limit is reached: every torrent would fail the same way, nothing to click */}
+                        <Button variant="secondary" darkMode={false} onClick={noRetry ? undefined : (onClick ?? (() => handleRightClick()))}
                                 className={`flex-1 min-w-0 ${errorButtonClass} whitespace-normal! normal-case! font-medium flex flex-col items-center text-center text-xs! sm:text-sm! xl:text-base!`}>
-                            {transcodeDown ? <span>{t("transcodeUnreachable")}</span> : <>
+                            {noRetry ? <span>{t(downloadLimit ? "downloadLimit" : "transcodeUnreachable")}</span> : <>
                                 <span>{t("startError", {error: startError.message || t("startErrorUnknown")})}</span>
                                 <span>{t("retryOtherTorrent")}</span>
                             </>}
@@ -360,7 +363,7 @@ export default function MediaPage() {
                     </div>
                     <div aria-hidden={true} className={`invisible h-0 overflow-hidden flex ${gapClass}`}>
                         <Button className={classNameFlex}><PlayPauseIcon size={16} className="size-3 sm:size-4"/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
-                        {!transcodeDown && <Button className={selectTorrentClass}><TorrentListIcon size={20} className="size-4 sm:size-5"/></Button>}
+                        {!noRetry && <Button className={selectTorrentClass}><TorrentListIcon size={20} className="size-4 sm:size-5"/></Button>}
                         <Button className={`${className} px-2! sm:px-4!`}><span className="hidden md:block custom-caps-trim">{t("setFeature")}</span><span className="block md:hidden"><StarIcon size={19}/></span></Button>
                         <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden lg:block custom-caps-trim">{t("watchlist")}</span></Button>
                     </div>
@@ -368,7 +371,7 @@ export default function MediaPage() {
                 {/* the labels appear one after the other as the screen grows, so the whole row always fits in the image */}
                 <div className={`flex flex-wrap justify-center ${gapClass}`}>
                     <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={16} className="size-3 sm:size-4" color={onClick ? "black" : "gray"}/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
-                    {startError !== undefined && !transcodeDown && <Button variant="secondary" darkMode={false} className={selectTorrentClass} onClick={() => handleRightClick()}>
+                    {startError !== undefined && !noRetry && <Button variant="secondary" darkMode={false} className={selectTorrentClass} onClick={() => handleRightClick()}>
                         <span title={tModal("title")}><TorrentListIcon size={20} className="size-4 sm:size-5"/></span>
                     </Button>}
                     {/* the center of a star is below the middle of its box: raised by 1px to look centered */}

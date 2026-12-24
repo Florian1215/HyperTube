@@ -89,7 +89,7 @@ class UserMeSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     username = UsernameField(write_only=True)
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, min_length=3)
     access = serializers.CharField(read_only=True)
     refresh = serializers.CharField(read_only=True)
 
