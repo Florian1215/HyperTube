@@ -7,6 +7,8 @@ from rest_framework.exceptions import APIException
 
 from users.letterboxd import finish_import, get_film_key, import_film, sync_feed
 from users.models import LetterboxdAccount
+# only to register its task
+from users.serializd import import_serializd_export  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

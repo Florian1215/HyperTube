@@ -16,6 +16,7 @@ import PageMeta from "@/components/PageMeta";
 import RadioButton from "@/components/ui/Button/RadioButton";
 import SmallText from "@/components/ui/SmallText";
 import LetterboxdSection from "@/app/settings/LetterboxdSection";
+import SerializdSection from "@/app/settings/SerializdSection";
 
 export default function Page() {
     const {user, loading, updateUser} = useAuth();
@@ -41,6 +42,7 @@ export default function Page() {
             <ProfileSection user={user} updateUser={updateUser}/>
             <HistoryVisibilitySection user={user} updateUser={updateUser}/>
             <LetterboxdSection user={user}/>
+            <SerializdSection user={user}/>
             <PasswordSection/>
             <AccountSection/>
         </div>
