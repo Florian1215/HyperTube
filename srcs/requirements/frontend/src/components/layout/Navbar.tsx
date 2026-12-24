@@ -12,6 +12,7 @@ import useModal from "@/contexts/ModalContext";
 import IconButton from "@/components/ui/Button/IconButton";
 import Colors from "@/components/Colors";
 import {PAGE_PX} from "@/utils/spacing";
+import {menuExit} from "@/utils/exitAnimation";
 import hasPerm from "@/utils/hasPerm";
 import {useAdminImports, useAdminRequests} from "@/services/admin.service";
 
@@ -136,7 +137,7 @@ function AccountMenu({label, items, onClick, hasMenu, children}: {label: string,
         }}>
             {children(isOpen)}
         </button>
-        {isOpen && <div className="absolute z-50 top-full right-0 pt-2 sm:pt-4" role="menu">
+        {isOpen && <div ref={menuExit} className="animate-menu-in origin-top-right absolute z-50 top-full right-0 pt-2 sm:pt-4" role="menu">
             <div className="flex flex-col gap-1 items-start bg-dwhite py-4 px-5 custom-shadow-m border border-dblack rounded-media">
                 {items.map((item) => <React.Fragment key={item.name}>
                     {item.separated && <hr className="self-stretch -mx-5 my-2 border-gray"/>}

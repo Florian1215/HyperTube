@@ -9,6 +9,7 @@ import useFormatDate from "@/utils/formatDate";
 import useAuth from "@/contexts/AuthContext";
 import MediaRightClick from "@/components/MediaRightClick";
 import MediaWatchProgress from "@/components/MediaWatchProgress";
+import WatchedOverlay from "@/components/WatchedOverlay";
 import {iAxe, iWatchEpisode} from "@/types/utils";
 import {iUser} from "@/types/user";
 import ExpandableText from "@/components/ui/ExpandableText";
@@ -16,6 +17,7 @@ import HorizontalScroll from "@/components/ui/HorizontalScroll";
 import RadioButton from "@/components/ui/Button/RadioButton";
 import {PAGE_PX} from "@/utils/spacing";
 import MediaRow, {MediaRowLoading} from "@/app/[type]/[id]/MediaRow";
+import {getEpisodeKey} from "@/utils/clickedMedia";
 import formatReleaseDate from "@/utils/formatReleaseDate";
 
 /** Taller on tablets, where the section takes the whole width. */
@@ -59,7 +61,7 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
                     <LoadingImage key={season.poster_url} width={2000} height={200} className="size-full object-cover" src={season.poster_url} alt={t("altSeason", {season: season.season_number, title: serie.title})}/>
                     <MediaWatchProgress user={user} media={season}/>
                     <div className="custom-noise"/>
-                    {season.complete && <div className="custom-complete-media"/>}
+                    <WatchedOverlay key={season.id} complete={season.complete}/>
                 </div>
                 <div className="flex items-end pb-2 pt-4 gap-4">
                     <h4>{t("episodesCount", {count: season.episodes.length})}</h4>
@@ -71,7 +73,7 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
             </div>
             <table className="w-full table-fixed">
                 <tbody>
-                    {season.episodes.map((episode) => <Episode key={episode.id} episode={episode} serie={serie} seasonNumber={season.season_number} user={user} altPoster={t("altEpisode", {episode: episode.episode_number, season: season.season_number, title: serie.title})} showDate={!sameDate} watchedEpisode={watchedEpisode} handleClick={handleClick}/>)}
+                    {season.episodes.map((episode, index) => <Episode key={episode.id} order={index} episode={episode} serie={serie} seasonNumber={season.season_number} user={user} altPoster={t("altEpisode", {episode: episode.episode_number, season: season.season_number, title: serie.title})} showDate={!sameDate} watchedEpisode={watchedEpisode} handleClick={handleClick}/>)}
                 </tbody>
             </table>
         </div> : <div>
@@ -94,7 +96,7 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
     </div>);
 }
 
-function Episode({episode, serie, seasonNumber, user, altPoster, showDate, watchedEpisode, handleClick}: {episode: iEpisode, serie: iSerieDetails, seasonNumber: number, user?: iUser, altPoster: string, showDate: boolean, watchedEpisode: iWatchEpisode, handleClick: (val: iWatchEpisode) => void}) {
+function Episode({order, episode, serie, seasonNumber, user, altPoster, showDate, watchedEpisode, handleClick}: {order: number, episode: iEpisode, serie: iSerieDetails, seasonNumber: number, user?: iUser, altPoster: string, showDate: boolean, watchedEpisode: iWatchEpisode, handleClick: (val: iWatchEpisode) => void}) {
     const t = useTranslations("serie");
     const formattedReleaseDate = useFormatDate(episode.release_date);
     const [contextMenu, setContextMenu] = useState<iAxe>();
@@ -109,7 +111,7 @@ function Episode({episode, serie, seasonNumber, user, altPoster, showDate, watch
         });
     };
 
-    return (<MediaRow number={episode.episode_number} title={episode.name} overview={episode.overview} image={episode.poster_url} alt={altPoster}
+    return (<MediaRow mediaKey={getEpisodeKey(serie.id, seasonNumber, episode.episode_number)} order={order} number={episode.episode_number} title={episode.name} overview={episode.overview} image={episode.poster_url} alt={altPoster}
                       subtitle={t("minutes", {runtime: episode.runtime}) + (showDate ? ` - ${formattedReleaseDate}` : "")}
                       progress={episode} user={user} isSelected={episode.episode_number === watchedEpisode.episode && seasonNumber === watchedEpisode.season}
                       onClick={() => handleClick(currentEpisode)} onContextMenu={handleContextMenu}

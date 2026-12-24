@@ -1,10 +1,11 @@
 "use client";
 
-import React, {createContext, Dispatch, SetStateAction, useCallback, useContext, useEffect, useState} from "react";
+import React, {createContext, Dispatch, SetStateAction, useCallback, useContext, useLayoutEffect, useState} from "react";
 import {iGenre} from "@/types/genre";
 import {iMedia, iMediaDetails, iPeople, iTorrent, iWatchedBy} from "@/types/media";
 import {iUpdate} from "@/types/update";
 import {iUser} from "@/types/user";
+import lockScroll from "@/utils/lockScroll";
 
 type ModalType = "signin" | "register" | "genre" | "filter-genre" | "delete-confirmation" | "select-torrent" | "credits" | "watched-by" | "set-feature" | "log-media" | "update" | "follows" | "blocked" | null;
 
@@ -54,15 +55,12 @@ export function ModalProvider({children}: {children: React.ReactNode}) {
     const openSearch = useCallback(() => setSearchOpen(true), []);
     const closeSearch = useCallback(() => setSearchOpen(false), []);
 
-    useEffect(() => {
-        if (activeModal.type !== null || searchOpen) {
-            document.body.style.overflow = "hidden";
-        } else {
-            document.body.style.overflow = "";
-        }
+    const locked = activeModal.type !== null || searchOpen;
 
-        return () => {document.body.style.overflow = "";};
-    }, [activeModal, searchOpen]);
+    useLayoutEffect(() => {
+        if (locked)
+            return lockScroll();
+    }, [locked]);
 
     return (<ModalContext.Provider value={{activeModal, openModal, closeModal, searchOpen, openSearch, closeSearch}}>
         {children}

@@ -1,10 +1,11 @@
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {useQueryClient} from "@tanstack/react-query";
 import {deleteSubtitle, getStreamUrl, updateSubtitleOffset, uploadSubtitle, useAdminImdbId, useAdminSubtitles} from "@/services/admin.service";
 import useApiMutation from "@/hooks/useApiMutation";
 import {iAdminDownload, iAdminSubtitle} from "@/types/admin";
 import loadVTT, {iSub} from "@/utils/loadVTT";
+import lockScroll from "@/utils/lockScroll";
 import Button from "@/components/ui/Button/Button";
 import IconButton from "@/components/ui/Button/IconButton";
 import {TrashIcon} from "@/components/Icons";
@@ -64,10 +65,7 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
     const offset = selected ? drafts[selected.file] ?? selected.offset : 0;
 
     // the page behind doesn't scroll
-    useEffect(() => {
-        document.body.style.overflow = "hidden";
-        return () => {document.body.style.overflow = "";};
-    }, []);
+    useLayoutEffect(() => lockScroll(), []);
 
     useEffect(() => {
         if (!file)

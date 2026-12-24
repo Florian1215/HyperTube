@@ -3,6 +3,7 @@
 import {iGenre} from "@/types/genre";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import ViewTypeButtons from "@/components/ViewTypeButtons";
+import startViewTransition from "@/utils/viewTransition";
 import {useLocale, useTranslations} from "next-intl";
 import {useDebounce} from "use-debounce";
 import useGenres from "@/hooks/useGenres";
@@ -179,8 +180,12 @@ export default function Search({modal = false}: {modal?: boolean}) {
             router.replace(`${pathname}?${params.toString()}`);
         }
     };
+    // the search can be opened above the page of the search
+    const viewName = modal ? "search-modal" : "search";
     const handleSetViewType = (value: tViewType) => {
         localStorage.setItem("searchViewType", value);
+        if (value !== viewType)
+            startViewTransition(viewName, value);
         setViewType(value);
     };
     const changeSort = (type: tSort, side: boolean) => setSort({type, side});
@@ -221,17 +226,19 @@ export default function Search({modal = false}: {modal?: boolean}) {
         {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={hasMoreMedias} loading={isFetchingNextPage && !filterEmpty} onLoadMore={loadMore}
                 loader={viewType === "grid" && debouncedSearch !== SEARCH_FRIENDS ? <MediasGrid className="mt-4 xl:mt-6"/> : <LoadingText/>}>
             <div ref={resultsRef} data-search-results>
-                <Results t={t} medias={isError ? [] : medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/>
+                <div key={viewType} data-view={viewName}><Results t={t} medias={isError ? [] : medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/></div>
             </div>
         </InfiniteScroll>}
     </>);
 
     if (modal)
         return (<>
-            <div className={`bg-dwhite border-b ${PAGE_PX} pb-4 xl:pb-6 shrink-0`}>
-                {searchBar}
+            <div className="bg-dwhite shrink-0 pr-(--scrollbar-width) animate-search-down">
+                <div className={`${PAGE_PX} pb-4 xl:pb-6`}>
+                    {searchBar}
+                </div>
             </div>
-            <div data-search-background="" className={`dark-mode flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col ${GAP} ${PAGE_PX} py-4 xl:py-6`}>
+            <div data-search-background="" className={`dark-mode flex-1 min-h-0 overflow-x-hidden overflow-y-auto animate-search-results-in [scrollbar-gutter:stable] overscroll-contain flex flex-col ${GAP} ${PAGE_PX} py-4 xl:py-6`}>
                 {results}
             </div>
         </>);

@@ -7,7 +7,7 @@ import CloseButton from "@/components/ui/Button/CloseButton";
 export default function NotificationList() {
     const {notifications, removeNotification} = useNotification();
 
-    return (<div className="fixed top-5 right-5 z-60 flex flex-col gap-4 max-w-9/10">
+    return (<div className="fixed top-5 right-5 mr-(--scrollbar-width) z-60 flex flex-col gap-4 max-w-9/10">
         {notifications.map(notification => (
             <NotificationItem
                 key={notification.id}

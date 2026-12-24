@@ -3,6 +3,7 @@ import LoadingImage from "@/components/ui/LoadingImage";
 import HoverEffect from "@/components/ui/HoverEffect";
 import SmallText from "@/components/ui/SmallText";
 import MediaWatchProgress from "@/components/MediaWatchProgress";
+import WatchedOverlay from "@/components/WatchedOverlay";
 import {openMenuOnTouch} from "@/components/MediaRightClick";
 import ExpandableText from "@/components/ui/ExpandableText";
 import {Link} from "@/i18n/navigation";
@@ -22,15 +23,23 @@ type tMediaRow = {
     href?: string
     onClick?: () => void
     menu?: React.ReactNode
+    // its place in the list: the rows appear one after the other
+    order?: number
+    // see utils/clickedMedia.ts
+    mediaKey?: string
     onContextMenu?: (e: React.MouseEvent) => void
 }
 
-export default function MediaRow({number, title, subtitle, overview, image, alt, progress, user, isSelected, href, onClick, menu, onContextMenu}: tMediaRow) {
+const ROW_DELAY = 40;
+/** The rows after it are not on the screen yet: they don't wait longer. */
+const MAX_DELAYED_ROWS = 12;
+
+export default function MediaRow({number, title, subtitle, overview, image, alt, progress, user, isSelected, href, onClick, menu, onContextMenu, order, mediaKey}: tMediaRow) {
     const clickable = href !== undefined || onClick !== undefined;
     const titleClassName = `block max-w-full font-semibold text-sm sm:text-lg uppercase truncate text-left ${clickable ? "hover:text-accent" : ""}`;
     const withLink = (children: React.ReactNode) => href !== undefined ? <Link href={href}>{children}</Link> : children;
 
-    return (<tr>
+    return (<tr data-media={mediaKey} className={order !== undefined ? "animate-row-in" : ""} style={order !== undefined ? {animationDelay: `${Math.min(order, MAX_DELAYED_ROWS) * ROW_DELAY}ms`} : undefined}>
         <td className={`w-2 ${isSelected ? "rounded-full bg-accent" : ""}`}>
         </td>
         <td onClick={onClick} onClickCapture={openMenuOnTouch(menu ? onContextMenu : undefined)} className={`font-bold text-xl sm:text-2xl font-wide text-right pr-1 pl-0 sm:pl-4 w-9 sm:w-14 ${clickable ? "hover:cursor-pointer hover:text-accent" : ""}`}>
@@ -43,7 +52,7 @@ export default function MediaRow({number, title, subtitle, overview, image, alt,
                     {image && <LoadingImage className="size-full object-cover" width={200} height={200} src={image} alt={alt}/>}
                     <MediaWatchProgress user={user} media={progress}/>
                     <div className="custom-noise opacity-30"/>
-                    {progress.complete && <div className="custom-complete-media"/>}
+                    <WatchedOverlay complete={progress.complete}/>
                 </HoverEffect>
             </div>)}
         </td>

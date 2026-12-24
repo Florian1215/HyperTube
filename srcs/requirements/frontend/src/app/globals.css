@@ -132,6 +132,37 @@
         @apply bg-black;
         animation: loading-pulse-dark 2s ease-in-out infinite;
     }
+    /* ---- entrances and exits: the elements removed by React leave with utils/exitAnimation.ts ---- */
+    @media (prefers-reduced-motion: no-preference) {
+        .animate-backdrop-in { animation: backdrop-in 0.2s ease-out backwards; }
+        .animate-fade-in { animation: fade-in 0.2s ease-out backwards; }
+        .animate-modal-in { animation: modal-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+        .animate-menu-in { animation: menu-in 0.12s ease-out backwards; }
+        /* the search comes down from under the navbar */
+        .animate-search-down { animation: search-down 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+        .animate-search-results-in { animation: search-results-in 0.35s ease-out backwards; }
+        .animate-row-in { animation: row-in 0.3s ease-out backwards; }
+        .animate-bookmark-pop { animation: bookmark-pop 0.35s ease-out; }
+    }
+    .leaving, .leaving * { animation: none !important; }
+    .leaving [data-modal-box] { animation: modal-out 0.18s ease-in forwards !important; }
+    .leaving .animate-search-down { animation: search-up 0.22s ease-in forwards !important; }
+    .leaving .animate-search-results-in, .leaving .animate-fade-in { animation: fade-out 0.15s ease-in forwards !important; }
+    @keyframes backdrop-in { from { background-color: transparent; } }
+    @keyframes fade-in { from { opacity: 0; } }
+    @keyframes fade-out { to { opacity: 0; } }
+    @keyframes modal-in { from { opacity: 0; transform: translateY(20px); } }
+    @keyframes modal-out { to { transform: translateY(12px); } }
+    @keyframes search-down { from { transform: translateY(-100%); } }
+    @keyframes search-up { to { transform: translateY(-100%); } }
+    @keyframes search-results-in { from { opacity: 0; transform: translateY(-2rem); } }
+    @keyframes menu-in { from { opacity: 0; transform: scale(0.9); } }
+    @keyframes row-in { from { opacity: 0; transform: translateY(12px); } }
+    @keyframes bookmark-pop {
+        30% { transform: scale(0.8); }
+        65% { transform: scale(1.2); }
+        100% { transform: scale(1); }
+    }
     @keyframes loading-pulse {
         0% {background-color: light-dark(var(--gray-loading), var(--black-light))}
         50% {background-color: light-dark(var(--white-light), var(--black));}

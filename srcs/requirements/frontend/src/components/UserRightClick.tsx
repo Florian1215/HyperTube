@@ -5,6 +5,7 @@ import {useTranslations} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {iUser} from "@/types/user";
 import {iAxe} from "@/types/utils";
+import {menuExit} from "@/utils/exitAnimation";
 import {BlockIcon} from "@/components/Icons";
 import {MenuAction, useCloseContextMenu} from "@/components/MediaRightClick";
 import useBlockUser from "@/hooks/useBlockUser";
@@ -17,7 +18,7 @@ function UserRightClick({user, contextMenu, setContextMenu}: {user: iUser, conte
 
     if (!contextMenu)
         return null;
-    return (<div data-context-menu className="fixed z-50 overflow-hidden custom-shadow-m bg-dwhite p-1 border rounded-media" style={{left: contextMenu.x, top: contextMenu.y}}
+    return (<div data-context-menu ref={menuExit} className="animate-menu-in origin-top-left fixed z-50 overflow-hidden custom-shadow-m bg-dwhite p-1 border rounded-media" style={{left: contextMenu.x, top: contextMenu.y}}
                  onClick={(e) => e.stopPropagation()}
                  onPointerDown={(e) => e.stopPropagation()}>
         <MenuAction Icon={({size}: {size: number}) => <BlockIcon size={size} color={user.is_blocked ? "dblack" : "red"}/>} onClick={() => {

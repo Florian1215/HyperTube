@@ -18,6 +18,7 @@ import {useComingSoon, useContinueWatching, useFollowingActivity} from "@/servic
 import {iMedia, iMediaDetails} from "@/types/media";
 import {Link} from "@/i18n/navigation";
 import MediaHero from "@/components/MediaHero";
+import {getMediaPath} from "@/utils/clickedMedia";
 import formatURL from "@/utils/formatURL";
 import {TitleMedia} from "@/components/Title";
 import PageMeta from "@/components/PageMeta";
@@ -261,7 +262,7 @@ function SliderHero({medias}: {medias: iMedia[]}) {
         <div className={`flex ${dragX === undefined ? "transition-transform duration-600 ease-out" : ""}`}
              style={{transform: `translateX(calc(-${100 * index}% + ${dragX ?? 0}px))`}}>
             {medias.length > 0 ?
-                medias.map((media, index) => (<MediaHero key={index} media={media} onHoverChange={setPaused} actionButton={
+                medias.map((media, index) => (<MediaHero key={index} media={media} mediaKey={getMediaPath(media)} onHoverChange={setPaused} actionButton={
                                                                                        () => <Link href={formatURL(media)}>
                                                                                            <TitleMedia media={media} clickable={true} white={true}/>
                                                                                        </Link>}>

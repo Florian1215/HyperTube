@@ -1,4 +1,4 @@
-import {ReactNode, useCallback, useMemo, useState} from "react";
+import {ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {iLibraryFilters, tLibrary, useUserLibrary} from "@/services/users.service";
@@ -19,6 +19,21 @@ import InfiniteScroll from "@/components/ui/InfiniteScroll";
 
 const NO_FILTERS: iLibraryFilters = {year: "", rating: "", language: "", viewed: ""};
 const RATINGS = ["9", "8", "7", "6", "5"];
+const DEFAULT_SORT: iSort = {side: true};
+
+/** Loads the list before it's displayed, as it is when it opens. Given up after `maxWait` (ms): the list then shows its own loading. */
+export function LibraryPreload({user, list, type, maxWait, onReady}: {user: iUser, list: tLibrary, type?: tMedia, maxWait: number, onReady: () => void}) {
+    const {data, isError} = useUserLibrary(user.id, list, {search: "", type, genres: [], sort: DEFAULT_SORT, ...NO_FILTERS});
+    const ready = !!data || isError;
+    const onReadyEvent = useEffectEvent(onReady);
+
+    useEffect(() => {
+        const timer = setTimeout(() => onReadyEvent(), ready ? 0 : maxWait);
+        return () => clearTimeout(timer);
+    }, [ready, maxWait]);
+
+    return null;
+}
 
 /** A list of the user to search, filter and sort. Without `type`, the movies and the series are together and can be filtered. */
 export default function LibraryList({user, list, type, viewButtons}: {user: iUser, list: tLibrary, type?: tMedia, viewButtons: ReactNode}) {
@@ -35,7 +50,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     const setFilter = (name: keyof iLibraryFilters, value: string) => setFilters((prev) => ({...prev, [name]: value}));
     // kept for all the lists, like the view of the search. Only rendered in the browser, once the user is loaded
     const [fadeWatched, setFadeWatched] = useState(() => typeof window !== "undefined" && localStorage.getItem("fadeWatched") === "true");
-    const [sort, setSort] = useState<iSort>({side: true});
+    const [sort, setSort] = useState<iSort>(DEFAULT_SORT);
     const {data, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage} = useUserLibrary(user.id, list, {search, type: type ?? filterType, genres: genres.map((genre) => genre.id), sort, ...filters});
     const medias = useMemo(() => {
         // a media can be on two pages when the list changed between them
@@ -77,16 +92,16 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     const hasEpisodes = type === "series" && list === "history";
 
     return (<div className={`flex flex-col ${GAP}`}>
-        {/* the line goes on under the buttons */}
-        <div className="flex items-center gap-4 border-b focus-within:border-b-2">
-            <div className="relative flex flex-1 min-w-0 items-center">
+        {/* the line goes on under the buttons. Above the grid, that slides behind it when the view changes */}
+        <div className="relative z-10 bg-dwhite shadow-[-1.5rem_0_0_var(--color-dwhite)] flex items-center gap-4 border-b focus-within:border-b-2">
+            <div className="relative flex flex-1 min-w-0 items-center animate-fade-in">
                 <input type="search" aria-label={placeholder} placeholder={placeholder} value={search} onChange={(e) => setSearch(e.target.value)}
                        className="w-full pr-10 text-4xl md:text-5xl xl:text-6xl font-condensed uppercase"/>
                 <CloseButton className="absolute right-2 z-20" disabled={search.length === 0} onClickAction={() => setSearch("")}/>
             </div>
             {viewButtons}
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+        <div data-view="library" className={`flex flex-col ${GAP}`}><div className="flex flex-wrap items-center gap-2 sm:gap-4">
             {!type && [undefined, ...MEDIA_TYPES].map((value) =>
                 <RadioButton key={value ?? "all"} selected={filterType === value} onClick={() => setFilterType(value)}>{value ? t(value) : tProfile("all")}</RadioButton>)}
             {/* empty and without any action until something is filtered, then it resets the filters */}
@@ -126,6 +141,6 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                             {hasEpisodes && <p className="md:hidden mt-1 text-xs sm:text-sm text-gray">{tLibrary("watchedEpisodes", {episodes: getEpisodes(media)})}</p>}
                             <div className="sm:hidden mt-1"><LibraryDate media={media} list={list}/></div>
                         </>}/>
-        </InfiniteScroll>
+        </InfiniteScroll></div>
     </div>);
 }

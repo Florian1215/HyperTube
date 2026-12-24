@@ -654,7 +654,7 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
     }, []);
 
     /* ---------------------------------------------- REACT COMPONENT ----------------------------------------------- */
-    return (<div ref={containerRef} className={`absolute inset-0 size-full overflow-hidden z-10 ${showControls ? "bg-black" : "bg-[#000000]"}${(isBuffering && seekTime === 0) ? "/10" : ""}`} onMouseMove={resetHideTimer} >
+    return (<div ref={containerRef} className={`animate-fade-in [animation-duration:900ms] absolute inset-0 size-full overflow-hidden z-10 ${showControls ? "bg-black" : "bg-[#000000]"}${(isBuffering && seekTime === 0) ? "/10" : ""}`} onMouseMove={resetHideTimer} >
         {isBuffering && seekTime != 0 && (<div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="size-14 animate-spin border-10 rounded-full border-white border-t-transparent" />
         </div>)}

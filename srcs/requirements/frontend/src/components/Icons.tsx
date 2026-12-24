@@ -216,9 +216,20 @@ export function EditIcon({color="dblack", size=20}) {
 
 export function BookmarkIcon({color="dblack", size=20, filled=false}: {color?: string, size?: number, filled?: boolean}) {
     const fullColor = `var(--color-${color})`;
+    const path = "M6 3h12v18l-6-4.5L6 21V3Z";
+    // it only bounces when it gets filled, not when it's displayed already filled
+    const [wasFilled, setWasFilled] = useState(filled);
+    const [bounces, setBounces] = useState(false);
 
-    return (<svg width={size} height={size} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-        <path fill={filled ? fullColor : "none"} stroke={fullColor} strokeWidth={2} d="M6 3h12v18l-6-4.5L6 21V3Z"/>
+    if (filled !== wasFilled) {
+        setWasFilled(filled);
+        setBounces(filled);
+    }
+
+    return (<svg width={size} height={size} className={bounces ? "animate-bookmark-pop" : ""} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        {/* filled from the bottom to the top */}
+        <path fill={fullColor} d={path} className={`transition-[clip-path] ease-out motion-reduce:transition-none ${filled ? "duration-250" : "duration-300"}`} style={{clipPath: filled ? "inset(0)" : "inset(100% 0 0 0)"}}/>
+        <path fill="none" stroke={fullColor} strokeWidth={2} d={path}/>
     </svg>);
 }
 

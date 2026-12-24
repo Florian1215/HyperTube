@@ -5,6 +5,7 @@ import formatRelativeDate from "@/utils/formatRelativeDate";
 import {useLocale, useTranslations} from "next-intl";
 import SmallText from "@/components/ui/SmallText";
 import {Link} from "@/i18n/navigation";
+import {getMediaPath} from "@/utils/clickedMedia";
 import formatURL from "@/utils/formatURL";
 import LoadingImage from "@/components/ui/LoadingImage";
 import HoverEffect from "@/components/ui/HoverEffect";
@@ -27,7 +28,7 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
     const locale = useLocale();
     const {onContextMenu, menu} = useMediaRightClick(activity);
 
-    return (<div className="flex items-center gap-3 p-3 lg:grid lg:grid-cols-subgrid lg:col-span-full lg:gap-x-4 lg:gap-y-1">
+    return (<div data-media={getMediaPath(activity)} className="flex items-center gap-3 p-3 lg:grid lg:grid-cols-subgrid lg:col-span-full lg:gap-x-4 lg:gap-y-1">
         <div className="flex shrink-0 gap-4" onContextMenu={onContextMenu}>
             <Link href={formatURL(activity, activity.episode)} title={activity.episode?.name || activity.title} className="relative w-28 sm:w-38 aspect-3/2 shrink-0">
                 <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media">

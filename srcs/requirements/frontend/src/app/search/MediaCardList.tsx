@@ -8,6 +8,9 @@ import LoadingImage from "@/components/ui/LoadingImage";
 import HoverEffect from "@/components/ui/HoverEffect";
 import {iUser} from "@/types/user";
 import MediaWatchProgress from "@/components/MediaWatchProgress";
+import WatchedOverlay from "@/components/WatchedOverlay";
+import {getMediaPath} from "@/utils/clickedMedia";
+import {getPreviousViewImage} from "@/utils/viewTransition";
 import GenreTags from "@/components/GenreTags";
 import MediaRightClick from "@/components/MediaRightClick";
 import {iAxe} from "@/types/utils";
@@ -21,6 +24,7 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
     const router = useRouter();
     const t = useTranslations("media");
     const [contextMenu, setContextMenu] = useState<iAxe>();
+    const [previousImage] = useState(() => media && getPreviousViewImage(getMediaPath(media)));
 
     const handleContextMenu = (e: React.MouseEvent<HTMLTableRowElement>) => {
         e.preventDefault();
@@ -31,7 +35,7 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
         });
     };
 
-    return (<tr onContextMenu={handleContextMenu}>
+    return (<tr onContextMenu={handleContextMenu} data-media={media && getMediaPath(media)}>
         <td className={`p-2 xl:p-4 transition-opacity ${faded ? "opacity-25" : ""}`}>
             {user && media && <MediaRightClick user={user} media={media} contextMenu={contextMenu} setContextMenu={setContextMenu}/>}
             <HoverEffect className="aspect-3/2 relative" innerClassName="border overflow-hidden rounded-media" disabled={!media || !!contextMenu}>
@@ -40,11 +44,11 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
                 {media && <Link href={formatURL(media)}>
                     <MediaWatchProgress user={user} media={media}/>
                     <LoadingImage key={media.backdrop_url}
-                        className="size-full object-cover"
+                        placeholderSrc={previousImage} className="size-full object-cover"
                         width={600} height={400} src={media.backdrop_url} alt={t("posterAlt", {title: media.title})}
                         loading="eager"
                     />
-                    {media.complete && <div className="custom-complete-media"/>}
+                    <WatchedOverlay key={getMediaPath(media)} complete={media.complete}/>
                 </Link>}
             </HoverEffect>
         </td>

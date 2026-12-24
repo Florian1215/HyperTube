@@ -15,6 +15,7 @@ import Page404ErrorHandler from "@/contexts/Page404ErrorHandler";
 import SessionExpiredHandler from "@/contexts/SessionExpiredHandler";
 import DeleteConfirmationModal from "@/components/ui/DeleteConfirmationModal";
 import SearchModal from "@/components/layout/SearchModal";
+import MediaClickListener from "@/components/layout/MediaClickListener";
 import ScrollToTop from "@/components/layout/ScrollToTop";
 import CreditsMediaModal from "@/app/[type]/[id]/CreditsMediaModal";
 import WatchedByModal from "@/app/[type]/[id]/WatchedByModal";
@@ -87,7 +88,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
         <Colors heigth="h-full"/>
     </div>
 
-    <div className="bg-dwhite min-h-screen">
+    <div className="bg-dwhite min-h-screen pr-(--scrollbar-width) overflow-x-clip">
         <NextIntlClientProvider locale={currentLocale} messages={messages}>
             <Providers>
                 <AuthProvider>
@@ -96,6 +97,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
                             <Page404ErrorHandler/>
                             <SessionExpiredHandler/>
                             <ScrollToTop/>
+                            <MediaClickListener/>
                             <NotificationList/>
 
                             <SearchModal/>

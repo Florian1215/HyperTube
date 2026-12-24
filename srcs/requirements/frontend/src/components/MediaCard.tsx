@@ -3,6 +3,9 @@ import {iUser} from "@/types/user";
 import React, {useState} from "react";
 import LoadingImage from "@/components/ui/LoadingImage";
 import MediaWatchProgress from "@/components/MediaWatchProgress";
+import WatchedOverlay from "@/components/WatchedOverlay";
+import {getMediaPath} from "@/utils/clickedMedia";
+import {getPreviousViewImage} from "@/utils/viewTransition";
 import {Link} from "@/i18n/navigation";
 import {EyeIcon, RewatchIcon} from "@/components/Icons";
 import MediaRightClick from "@/components/MediaRightClick";
@@ -18,6 +21,7 @@ export default function MediaCard({media, user, className, showTitle=true, inHis
     const t = useTranslations("media");
     const containerClass = "relative aspect-10/7 overflow-hidden border rounded-media";
     const [contextMenu, setContextMenu] = useState<iAxe>();
+    const [previousImage] = useState(() => media && getPreviousViewImage(getMediaPath(media)));
     const watchedAt = useFormatDate(media?.watched_at);
 
     const handleContextMenu = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -37,19 +41,20 @@ export default function MediaCard({media, user, className, showTitle=true, inHis
 
     const episode = (inHistory || showEpisode) ? media.episode : undefined;
 
-    return (<Link href={formatURL(media, episode)} className={`block relative w-full aspect-10/7 group hover:z-10 ${className}`}
+    return (<Link href={formatURL(media, episode)} data-media={getMediaPath(media)} className={`block relative w-full aspect-10/7 group hover:z-10 ${className}`}
                   onContextMenu={handleContextMenu}>
         {user && media && <MediaRightClick user={user} media={media} contextMenu={contextMenu} setContextMenu={setContextMenu}
             seasonNumber={episode?.season_number}
             episodeNumber={episode?.episode_number}/>}
         <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media" disabled={!!contextMenu}>
-            <LoadingImage key={episode?.poster_url || media.backdrop_url} className="size-full object-cover transition-transform duration-200"
+            <LoadingImage key={episode?.poster_url || media.backdrop_url} placeholderSrc={previousImage} className="size-full object-cover transition-transform duration-200"
                    width={1000} height={1000} src={episode?.poster_url || media.backdrop_url} alt={t("posterAlt", {title: media.title})} loading="eager"
             />
             {showProgress && <MediaWatchProgress user={user} media={media} />}
             <div className="absolute inset-0 p-4 flex items-end">
                 <div className="custom-noise" />
-                <div className={media.complete && showProgress ? "custom-complete-media" : "bg-gradient"} />
+                <div className={`bg-gradient transition-opacity duration-700 ${media.complete && showProgress ? "opacity-0" : ""}`}/>
+                <WatchedOverlay key={getMediaPath(media)} complete={media.complete && showProgress}/>
                 {showTitle &&
                     <div className="w-full z-10 text-white text-center">
                         {label && <p className="text-xs opacity-70 truncate">{label}</p>}

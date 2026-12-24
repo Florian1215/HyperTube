@@ -28,6 +28,7 @@ import LetterboxdButton from "@/components/LetterboxdButton";
 import useWatchlist from "@/hooks/useWatchlist";
 import {BookmarkIcon, PlayPauseIcon, StarIcon, TorrentListIcon, TvIcon} from "@/components/Icons";
 import {useQueryClient} from "@tanstack/react-query";
+import {getClickedImage, getEpisodeKey} from "@/utils/clickedMedia";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
 
@@ -93,10 +94,14 @@ export default function MediaPage() {
         season: urlEpisode?.season ?? nextEpisode?.season_number ?? 1,
     };
     const {data: torrents, isLoading: torrentsLoading, error: torrentsError, refetch: refetchTorrents} = useTorrents(media, watchedEpisode.season, watchedEpisode.episode);
-    const {data: season} = useSeason(id, watchedEpisode.season, type === "series");
+    const {data: season, isLoading: seasonLoading} = useSeason(id, watchedEpisode.season, type === "series");
     const episodeDetails = season?.episodes.find((e) => e.episode_number === watchedEpisode.episode);
     const episodeBackdrop = type === "series" && (episodeChosen || !!urlEpisode) ? episodeDetails?.poster_url : undefined;
-    const heroMedia = media && episodeBackdrop ? {...media, backdrop_url: getFullSizeImage(episodeBackdrop)} : media;
+    // the image of the serie is not displayed while waiting for the one of the episode
+    const heroMedia = urlEpisode && seasonLoading ? undefined : media && episodeBackdrop ? {...media, backdrop_url: getFullSizeImage(episodeBackdrop)} : media;
+    const mediaKey = `${type}/${id}`;
+    const [cardImage, setCardImage] = useState(() => getClickedImage(mediaKey));
+    const launching = !!torrentId && !errorStr;
 
     // the episode asked in the URL becomes the selected one, then the URL is cleaned
     useEffect(() => {
@@ -239,6 +244,7 @@ export default function MediaPage() {
 
     const selectEpisode = (episode: iWatchEpisode) => {
         closePlayer();
+        setCardImage(getClickedImage(getEpisodeKey(id, episode.season, episode.episode)));
         setSelectedEpisode(episode);
         setEpisodeChosen(true);
     }
@@ -311,7 +317,8 @@ export default function MediaPage() {
 
     return (<div className="flex flex-col gap-6 xl:gap-10">
         {meta}
-        <MediaHero media={heroMedia} childrenAction={() => {
+        <MediaHero media={heroMedia} placeholderSrc={cardImage}
+                   imageClassName={`transition-transform motion-reduce:transition-none ${launching ? "scale-120 duration-[30s] ease-out" : "duration-700"}`} childrenAction={() => {
             if (errorStr || !media)
                 return undefined;
             if (startVideo && streamPath && runtime !== undefined) {
@@ -390,9 +397,13 @@ export default function MediaPage() {
                 </div>
             </div>}
 
-            {torrentId && !errorStr && <div className="custom-loading-dark opacity-80" />}
+            {/* the lights go down while the media gets ready */}
+            {launching && <div className="absolute inset-0 animate-fade-in [animation-duration:2.5s]">
+                <div className="absolute inset-0 bg-radial from-transparent to-black"/>
+                <div className="custom-loading-dark opacity-40"/>
+            </div>}
 
-            {torrentId && !startVideo && <div className="absolute mx-auto w-full text-center bottom-1/20 max-w-70">
+            {torrentId && !startVideo && <div className="absolute mx-auto w-full text-center bottom-1/20 max-w-70 animate-fade-in [animation-duration:1s]">
                 <SmallText className="my-2 xl:my-4 text-white">{t("mediaDownloading", {type})}</SmallText>
             </div>}
         </MediaHero>

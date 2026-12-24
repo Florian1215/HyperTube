@@ -5,6 +5,7 @@ import {useCollection} from "@/services/medias.service";
 import useAuth from "@/contexts/AuthContext";
 import {iUser} from "@/types/user";
 import {useMediaRightClick} from "@/components/MediaRightClick";
+import {getMediaPath} from "@/utils/clickedMedia";
 import formatURL from "@/utils/formatURL";
 import MediaRow from "@/app/[type]/[id]/MediaRow";
 
@@ -28,7 +29,7 @@ export default function MovieCollectionSection({media}: {media: iMedia}) {
 function Part({part, number, user, isSelected}: {part: iCollectionPart, number: number, user?: iUser, isSelected: boolean}) {
     const {onContextMenu, menu} = useMediaRightClick(part);
 
-    return (<MediaRow number={number} title={part.title} subtitle={part.year} overview={part.summary} image={part.backdrop_url || part.poster_url} alt={part.title}
+    return (<MediaRow mediaKey={getMediaPath(part)} number={number} title={part.title} subtitle={part.year} overview={part.summary} image={part.backdrop_url || part.poster_url} alt={part.title}
                       progress={part} user={user} isSelected={isSelected} href={isSelected ? undefined : formatURL(part)}
                       menu={menu} onContextMenu={onContextMenu}/>);
 }
