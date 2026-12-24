@@ -1337,7 +1337,9 @@ They all need to be authenticated, and return the connected account: `{"username
 To test it on a local database (`DEBUG`), `python manage.py seed_letterboxd` creates the user `letterboxd_test`, or resets it: films missing on
 Letterboxd, and an export with titles not found (`users/fixtures/letterboxd`, can also be imported from the settings).
 
-The films are found on TMDB by title and year (`find_tmdb_id`). Letterboxd also has some series: the episodes already released at the
+The films are first found for sure from their link in the export (`users/letterboxd_links.py`): it redirects to an address with the unique name
+of the film, and Wikidata gives its TMDB id. Letterboxd isn't read more: its pages block the programs. The others (about 3%), or all of them when
+one of both services is down, are found on TMDB by title and year (`find_tmdb_id`), the most voted one when several have the same title, never one without a date. Letterboxd also has some series: the episodes already released at the
 date of the log are marked as watched, once whatever the number of logs.
 
 A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).

@@ -1,8 +1,10 @@
 import io
+import re
 import zipfile
 from datetime import date, datetime, timedelta, timezone as tz
 from unittest.mock import Mock, patch
 
+import requests
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
@@ -173,8 +175,8 @@ class LetterboxdTests(TestCase):
             archive.writestr('letterboxd-user/diary.csv', diary)
             archive.writestr('letterboxd-user/watched.csv', watched)
             archive.writestr('letterboxd-user/deleted/diary.csv', diary.replace('Fight Club', 'Deleted'))
-        expected = [self.film(logs=[{'date': '2026-12-19', 'rewatch': True}], watched='2026-12-20'),
-                    self.film(name='Me, Myself', year='2000', watched='2020-01-01')]
+        expected = [self.film(link='https://boxd.it/x', logs=[{'date': '2026-12-19', 'rewatch': True}], watched='2026-12-20'),
+                    self.film(name='Me, Myself', year='2000', link='https://boxd.it/y', watched='2020-01-01')]
         response, delay = self.upload(SimpleUploadedFile('export.zip', content.getvalue()))
         self.assertEqual((response.status_code, response.data['status'], response.data['total']), (200, 'importing', 2))
         self.assertEqual(delay.call_args.args[1], expected)
@@ -207,6 +209,70 @@ class LetterboxdTests(TestCase):
         self.assertEqual(choose_movie(results[:2], 'Alien', '1979'), 2)
         self.assertIsNone(choose_movie(results, 'Alien', '2003'))
         self.assertEqual(choose_movie([movie(4, 'Amelie', '2001-04-25')], 'Amélie', '2001'), 4)
+        # without a date
+        self.assertIsNone(choose_movie([movie(5, 'Alien', '')], 'Alien', '1979'))
+        self.assertIsNone(choose_movie([movie(5, 'Alien', None)], 'Alien', ''))
+
+        # another episode
+        self.assertIsNone(choose_movie([movie(6, 'Zootopia', '2016-02-11')], 'Zootopia 3', ''))
+
+    def import_links(self, ids, *films, head=None):
+        """The export with these films, with Letterboxd and Wikidata: the names of the films requested on Wikidata"""
+        def redirect(link, **kwargs):
+            return Mock(headers={'Location': f'https://letterboxd.com/user/film/{link[-3:]}/1/'})
+
+        rows = [{'name': {'value': name}, **{field: {'value': str(id)} for field, id in fields}} for name, *fields in ids]
+        with patch('users.letterboxd_links.requests.head', side_effect=head or redirect) as self.head, \
+                patch('users.letterboxd_links.requests.post') as post, patch('users.letterboxd.time.sleep'):
+            # the first request is never answered
+            post.side_effect = [requests.Timeout(), Mock(**{'json.return_value': {'results': {'bindings': rows}}})]
+            import_letterboxd_export(self.account.id, films, 'en')
+        self.account.refresh_from_db()
+        return re.findall(r'"(.*?)"', post.call_args.kwargs['data']['query']) if post.called else []
+
+    def test_exact_films_from_their_links(self):
+        cache.clear()
+        create_movie(348, 'Alien', '1979')
+        create_movie(9, 'Undated', '')
+        Media.objects.filter(tmdb_id=9).update(release_date='')
+        films = [self.film(name=name, link=link, watched='2024-01-01') for name, link in (
+            ('Other title', 'https://boxd.it/abc'), ('Undated', 'https://boxd.it/und'), ('Unknown', 'https://boxd.it/unk'),
+            ('Two ids', 'https://boxd.it/two'), ('Not a link', 'https://boxd.it.example.com/abc'))]
+        ids = [('abc', ('movie', 348), ('serie', 5)), ('und', ('movie', 9)), ('two', ('movie', 1)), ('two', ('movie', 2))]
+        with patch('users.letterboxd.find_tmdb_id', side_effect=NotFound()) as find:
+            self.assertEqual(self.import_links(ids, *films), ['abc', 'two', 'und', 'unk'])
+            self.assertEqual([call.args[0] for call in find.call_args_list], ['Unknown', 'Two ids', 'Not a link'])
+            self.assertEqual([view.media.tmdb_id for view in self.views()], [348])
+            self.assertEqual([film['name'] for film in self.account.not_found], ['Undated', 'Unknown', 'Two ids', 'Not a link'])
+            # only the ones still unknown are requested again
+            self.import_links([], *films)
+            self.assertEqual(sorted(call.args[0][-3:] for call in self.head.call_args_list), ['two', 'unk'])
+
+    def test_title_searched_without_the_links(self):
+        """Letterboxd is down, or the id was deleted from TMDB."""
+        film = self.film(link='https://boxd.it/abc', watched='2024-01-01')
+        for ids, head in (([], requests.ConnectionError()), ([('abc', ('movie', 404))], None)):
+            cache.clear()
+            UserHistory.objects.all().delete()
+            with patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550)), \
+                    patch('users.letterboxd.fetch_new_media', side_effect=NotFound()):
+                self.import_links(ids, film, head=head)
+            self.assertEqual(([view.media.tmdb_id for view in self.views()], self.account.not_found), ([550], []))
+
+    def test_choose_the_most_voted_movie(self):
+        def movie(id, release_date, vote_count, title='Obsession'):
+            return {'id': id, 'title': title, 'original_title': title, 'release_date': release_date, 'vote_count': vote_count}
+
+        short, other_short = movie(1, '2025-03-28', 1), movie(2, '2025-03-13', 3)
+        # shown in a festival in 2025, but released in 2026
+        known = movie(3, '2026-05-13', 7116)
+        for results in ([short, other_short, known], [known, other_short, short]):
+            self.assertEqual(choose_movie(results, 'Obsession', '2025'), 3)
+        self.assertEqual(choose_movie([short, other_short], 'Obsession', '2025'), 2)
+        # two known movies: the year decides
+        self.assertEqual(choose_movie([movie(4, '2025-01-01', 2000), known], 'Obsession', '2025'), 4)
+        # more votes, but another title or another year
+        self.assertEqual(choose_movie([short, movie(5, '2025-01-01', 9000, 'Obsessions'), movie(6, '1976-08-01', 9000)], 'Obsession', '2025'), 1)
 
     def test_find_other_matches(self):
         def result(id, title, release_date, original_title=''):
@@ -214,7 +280,9 @@ class LetterboxdTests(TestCase):
 
         def find(name, year, movies=(), series=(), adult=(), titles=()):
             tmdb = Mock()
-            tmdb.search_movie_by_year.side_effect = lambda name, year, include_adult=False: list(adult if include_adult else movies) if year else []
+            # without the year, TMDB also has a movie with nearly the same title and no date
+            tmdb.search_movie_by_year.side_effect = lambda title, year, include_adult=False: \
+                list(adult if include_adult else movies) if year else [result(9, f'{name}!', '')]
             tmdb.search_medias.return_value = {'results': list(series)}
             tmdb.get_movie_titles.return_value = titles
             with patch('users.letterboxd.TMDBService', return_value=tmdb):
@@ -226,6 +294,7 @@ class LetterboxdTests(TestCase):
         self.assertEqual(find('Antiporno', '2016', [result(1, 'Making of Antiporno', '2016-01-01')], adult=[result(2, 'Antiporno', '2016-11-26')]), ('movies', 2))
         self.assertEqual(find('Apur Sansar', '1959', [result(1, 'The World of Apu', '1959-05-01')], titles=['Apur Sansar']), ('movies', 1))
         self.assertEqual(find('Fyre', '2018', [result(1, 'FYRE: The Greatest Party', '2018-09-18')]), ('movies', 1))
+        self.assertEqual(find('Wake Up Dead Man', '2025', [result(1, 'Wake Up Dead Man: A Knives Out Mystery', '2025-11-26')]), ('movies', 1))
         self.assertEqual(find('Barbara', '2010', series=[result(2, 'Barbara', '2014-01-01')]), ('series', 2))
         with self.assertRaises(NotFound):
             find('Unknown', '2016', [result(1, 'Making of Unknown', '2016-01-01')], [result(2, 'Unknown', '2006-01-01')])

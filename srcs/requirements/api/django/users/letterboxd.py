@@ -7,6 +7,7 @@ A log is never imported next to the same view on HyperTube: both are linked (let
 """
 import csv
 import io
+import logging
 import re
 import time
 import unicodedata
@@ -34,7 +35,10 @@ from medias.models import Media
 from medias.progress import get_serie_progress
 from medias.services.tmdb import TMDBService
 from series.fetch import get_or_fetch_season_in
+from users.letterboxd_links import find_linked_medias
 from users.models import LetterboxdAccount, LetterboxdFilm, LetterboxdMatch, UserHistory, UserWatchlist
+
+logger = logging.getLogger(__name__)
 
 # a film is often logged some days after it was watched, or with the date of the next day after midnight
 SAME_VIEW_DAYS = 3
@@ -53,6 +57,8 @@ MATCH_LIFETIME = 30 * 24 * 3600
 MAX_TITLES_READ = 3
 # with the same title, the year alone can be this wrong
 MAX_YEAR_GAP = 5
+# between two movies with the same title, the one of the exact year is chosen unless the other one has this many times more votes
+EXACT_YEAR_WEIGHT = 10
 SUGGESTIONS_LIFETIME = 24 * 3600
 MAX_SUGGESTIONS = 8
 # TMDB refuses too many requests at the same time
@@ -182,13 +188,15 @@ def parse_date(value):
 
 
 def parse_export(files):
-    """[{name, year, logs, watched, watchlist}], one per film, and the names of the files that were sent.
+    """[{name, year, link, logs, watched, watchlist}], one per film, and the names of the files that were sent.
     The dates are strings: it's sent to the worker."""
     films = {}
 
     def get_film(row):
         key = ((row['Name'] or '').strip(), (row['Year'] or '').strip())
-        return films.setdefault(key, {'name': key[0], 'year': key[1], 'logs': [], 'watched': None, 'watchlist': None})
+        film = films.setdefault(key, {'name': key[0], 'year': key[1], 'link': None, 'logs': [], 'watched': None, 'watchlist': None})
+        film['link'] = film['link'] or (row.get('Letterboxd URI') or '').strip() or None
+        return film
 
     contents = read_files(files)
     if 'diary' in contents:
@@ -208,19 +216,31 @@ def normalize(title):
     return re.sub(r'[\W_]+', '', ''.join(char for char in title if not unicodedata.combining(char))) or title
 
 
+def get_digits(title):
+    return re.sub(r'\D', '', title)
+
+
 def choose_movie(results, name, year, max_gap=1):
-    """The TMDB movie of a Letterboxd film: its title and year come from TMDB, but both can have changed since."""
+    """The TMDB movie of a Letterboxd film: its title and year come from TMDB, but both can have changed since.
+    The most voted one when several have the same title: a short film often has the title of a well-known movie.
+    A movie without a date is never chosen: it wasn't released, so it can't have been watched."""
     name = normalize(name)
     year = int(year) if year.isdigit() else None
     best = None
     for index, result in enumerate(results):
+        if not result.get('release_date'):
+            continue
         titles = {normalize(result.get(field) or '') for field in ('title', 'original_title')}
-        result_year = (result.get('release_date') or '')[:4]
-        gap = abs(int(result_year) - year) if year and result_year else 0 if not year else 1
+        gap = abs(int(result['release_date'][:4]) - year) if year else 0
         ratio = 1 if name in titles else max(SequenceMatcher(None, name, title).ratio() for title in titles)
         if gap > max_gap or ratio < 1 and (ratio < 0.85 or gap):
             continue
-        score = (ratio == 1, -gap, ratio, -index)
+        # nearly the same title, but another episode: "Zootopia" for "Zootopia 3"
+        if ratio < 1 and all(get_digits(title) != get_digits(name) for title in titles):
+            continue
+        votes = ((result.get('vote_count') or 0) + 1) * (1 if gap else EXACT_YEAR_WEIGHT)
+        # one year more or less is often the same movie, first shown in a festival
+        score = (ratio, -max(gap, 1), votes, result.get('popularity') or 0, -index)
         if best is None or score > best[0]:
             best = (score, result['id'])
     return best and best[1]
@@ -232,11 +252,11 @@ def has_title(result, name):
 
 def find_other_match(tmdb, name, year):
     """(type, tmdb_id) of what choose_movie doesn't find, from the surest to the least sure."""
-    movies = tmdb.search_movie_by_year(name, year)
+    movies = [movie for movie in tmdb.search_movie_by_year(name, year) if movie.get('release_date')]
     # released this year somewhere, even when the main date of TMDB is years later
-    for movie in movies:
-        if has_title(movie, name):
-            return 'movies', movie['id']
+    same_title = [movie for movie in movies if has_title(movie, name)]
+    if same_title:
+        return 'movies', max(same_title, key=lambda movie: movie.get('vote_count') or 0)['id']
     # Letterboxd also has some series
     series = [serie for serie in tmdb.search_medias('series', name)['results'] if has_title(serie, name)]
     if serie_id := choose_movie(series, name, year):
@@ -250,7 +270,7 @@ def find_other_match(tmdb, name, year):
         if normalize(name) in {normalize(title) for title in tmdb.get_movie_titles(movie['id'])}:
             return 'movies', movie['id']
     # without its subtitle: "Fyre" for "FYRE: The Greatest Party That Never Happened"
-    subtitled = [movie for movie in movies if normalize(movie['title'].split(':')[0]) == normalize(name) and (movie.get('release_date') or '')[:4] == year]
+    subtitled = [movie for movie in movies if normalize(movie['title'].split(':')[0]) == normalize(name) and movie['release_date'][:4] == year]
     if len(subtitled) == 1:
         return 'movies', subtitled[0]['id']
     same_title = [movie for movie in tmdb.search_movie_by_year(name, None) if has_title(movie, name)]
@@ -263,7 +283,8 @@ def find_other_match(tmdb, name, year):
 
 def find_tmdb_id(name, year):
     """(type, tmdb_id)"""
-    key = f'letterboxd:match:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
+    # v2: the matches chosen without the votes and the dates were wrong
+    key = f'letterboxd:match:v2:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
     if match := cache.get(key):
         return tuple(match)
     # the titles of Letterboxd are the English ones
@@ -363,16 +384,39 @@ def get_film_key(film):
     return f'{film["name"]} ({film["year"]})' if film['year'] else film['name']
 
 
-def import_film(account, film, language):
+def find_exact_matches(films):
+    """{link: (type, tmdb_id)} of the films known for sure from their link: the title of the others is searched."""
+    try:
+        return with_retries(find_linked_medias, [film.get('link') for film in films])
+    except APIException as exc:
+        logger.warning('Letterboxd links not read: %s', exc)
+        return {}
+
+
+def get_exact_media(match, language):
+    """None when its id was deleted from TMDB since."""
+    try:
+        media = with_retries(get_media, *match, language)
+    except NotFound:
+        return None
+    if not media.release_date:
+        # not released: never imported, as for the titles
+        raise NotFound(MEDIA_NOT_FOUND.format(type=match[0]))
+    return media
+
+
+def import_film(account, film, language, exact_match=None):
     """The media of the film, None when the user ignored it."""
     key = get_film_key(film)
+    media = None
     if key in account.matches:
         match = account.matches[key]
+        if match is None:
+            return None
     else:
-        match = get_shared_match(film) or with_retries(find_tmdb_id, film['name'], film['year'])
-    if match is None:
-        return None
-    media = with_retries(get_media, *match, language)
+        media = exact_match and get_exact_media(exact_match, language)
+        match = media or get_shared_match(film) or with_retries(find_tmdb_id, film['name'], film['year'])
+    media = media or with_retries(get_media, *match, language)
     import_media(account, media, film, language)
     return media
 

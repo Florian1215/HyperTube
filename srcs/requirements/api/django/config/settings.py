@@ -21,6 +21,7 @@ TMDB_API_KEY = environ['TMDB_API_KEY']
 TMDB_BASE_URL = 'https://api.themoviedb.org/3'
 TMDB_MEDIAS_URL = 'https://image.tmdb.org/t/p'
 LETTERBOXD_URL = 'https://letterboxd.com'
+WIKIDATA_URL = 'https://query.wikidata.org/sparql'
 C411_BASE_URL = 'https://c411.org/api'
 C411_API_KEY = environ['C411_API_KEY']
 CELERY_BROKER_URL = environ.get('CELERY_BROKER_URL', 'redis://localhost:6379/0')

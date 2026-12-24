@@ -5,10 +5,13 @@ from django.db import DataError
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from users.letterboxd import finish_import, get_film_key, import_film, sync_feed
+from users.letterboxd import find_exact_matches, finish_import, get_film_key, import_film, sync_feed
 from users.models import LetterboxdAccount
 
 logger = logging.getLogger(__name__)
+
+# read together, but not all at once: the progress would be stuck during minutes
+LINKS_READ = 100
 
 
 @shared_task
@@ -36,8 +39,10 @@ def import_letterboxd_export(account_id, films, language, files=()):
     not_found, watchlist = [], []
     try:
         for done, film in enumerate(films, 1):
+            if done % LINKS_READ == 1:
+                exact_matches = find_exact_matches(films[done - 1:done - 1 + LINKS_READ])
             try:
-                media = import_film(account, film, language)
+                media = import_film(account, film, language, exact_matches.get(film.get('link')))
                 if media and film['watchlist']:
                     watchlist.append(media.id)
             except (APIException, DataError) as exc:
