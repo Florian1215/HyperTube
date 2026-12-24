@@ -26,7 +26,7 @@ export default function GenreTags({genreIds, genreCount, className="", limit, se
     let showGenres: iGenre[] = data.genres;
     if (genreIds && limit !== undefined && genreIds?.length > limit) {
         addLimit = true;
-        showGenres = data.genres.slice(0, limit);
+        showGenres = data.genres.filter(g => genreIds.includes(g.id)).slice(0, limit);
     } else if (genreIds)
         showGenres = data.genres.filter(g => genreIds.includes(g.id));
     else if (genreCount)
