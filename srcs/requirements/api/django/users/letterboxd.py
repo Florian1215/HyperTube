@@ -612,6 +612,30 @@ def import_watchlist(user, media, added):
         UserWatchlist.objects.filter(user=user, media=media).update(created_at=noon(added))
 
 
+@transaction.atomic
+def correct_watched(account, watchlist):
+    """The titles not found were once imported as watched, even the ones of the watchlist: they go back to it.
+    watchlist: {media id: day added} of the films that a complete export only has in the watchlist."""
+    lock(account.user)
+    for film in account.films.filter(watched=True, media__in=watchlist).select_related('media'):
+        media, added = film.media, watchlist[film.media_id]
+        views = UserHistory.objects.filter(user=account.user, media=media, complete=True)
+        # only an import saves a view without a date at noon: the ones marked as watched on HyperTube are kept
+        wrong = [view for view in views.filter(watched_at__isnull=True, letterboxd_date__isnull=True)
+                 if view.updated_at == noon(view.updated_at.astimezone(tz.utc).date())]
+        if not wrong:
+            continue
+        UserHistory.objects.filter(id__in=[view.id for view in wrong]).delete()
+        for episode_id in {view.episode_id for view in wrong}:
+            # watched on HyperTube since: it was the first time
+            first = views.filter(episode=episode_id).order_by('watched_at').first()
+            if first and first.letterboxd_date is None:
+                UserHistory.objects.filter(id=first.id).update(rewatch=False)
+        if not views.filter(letterboxd_date__isnull=False).exists():
+            account.films.filter(id=film.id).update(watched=False)
+        import_watchlist(account.user, media, date.fromisoformat(added))
+
+
 # ----------------------------------------------------- DIFFERENCES ----------------------------------------------------
 def finish_import(account, files, watchlist):
     """watchlist: the ids of the medias of the imported one. The other films were removed from it on Letterboxd."""

@@ -1347,6 +1347,9 @@ date of the log are marked as watched, once whatever the number of logs.
 
 A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).
 
+The titles not found of the first imports were added as watched, even the ones of the watchlist. Importing a complete export again (diary, watched
+and watchlist) corrects them: the view is removed and the film goes back to the watchlist (`correct_watched`). A view marked on HyperTube is kept.
+
 ## Stream endpoints *(temporarily public — will move behind auth)*
 
 ### GET /stream/{id}

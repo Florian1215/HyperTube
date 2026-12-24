@@ -16,7 +16,7 @@ from rest_framework.test import APIClient
 from config.exceptions import ServiceUnavailable
 from medias.models import Genre, Media
 from series.models import Episode, Season
-from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_series, sync_feed
+from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, sync_feed
 from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
 from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export
@@ -595,6 +595,55 @@ class LetterboxdTests(TestCase):
         self.assertEqual(self.differences(), ([], [348]))
         self.import_export(files=('diary',))
         self.assertEqual(self.differences(), ([], [348]))
+
+    def import_as_watched(self, media):
+        """As the titles not found of the first imports, whatever their file was."""
+        import_chosen_media(self.account, media, self.film(), 'watched', [], 'en')
+
+    def test_import_again_a_film_of_the_watchlist_imported_as_watched(self):
+        media = Media.objects.get(tmdb_id=550)
+        self.import_as_watched(media)
+        self.assertEqual(len(self.views()), 1)
+        # without all the files, it could be watched on Letterboxd
+        self.import_export(self.film(watchlist='2024-01-01'), files=('watchlist',))
+        self.assertEqual((len(self.views()), UserWatchlist.objects.exists()), (1, False))
+        for _ in range(2):
+            self.import_export(self.film(watchlist='2024-01-01'))
+            self.assertEqual((self.views(), UserWatchlist.objects.get().created_at.date()), ([], date(2024, 1, 1)))
+            self.assertFalse(self.account.films.get(media=media).watched)
+        self.assertEqual(self.differences(), ([], []))
+
+    def test_import_again_keeps_the_films_really_watched(self):
+        media = Media.objects.get(tmdb_id=550)
+        # on both lists of Letterboxd, even under two titles
+        self.import_as_watched(media)
+        self.import_export(self.film(watched='2024-02-01', watchlist='2024-01-01'))
+        self.assertEqual(len(self.views()), 1)
+        with patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550)):
+            import_letterboxd_export(self.account.id, [self.film(watched='2024-02-01'), self.film(name='Other', watchlist='2024-01-01')], 'en',
+                                     ('diary', 'watched', 'watchlist'))
+        self.assertEqual(len(self.views()), 1)
+        # marked as watched on HyperTube, without a date
+        UserHistory.objects.all().delete()
+        self.watch(None)
+        self.import_export(self.film(watchlist='2024-01-01'))
+        self.assertEqual(len(self.views()), 1)
+
+    def test_import_again_keeps_the_view_after_the_wrong_one(self):
+        self.import_as_watched(Media.objects.get(tmdb_id=550))
+        view = self.watch(timezone.now())
+        UserHistory.objects.filter(id=view.id).update(rewatch=True)
+        self.import_export(self.film(watchlist='2024-01-01'))
+        self.assertEqual([(view.id, view.rewatch) for view in self.views()], [(view.id, False)])
+        self.assertFalse(UserWatchlist.objects.exists())
+
+    def test_import_again_a_series_of_the_watchlist_imported_as_watched(self):
+        serie = self.create_serie()
+        self.import_as_watched(serie)
+        self.assertEqual(len(self.views()), 3)
+        with patch('users.letterboxd.find_tmdb_id', return_value=('series', 70523)):
+            import_letterboxd_export(self.account.id, [self.film(name='Dark', watchlist='2024-01-01')], 'en', ('diary', 'watched', 'watchlist'))
+        self.assertEqual((self.views(), UserWatchlist.objects.get().media), ([], serie))
 
     def test_counts(self):
         def counts():

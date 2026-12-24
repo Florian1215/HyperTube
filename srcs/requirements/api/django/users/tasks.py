@@ -5,7 +5,7 @@ from django.db import DataError
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from users.letterboxd import find_exact_matches, finish_import, get_film_key, import_film, sync_feed
+from users.letterboxd import correct_watched, find_exact_matches, finish_import, get_film_key, import_film, sync_feed
 from users.models import LetterboxdAccount
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ def import_letterboxd_export(account_id, films, language, files=()):
     account = accounts.select_related('user').first()
     if account is None:
         return
-    not_found, watchlist = [], []
+    not_found, watchlist, watched = [], {}, set()
     try:
         for done, film in enumerate(films, 1):
             if done % LINKS_READ == 1:
@@ -44,13 +44,17 @@ def import_letterboxd_export(account_id, films, language, files=()):
             try:
                 media = import_film(account, film, language, exact_matches.get(film.get('link')))
                 if media and film['watchlist']:
-                    watchlist.append(media.id)
+                    watchlist[media.id] = film['watchlist']
+                if media and (film['logs'] or film['watched']):
+                    watched.add(media.id)
             except (APIException, DataError) as exc:
                 logger.warning('Letterboxd film not imported: %s: %s', get_film_key(film), exc)
                 not_found.append(film)
             # updated_at tells that the import is still running. Disconnected meanwhile: nothing more to import
             if not accounts.update(done=done, updated_at=timezone.now()):
                 return
+        if {'diary', 'watched', 'watchlist'} <= set(files):
+            correct_watched(account, {id: day for id, day in watchlist.items() if id not in watched})
         finish_import(account, files, watchlist)
     except Exception:
         accounts.update(status=LetterboxdAccount.ERROR, not_found=not_found)
