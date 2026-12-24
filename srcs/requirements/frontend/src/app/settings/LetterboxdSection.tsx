@@ -9,18 +9,20 @@ import Button from "@/components/ui/Button/Button";
 import TextButton from "@/components/ui/Button/TextButton";
 import SmallText from "@/components/ui/SmallText";
 import Input from "@/components/ui/Input";
-import IconButton from "@/components/ui/Button/IconButton";
-import {BookmarkIcon, EyeIcon, LetterboxdIcon, RightIcon} from "@/components/Icons";
+import {LetterboxdIcon, UpRightArrowIcon, WarningIcon} from "@/components/Icons";
 import {iUser} from "@/types/user";
+import LetterboxdDifferencesModal from "@/app/settings/LetterboxdDifferencesModal";
 import LetterboxdMatchModal from "@/app/settings/LetterboxdMatchModal";
-import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, iLetterboxdNotFound, ignoreLetterboxdFilm,
-    getLetterboxdFilmUrl, getLetterboxdProfileUrl, iLetterboxd, iLetterboxdFilm, importLetterboxd,
-    LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY, setLetterboxdDifferenceDone,
-    tLetterboxdDifference, useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
+import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, iLetterboxdAccepted, iLetterboxdNotFound, ignoreLetterboxdFilm,
+    getLetterboxdProfileUrl, iLetterboxd, importLetterboxd,
+    LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY,
+    useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
 const IMPORT_REFRESH_DELAY = 2000;
 // the first sync, right after the connection, is done in the background
 const SYNC_REFRESH_DELAY = 5000;
+// each film is several requests to TMDB
+const PARALLEL_IMPORTS = 3;
 const TEXT_CLASS = "text-[0.6875rem]! sm:text-xs!";
 
 export default function LetterboxdSection({user}: {user: iUser}) {
@@ -153,62 +155,35 @@ function Count({label, count}: {label: string, count: number}) {
     </p>);
 }
 
-/** The movies watched or in the watchlist here, but not on Letterboxd: each one opens its page there. */
+/** The movies watched or in the watchlist here, but not on Letterboxd, to add there from a popup. */
 function Differences({user}: {user: iUser}) {
     const t = useTranslations("settings.letterboxd");
     const {data: differences} = useLetterboxdDifferences(user.id);
-    const {execute} = useApiMutation();
-    const queryClient = useQueryClient();
-    const locale = useLocale();
-    const rows: {film: iLetterboxdFilm, type: tLetterboxdDifference}[] = [
-        ...(differences?.to_log ?? []).map((film) => ({film, type: "log" as const})),
-        ...(differences?.to_watchlist ?? []).map((film) => ({film, type: "watchlist" as const})),
-    ];
-
-    const setDone = async (film: iLetterboxdFilm, type: tLetterboxdDifference) => {
-        const data = await execute((locale) => setLetterboxdDifferenceDone(locale, film.id, type));
-        if (data)
-            queryClient.setQueryData([LETTERBOXD_DIFFERENCES_KEY, user.id, locale], data);
-    };
-
-    if (!rows.length)
-        return null;
-    return (<FilmList title={t("differences", {count: rows.length})}>
-        {rows.map(({film, type}) => <li key={`${type}-${film.id}`} className="flex items-center">
-            <a className={ROW_CLASS} title={film.title} href={getLetterboxdFilmUrl(film.id)} target="_blank" rel="noopener noreferrer">
-                <span className="truncate font-semibold group-hover:text-accent">{film.title}</span>
-                <span className="shrink-0 text-xs text-gray">{t(type === "log" ? "notLogged" : "notInWatchlist")}</span>
-            </a>
-            <IconButton color="gray" className="shrink-0 pl-3 py-2" title={t(type === "log" ? "setLogged" : "setInWatchlist")} onClick={() => void setDone(film, type)}>
-                {type === "log" ? <EyeIcon size={20} color="current"/> : <BookmarkIcon size={20} color="current"/>}
-            </IconButton>
-        </li>)}
-    </FilmList>);
-}
-
-const ROW_CLASS = "group flex flex-1 items-center justify-between gap-3 min-w-0 py-2.5 text-left";
-
-function ListTitle({title, open, className="", onClick}: {title: string, open?: boolean, className?: string, onClick: () => void}) {
-    return (<button type="button" aria-expanded={open} className={`flex items-center gap-2 text-sm font-semibold hover:text-accent ${className}`} onClick={onClick}>
-        {title}
-        <span className={`transition-transform duration-200 ${open ? "rotate-90" : ""}`}><RightIcon size={10} color="current"/></span>
-    </button>);
-}
-
-/** A title that opens the list of films under it. */
-function FilmList({title, children}: {title: string, children: React.ReactNode}) {
     const [open, setOpen] = useState(false);
+    const count = differences ? differences.to_log.length + differences.to_watchlist.length : 0;
 
-    return (<div className="flex flex-col items-center gap-3 w-full mt-2">
-        <ListTitle title={title} open={open} onClick={() => setOpen(!open)}/>
-        {open && <ul className="w-full max-h-72 overflow-y-auto divide-y divide-gray/30 text-sm">{children}</ul>}
-    </div>);
+    if (!differences || !count)
+        return null;
+    return (<>
+        <PopupLink onClick={() => setOpen(true)}>{t("differencesWarning", {count})}</PopupLink>
+        {open && <LetterboxdDifferencesModal differences={differences} closeAction={() => setOpen(false)}/>}
+    </>);
+}
+
+/** A warning that opens a popup. */
+function PopupLink({children, onClick}: {children: string, onClick: () => void}) {
+    return (<button type="button" className="flex items-center gap-2 mt-2 text-sm font-semibold hover:text-accent" onClick={onClick}>
+        <WarningIcon/>
+        {children}
+        <UpRightArrowIcon size={11} color="current"/>
+    </button>);
 }
 
 /** The films that the import didn't find, to correct in a popup. */
 function NotFound({user, films}: {user: iUser, films: iLetterboxdNotFound[]}) {
     const t = useTranslations("settings.letterboxd");
     const [open, setOpen] = useState(false);
+    const [importing, setImporting] = useState<{films: iLetterboxdNotFound[], done: number, total: number} | null>(null);
     const {execute} = useApiMutation();
     const {addNotification} = useNotification();
     const queryClient = useQueryClient();
@@ -219,18 +194,44 @@ function NotFound({user, films}: {user: iUser, films: iLetterboxdNotFound[]}) {
         if (data)
             queryClient.setQueryData([LETTERBOXD_KEY, user.id, locale], data);
     };
-    const end = (failed: number) => {
-        // films were added to the history and to the watchlist: every page is outdated
-        void queryClient.invalidateQueries();
+    const accept = async (accepted: iLetterboxdAccepted[]) => {
+        const toImport = accepted.filter(({choice}) => choice);
+        const queue = [...toImport, ...accepted.filter(({choice}) => !choice)];
+        let failed = 0;
+
+        const importNext = async () => {
+            for (let next = queue.shift(); next; next = queue.shift()) {
+                const {film, choice, ignored} = next;
+                try {
+                    await (choice ? chooseLetterboxdMedia(locale, film, choice) : ignoreLetterboxdFilm(locale, film, ignored));
+                } catch {
+                    // it stays in the list
+                    if (choice)
+                        failed++;
+                }
+                if (choice)
+                    setImporting((prev) => prev && {...prev, done: prev.done + 1});
+            }
+        };
+
+        // the popup keeps all its films until the end, and the import goes on when it's closed
+        setImporting({films, done: 0, total: toImport.length});
+        await Promise.all(Array.from({length: PARALLEL_IMPORTS}, importNext));
+        await queryClient.invalidateQueries({queryKey: [LETTERBOXD_KEY]});
+        setOpen(false);
+        setImporting(null);
+        // films were added to the history and to the watchlist: every other page is outdated
+        void queryClient.invalidateQueries({predicate: (query) => query.queryKey[0] !== LETTERBOXD_KEY});
         if (failed)
             addNotification(t("acceptFailed", {count: failed}), "error");
     };
 
-    if (!films.length)
+    if (!films.length && !importing)
         return null;
     return (<>
-        <ListTitle title={t("notFound", {count: films.length})} className="mt-2" onClick={() => setOpen(true)}/>
-        {open && <LetterboxdMatchModal films={films} chooseAction={(film, choice) => chooseLetterboxdMedia(locale, film, choice)}
-                                       ignoreAction={(film) => void ignore(film)} endAction={end} closeAction={() => setOpen(false)}/>}
+        {importing ? <p className="mt-2 text-sm font-semibold">{t("importing", {done: importing.done, total: importing.total})}</p> :
+            <PopupLink onClick={() => setOpen(true)}>{t("notFoundWarning", {count: films.length})}</PopupLink>}
+        {open && <LetterboxdMatchModal films={importing?.films ?? films} progress={importing} acceptAction={(accepted) => void accept(accepted)}
+                                       ignoreAction={(film) => void ignore(film)} closeAction={() => setOpen(false)}/>}
     </>);
 }

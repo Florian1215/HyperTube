@@ -331,6 +331,15 @@ export function UpRightArrowIcon({color="dblack", size=13}) {
     </svg>);
 }
 
+export function WarningIcon({color="yellow", size=20}) {
+    const fullColor = `var(--color-${color})`;
+
+    return (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path fill={fullColor} stroke={fullColor} d="M12 3.5 22 20.5H2L12 3.5Z"/>
+        <path stroke="var(--color-black)" d="M12 10v4.5M12 17.5v.01"/>
+    </svg>);
+}
+
 /** The three dots of Letterboxd, in the colors of the brand */
 export function LetterboxdIcon({size=16, className=""}) {
     return (<svg className={className} width={size * 380 / 140} height={size} viewBox="0 0 380 140" aria-hidden={true} xmlns="http://www.w3.org/2000/svg">

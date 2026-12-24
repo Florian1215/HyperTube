@@ -200,10 +200,9 @@
     },
     "letterboxd": {
       "differences": "To add on Letterboxd ({count})",
-      "notLogged": "Not logged",
-      "notInWatchlist": "Not in watchlist",
-      "setLogged": "Mark as logged",
-      "setInWatchlist": "Mark as added to the watchlist",
+      "differencesWarning": "{count, plural, one {# film} other {# films}} to add on Letterboxd",
+      "logFilm": "Log on Letterboxd",
+      "addToWatchlist": "Add on Letterboxd",
       "connect": "Connect to Letterboxd",
       "connecting": "Connecting...",
       "username": "Letterboxd username",
@@ -217,7 +216,7 @@
       "imported": "{count, plural, one {# film imported.} other {# films imported.}}",
       "importError": "The import was interrupted. Start it again: the films already imported won't be added twice.",
       "searching": "Searching the films...",
-      "noMatch": "No film found",
+      "noMatch": "Film not found",
       "skip": "Don't import",
       "acceptAll": "Accept all ({count})",
       "acceptFailed": "{count, plural, one {# title was not imported} other {# titles were not imported}}: try again.",
@@ -228,6 +227,7 @@
         "watchlist": "Watchlist"
       },
       "notFound": "{count, plural, one {Title not found} other {Titles not found}} ({count})",
+      "notFoundWarning": "{count, plural, one {# title not found} other {# titles not found}}",
       "tooLarge": "The file is too large ({max} MB maximum).",
       "disconnect": "Disconnect from Letterboxd"
     }

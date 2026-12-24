@@ -17,6 +17,14 @@ export interface iLetterboxdNotFound {
 /** A media that can be a film not found */
 export type iLetterboxdSuggestion = Pick<iMedia, "type" | "title" | "year" | "backdrop_url"> & {id: string | number};
 
+/** A film not found when all are accepted: imported with this choice, or removed from the list without one */
+export interface iLetterboxdAccepted {
+    film: iLetterboxdNotFound
+    choice: iLetterboxdChoice | null
+    /** the user doesn't want it: the next imports don't search it again */
+    ignored: boolean
+}
+
 /** What the user chose for a film not found */
 export interface iLetterboxdChoice {
     type: tMedia
@@ -44,6 +52,9 @@ export interface iLetterboxdFilm {
     id: number
     title: string
     year: string
+    backdrop_url: string
+    /** only for the movies to log, null when it was watched without a date */
+    watched_at?: string | null
 }
 
 /** The movies of HyperTube missing on Letterboxd. */
@@ -51,8 +62,6 @@ export interface iLetterboxdDifferences {
     to_log: iLetterboxdFilm[]
     to_watchlist: iLetterboxdFilm[]
 }
-
-export type tLetterboxdDifference = "log" | "watchlist";
 
 export const LETTERBOXD_KEY = "letterboxd";
 export const LETTERBOXD_DIFFERENCES_KEY = "letterboxd-differences";
@@ -108,17 +117,13 @@ export function useLetterboxdDifferences(userId: number) {
     );
 }
 
-export function setLetterboxdDifferenceDone(locale: string, movieId: number, type: tLetterboxdDifference) {
-    return apiClient<iLetterboxdDifferences>("users/letterboxd/differences/", locale, {method: "POST", body: JSON.stringify({id: movieId, type})});
-}
-
 export function getNotFoundKey({name, year}: iLetterboxdNotFound) {
     return `${name} (${year})`;
 }
 
-/** The medias that can be each film, in the same order, the closest first. */
+/** The medias that can be each film, in the same order, the closest first. null when the search failed. */
 export function getLetterboxdSuggestions(locale: string, films: iLetterboxdNotFound[], signal?: AbortSignal) {
-    return apiClient<iLetterboxdSuggestion[][]>("users/letterboxd/suggestions/", locale, {
+    return apiClient<(iLetterboxdSuggestion[] | null)[]>("users/letterboxd/suggestions/", locale, {
         method: "POST", body: JSON.stringify({films: films.map(({name, year}) => ({name, year}))}), signal
     });
 }
@@ -133,6 +138,6 @@ export function chooseLetterboxdMedia(locale: string, {name, year}: iLetterboxdN
     return apiClient<iLetterboxd>("users/letterboxd/not-found/", locale, {method: "POST", body: JSON.stringify({name, year, ...choice})});
 }
 
-export function ignoreLetterboxdFilm(locale: string, {name, year}: iLetterboxdNotFound) {
-    return apiClient<iLetterboxd>("users/letterboxd/not-found/", locale, {method: "DELETE", body: JSON.stringify({name, year})});
+export function ignoreLetterboxdFilm(locale: string, {name, year}: iLetterboxdNotFound, ignore = true) {
+    return apiClient<iLetterboxd>("users/letterboxd/not-found/", locale, {method: "DELETE", body: JSON.stringify({name, year, ignore})});
 }
