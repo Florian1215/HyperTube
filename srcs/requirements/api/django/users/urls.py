@@ -6,7 +6,6 @@ from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityAp
 
 from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView, LetterboxdImportApiView, LetterboxdNotFoundApiView, \
     LetterboxdSuggestionsApiView
-from users.serializd import SerializdImportApiView
 from medias.urls import get_media_path
 from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadImdbApiView, AdminDownloadsApiView, AdminRequestImportApiView, AdminRequestsApiView, \
     AdminRequestUserApiView, AdminSubtitleApiView, AdminSubtitlesApiView, AdminUsersApiView
@@ -30,7 +29,6 @@ urlpatterns = [
     path('users/letterboxd/not-found/', LetterboxdNotFoundApiView.as_view(), name='letterboxd-not-found'),
     path('users/letterboxd/suggestions/', LetterboxdSuggestionsApiView.as_view(), name='letterboxd-suggestions'),
     path('users/letterboxd/import/', LetterboxdImportApiView.as_view(), name='letterboxd-import'),
-    path('users/serializd/import/', SerializdImportApiView.as_view(), name='serializd-import'),
     path('', include(router.urls)),
     path('users/<int:user_id>/history/', UserHistoryApiView.as_view(), name='user-history'),
     path('users/<int:user_id>/continue-watching/', UserContinueWatchingApiView.as_view(), name='user-continue-watching'),
