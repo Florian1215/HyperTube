@@ -105,7 +105,12 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         <AdminCell className="max-w-80">
             <p className="font-semibold uppercase truncate">{media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
             <p className="text-xs text-gray truncate" title={download.torrent_title}>{download.torrent_title}</p>
-            <p className="text-xs text-gray uppercase">{[download.quality, download.language].filter(Boolean).join(" · ")}</p>
+            <div className="flex items-center gap-2 mt-1 text-xs text-gray uppercase">
+                <span className={`border rounded-media px-2 py-0.5 font-semibold ${download.is_imported ? "bg-dblack border-dblack text-dwhite" : ""}`}>
+                    {t(download.is_imported ? "sourceImport" : "sourceAutomatic")}
+                </span>
+                {[download.quality, download.language].filter(Boolean).join(" · ")}
+            </div>
         </AdminCell>
         <AdminCell><UserCell user={download.requested_by}/></AdminCell>
         <AdminCell className="whitespace-nowrap">

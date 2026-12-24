@@ -26,6 +26,8 @@ export interface iAdminDownload {
     size: number | null
     created_at: string
     last_watched_at: string
+    /** from a .torrent given to a request, else found automatically */
+    is_imported: boolean
 }
 
 /** A subtitle of a download; `offset` is in seconds, later when it's positive. */
@@ -42,12 +44,11 @@ export interface iAdminRequestUser extends iUser {
     is_admin: boolean
 }
 
-/** A requested movie or episode; `id` is the one of its first request. */
+/** A requested movie or season; `id` is the one of its first request. */
 export interface iAdminRequest {
     id: number
     media: iAdminMedia
     season_number: number | null
-    episode_number: number | null
     users: iAdminRequestUser[]
     created_at: string
 }

@@ -6,9 +6,9 @@ import useApiMutation from "@/hooks/useApiMutation";
 import {iAdminDownload, iAdminSubtitle} from "@/types/admin";
 import loadVTT, {iSub} from "@/utils/loadVTT";
 import Button from "@/components/ui/Button/Button";
-import CloseButton from "@/components/ui/Button/CloseButton";
 import IconButton from "@/components/ui/Button/IconButton";
 import {TrashIcon} from "@/components/Icons";
+import ModalLayout from "@/components/layout/ModalLayout";
 import SubtitlePreview from "@/components/admin/SubtitlePreview";
 import {episodeCode} from "@/components/admin/AdminTable";
 
@@ -39,12 +39,11 @@ function getProviderUrl({media}: iAdminDownload, episode: string | null, imdbId?
 }
 
 /** Plays an imported video to add subtitles to it and synchronize them: what is saved is what everyone gets. */
-export default function SubtitleEditor({download, closeAction}: {download: iAdminDownload, closeAction: () => void}) {
+export default function SubtitlesModal({download, closeAction}: {download: iAdminDownload, closeAction: () => void}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
     const queryClient = useQueryClient();
     const {execute} = useApiMutation();
-    const containerRef = useRef<HTMLDivElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const saveTimeouts = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const [saving, setSaving] = useState(false);
@@ -64,8 +63,10 @@ export default function SubtitleEditor({download, closeAction}: {download: iAdmi
     const isAdded = selected?.is_added;
     const offset = selected ? drafts[selected.file] ?? selected.offset : 0;
 
+    // the page behind doesn't scroll
     useEffect(() => {
-        containerRef.current?.scrollIntoView({behavior: "smooth", block: "center"});
+        document.body.style.overflow = "hidden";
+        return () => {document.body.style.overflow = "";};
     }, []);
 
     useEffect(() => {
@@ -110,7 +111,7 @@ export default function SubtitleEditor({download, closeAction}: {download: iAdmi
         setSaving(false);
     };
 
-    /** Displayed right away, then saved for everyone after the last click, even if the editor is closed meanwhile. */
+    /** Displayed right away, then saved for everyone after the last click, even if the modal is closed meanwhile. */
     const moveSubtitle = (delay: number) => {
         if (!file)
             return;
@@ -130,12 +131,8 @@ export default function SubtitleEditor({download, closeAction}: {download: iAdmi
         return details ? `${label} (${details})` : label;
     };
 
-    return (<div ref={containerRef} className="flex flex-col gap-4 p-4 border rounded-media bg-dwhite-light/40">
-        <div className="flex items-center justify-between gap-4">
-            <p className="font-semibold uppercase truncate">{download.media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
-            <CloseButton size={24} color="dblack" onClickAction={closeAction}/>
-        </div>
-        <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+    return (<ModalLayout title={[download.media.title, episode].filter(Boolean).join(" ")} onCloseAction={closeAction} addMaxWTitle={false} titleClassName="min-w-0 break-words">
+        <div className="grid gap-6 lg:grid-cols-[3fr_2fr] w-full sm:w-[min(70rem,85vw)] max-h-[75dvh] overflow-y-auto">
             {playable ?
                 <SubtitlePreview src={getStreamUrl(download.id, "stream.m3u8")} subs={loaded && loaded.file === file ? loaded.subs : NO_SUBS} offset={offset}
                                  moveSubtitleAction={selected && moveSubtitle}/> :
@@ -173,7 +170,7 @@ export default function SubtitleEditor({download, closeAction}: {download: iAdmi
                 </p>}
             </div>
         </div>
-    </div>);
+    </ModalLayout>);
 }
 
 function SubtitleChoice({name, checked, onChoose, children}: {name: string, checked: boolean, onChoose: () => void, children: React.ReactNode}) {

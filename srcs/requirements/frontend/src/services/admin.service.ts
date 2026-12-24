@@ -11,14 +11,14 @@ export function useAdminDownloads(page: number, enabled = true) {
     );
 }
 
-/** The downloads of the .torrent files given to the requests, followed until they are ready. */
-export function useAdminImports(page: number) {
+/** The downloads of the .torrent files given to the requests, `followed` until they are ready. */
+export function useAdminImports(page: number, enabled = true, followed = true) {
     return useApiQuery(
         ["admin-downloads", "imported", page],
         (locale, signal) => apiClient<tListResponse<iAdminDownload>>(`admin-panel/downloads/?imported=1&page=${page}`, locale, {signal}),
-        true,
+        enabled,
         undefined,
-        (imports) => imports?.results.some(({status}) => status === "downloading" || status === "transcoding") ? 5000 : false
+        (imports) => followed && imports?.results.some(({status}) => status === "downloading" || status === "transcoding") ? 5000 : false
     );
 }
 
@@ -83,12 +83,12 @@ export function useAdminRequests(page: number, enabled = true) {
     );
 }
 
-/** Starts the download and makes the media available to the users who asked for it. */
+/** Starts the download, that is returned, and makes the media available to the users who asked for it. */
 export function uploadRequestTorrent(locale: string, requestId: number, file: File) {
     const body = new FormData();
 
     body.append("file", file);
-    return apiClient<{torrent_id: string, is_season_pack: boolean, download_id: string}>(`admin-panel/requests/${requestId}/import/`, locale, {method: "POST", body});
+    return apiClient<iAdminDownload>(`admin-panel/requests/${requestId}/import/`, locale, {method: "POST", body});
 }
 
 /** Gives the request of an admin to another user. */
