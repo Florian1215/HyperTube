@@ -5,6 +5,11 @@ import {useTranslations} from "next-intl";
 import {getApiFileUrl} from "@/services/apiClient";
 import {useHoverEffect} from "@/components/ui/HoverEffect";
 
+/** Centers the capitals in the circle: the font draws them under the middle of their line, and the letter spacing is also added after the last one.
+ * The small ones are less low, the browser rounds the position of their line. */
+const CENTERED = "-translate-y-[0.06em] -mr-[0.025em]";
+const SMALL_CENTERED = "-translate-y-[0.035em] -mr-[0.025em]";
+
 export default function ProfilePicture({user, size = 0, color, className}: {user: iUser, size?: 0 | 1 | 2 | 3, color?: string, className?: string}) {
     const sizes = ["size-10", "size-20 sm:size-26", "size-38 sm:size-45", "size-8"];
     const t = useTranslations("common");
@@ -20,11 +25,11 @@ export default function ProfilePicture({user, size = 0, color, className}: {user
             color = user.color;
 
         if (size === 0 || size === 3)
-            children = <h6>{initial}</h6>;
+            children = <h6 className={SMALL_CENTERED}>{initial}</h6>;
         else if (size === 1)
-            children = <h4 className="text-3xl sm:text-5xl">{initial}</h4>;
+            children = <h4 className={`text-3xl sm:text-5xl ${CENTERED}`}>{initial}</h4>;
         else
-            children = <h1 className="text-6xl">{initial}</h1>;
+            children = <h1 className={`text-6xl ${CENTERED}`}>{initial}</h1>;
     }
 
     return (<div {...hover.handlers} {...hover.moveProps} className={`group/hover ${hover.hoverClassName} ${hover.moveClassName} text-black relative overflow-hidden rounded-full bg-${color} hover:bg-${color}-hover ${sizes[size]} flex items-center justify-center border shrink-0 motion-reduce:hover:cursor-pointer ${className}`}>
