@@ -178,6 +178,26 @@ class LetterboxdFilm(models.Model):
         return f'{self.account} - {self.media}'
 
 
+class LetterboxdMatch(models.Model):
+    """The media chosen by a user for a film that the import didn't find. It's used for the imports of everyone."""
+    # the choice stays when the account is deleted
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='letterboxd_matches', null=True, blank=True)
+    # 'Name (year)', as in the export
+    film = models.CharField(max_length=300)
+    type = models.CharField(max_length=10, choices=[('movies', 'Movie'), ('series', 'Series')])
+    tmdb_id = models.IntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = 'letterboxd matches'
+        constraints = [
+            models.UniqueConstraint(fields=['film', 'user'], name='unique_letterboxd_match')
+        ]
+
+    def __str__(self):
+        return f'{self.film} - {self.type} {self.tmdb_id}'
+
+
 class TvLogin(models.Model):
     code = models.CharField(max_length=8, unique=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='tv_logins', null=True, blank=True)

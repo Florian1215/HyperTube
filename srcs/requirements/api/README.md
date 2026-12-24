@@ -1323,11 +1323,15 @@ They all need to be authenticated, and return the connected account: `{"username
 - `GET /users/letterboxd/`: the account and the progress of the import (`status`: `idle`, `importing` or `error`, `done`, `total`, `not_found`)
 - `PUT /users/letterboxd/` `{"username"}`: connects a Letterboxd account. Its public RSS feed (the last logs) is read now, then every 15 minutes
 - `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
-- `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`. Before the import of the
+- `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`, with their title, year, backdrop and, for
+  the ones to log, `watched_at`. Before the import of the
   whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done
 - `POST /users/letterboxd/not-found/` `{"name", "year", "type", "id", "status", "dates"}`: imports the media chosen for a film not found, `status` is
-  `log`, `watched` or `watchlist`. `DELETE` `{"name", "year"}` ignores it. Both are kept for the next imports
-- `POST /users/letterboxd/suggestions/` `{"films": [{"name", "year"}]}`, 10 maximum: for each one, the medias of TMDB that can be it, the closest first
+  `log`, `watched` or `watchlist`. `DELETE` `{"name", "year", "ignore"}` ignores it, or only removes it from the list when `ignore` is
+  false: the next import searches it again. Both are kept for the next imports
+  of the user, and the media chosen is used for the imports of everyone (`LetterboxdMatch`, the most chosen one, to correct in the Django admin)
+- `POST /users/letterboxd/suggestions/` `{"films": [{"name", "year"}]}`, 10 maximum: for each one, the medias of TMDB that can be it, the closest first,
+  or `null` when TMDB didn't answer
 - `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist), 10 MB maximum
 
 To test it on a local database (`DEBUG`), `python manage.py seed_letterboxd` creates the user `letterboxd_test`, or resets it: films missing on

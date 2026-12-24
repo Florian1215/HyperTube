@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.timezone import localtime
 
-from users.models import LetterboxdAccount, User, UserBlock, UserFollow, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdMatch, User, UserBlock, UserFollow, UserHistory, UserWatchlist
 
 
 HISTORY_LIMIT = 50
@@ -152,6 +152,16 @@ class UserWatchlistAdmin(admin.ModelAdmin):
 class LetterboxdAccountAdmin(admin.ModelAdmin):
     list_display = ('user', 'username', 'status', 'done', 'total', 'synced_at', 'imported_at')
     search_fields = ('user__username', 'username')
+    autocomplete_fields = ('user',)
+    list_select_related = ('user',)
+
+
+@admin.register(LetterboxdMatch)
+class LetterboxdMatchAdmin(admin.ModelAdmin):
+    """To correct a wrong choice: it's used for everyone."""
+    list_display = ('film', 'type', 'tmdb_id', 'user', 'updated_at')
+    list_filter = ('type',)
+    search_fields = ('film', 'user__username')
     autocomplete_fields = ('user',)
     list_select_related = ('user',)
 

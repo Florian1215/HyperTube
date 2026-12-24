@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from users.letterboxd import get_differences, get_media, noon, parse_export
-from users.models import LetterboxdAccount, User, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export
 
 USERNAME = 'letterboxd_test'
@@ -49,6 +49,8 @@ class Command(BaseCommand):
             UserHistory.objects.filter(user=user).delete()
             UserWatchlist.objects.filter(user=user).delete()
             LetterboxdAccount.objects.filter(user=user).delete()
+            # its titles must not be found by the next import
+            LetterboxdMatch.objects.filter(user=user).delete()
             for tmdb_id, day in VIEWS:
                 view = UserHistory.objects.create(user=user, media=medias[tmdb_id], complete=True, pourcent=100, watched_at=day and noon(day))
                 UserHistory.objects.filter(id=view.id).update(updated_at=noon(day or date(2026, 8, 1)))

@@ -11,10 +11,11 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.test import APIClient
 
+from config.exceptions import ServiceUnavailable
 from medias.models import Media
 from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_series, sync_feed
 from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
-from users.models import LetterboxdAccount, User, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export
 
 FEED = '''<?xml version='1.0' encoding='utf-8'?>
@@ -252,10 +253,46 @@ class LetterboxdTests(TestCase):
         self.assertEqual([(view.watched_at.date(), view.letterboxd_date) for view in self.views()], [(date(2024, 6, 1), date(2025, 2, 1))])
         self.assertEqual(self.differences(), ([], []))
 
+    def import_as(self, username, *films):
+        """Another user, for whom TMDB doesn't find these films: (the titles not found, the ids of the medias watched)"""
+        self.user, _ = User.objects.get_or_create(username=username)
+        self.account, _ = LetterboxdAccount.objects.get_or_create(user=self.user, defaults={'username': username})
+        self.client.force_authenticate(self.user)
+        return self.not_found(*films), [view.media.tmdb_id for view in self.views()]
+
+    def test_choice_used_for_everyone(self):
+        create_movie(348, 'Alien', '1979')
+        film = self.film(name='Fight', logs=[{'date': '2025-02-01', 'rewatch': False}])
+        self.not_found(film, self.film(name='Ignored', watched='2025-01-01'))
+        self.choose(dates=['2025-02-01'])
+        self.choose(method='delete', name='Ignored')
+        # the title and the year: another year is another film, and a film ignored is only ignored for this user
+        others = [self.film(name='Fight', year='2001', watched='2025-01-01'), self.film(name='Ignored', watched='2025-01-01')]
+        self.assertEqual(self.import_as('second', film, *others), (['Fight', 'Ignored'], [550]))
+        self.assertEqual(self.account.matches, {})
+        # the choice stays without its user
+        User.objects.get(username='user').delete()
+        self.assertEqual(self.import_as('third', film), ([], [550]))
+
+    def test_most_frequent_choice(self):
+        create_movie(348, 'Alien', '1979')
+        film = self.film(name='Fight', watched='2025-02-01')
+        key = 'Fight (1999)'
+        for i, tmdb_id in enumerate((550, 550, 348)):
+            LetterboxdMatch.objects.create(user=User.objects.create_user(f'user{i}'), film=key, type='movies', tmdb_id=tmdb_id)
+        self.assertEqual(self.import_as('second', film), ([], [550]))
+        # the last one when it's a tie
+        LetterboxdMatch.objects.create(user=User.objects.create_user('user3'), film=key, type='movies', tmdb_id=348)
+        self.assertEqual(self.import_as('third', film), ([], [348]))
+        # the one of the user is always kept
+        LetterboxdAccount.objects.create(user=User.objects.create_user('fourth'), username='fourth', matches={key: ['movies', 550]})
+        self.assertEqual(self.import_as('fourth', film), ([], [550]))
+
     def test_choose_the_status(self):
         for status, dates, views, watchlist in (('watched', ['2024-01-01'], [date(2024, 1, 1)], 0), ('watched', [], [None], 0), ('watchlist', ['2024-01-01'], [], 1)):
             UserHistory.objects.all().delete()
             LetterboxdAccount.objects.update(matches={})
+            LetterboxdMatch.objects.all().delete()
             self.not_found(self.film(name='Fight', watched='2024-01-01'))
             self.assertEqual(self.choose(status, dates).status_code, 200)
             self.assertEqual([view.watched_at and view.watched_at.date() for view in self.views()], views)
@@ -297,6 +334,14 @@ class LetterboxdTests(TestCase):
         # hidden from the searches
         response = self.suggest(('Hidden', '2016'), match=('movies', 5), titles=result(5, 'Caché', '2016-01-01'))
         self.assertEqual([media['title'] for media in response.data[0]], ['Caché'])
+        # chosen by another user since
+        LetterboxdMatch.objects.create(user=self.user, film='Sense8: Amor (2018)', type='series', tmdb_id=3)
+        response = self.suggest(('Sense8: Amor', '2018'), results=results)
+        self.assertEqual([media['id'] for media in response.data[0]], [3, 4])
+        # TMDB doesn't answer: it isn't the same as nothing found, and it isn't kept
+        with patch('users.letterboxd.fetch_suggestions', side_effect=ServiceUnavailable()):
+            self.assertEqual(self.suggest(('Down', '2020')).data, [None])
+        self.assertEqual(self.suggest(('Down', '2020')).data, [[]])
         self.assertEqual(self.suggest(*[('Dark', '2017')] * 11).status_code, 400)
         self.assertFalse(UserHistory.objects.exists())
 
@@ -305,6 +350,11 @@ class LetterboxdTests(TestCase):
         self.not_found(film)
         self.assertEqual(self.choose(method='delete').data['not_found'], [])
         self.assertEqual((self.not_found(film), UserWatchlist.objects.count()), ([], 0))
+        # only removed from the list: the next import searches it again
+        LetterboxdAccount.objects.update(matches={})
+        self.not_found(film)
+        self.assertEqual(self.choose(method='delete', ignore=False).data['not_found'], [])
+        self.assertEqual(self.not_found(film), ['Fight'])
         LetterboxdAccount.objects.update(status='importing', not_found=[film])
         self.assertEqual(self.choose(method='delete').status_code, 400)
 
@@ -443,6 +493,13 @@ class LetterboxdTests(TestCase):
         ids = {'Fight Club': 550, 'Alien': 348}
         with patch('users.letterboxd.find_tmdb_id', side_effect=lambda name, year: ('movies', ids[name])):
             import_letterboxd_export(self.account.id, films, 'en', files)
+
+    def test_differences_fields(self):
+        Media.objects.filter(tmdb_id=550).update(backdrop_url='https://image.tmdb.org/t/p/original/a.jpg')
+        UserHistory.objects.create(user=self.user, media=Media.objects.get(tmdb_id=550), complete=True, watched_at=timezone.now())
+        film = self.client.get('/api/v1/users/letterboxd/differences/').data['to_log'][0]
+        self.assertEqual((film['title'], film['year'], film['backdrop_url']), ('Fight Club', '1999', 'https://image.tmdb.org/t/p/original/a.jpg'))
+        self.assertIsNotNone(film['watched_at'])
 
     def test_differences_before_an_import(self):
         """Only what was watched since the connection can be compared."""

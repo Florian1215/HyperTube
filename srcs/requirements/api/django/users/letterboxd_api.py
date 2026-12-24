@@ -76,6 +76,11 @@ class LetterboxdFilmSerializer(serializers.Serializer):
     year = serializers.CharField(allow_blank=True)
 
 
+class LetterboxdIgnoreSerializer(LetterboxdFilmSerializer):
+    # False: only removed from the list, the next import searches it again
+    ignore = serializers.BooleanField(default=True)
+
+
 class LetterboxdFilmsSerializer(serializers.Serializer):
     # each one is several requests to TMDB
     films = LetterboxdFilmSerializer(many=True, max_length=10)
@@ -185,9 +190,9 @@ class LetterboxdNotFoundApiView(APIView):
         return Response(get_account_data(request.user))
 
     def delete(self, request):
-        """Ignores the film, for the next imports too."""
-        account, film, _ = self.get_film(request, LetterboxdFilmSerializer)
-        remove_not_found(account, get_film_key(film), None)
+        """Ignores the film, for the next imports too by default."""
+        account, film, data = self.get_film(request, LetterboxdIgnoreSerializer)
+        remove_not_found(account, get_film_key(film), None, keep=data['ignore'])
         return Response(get_account_data(request.user))
 
 
@@ -208,7 +213,7 @@ def get_differences_data(account, language):
 
     def get_film(media, **fields):
         titles = {media_lang.lang: media_lang.title for media_lang in media.languages.all()}
-        return {'id': media.tmdb_id, 'title': titles.get(language) or media.original_title, 'year': media.year, **fields}
+        return {'id': media.tmdb_id, 'title': titles.get(language) or media.original_title, 'year': media.year, 'backdrop_url': media.backdrop_url, **fields}
 
     to_log, to_watchlist = get_differences(account)
     return {'to_log': [get_film(view.media, watched_at=view.watched_at) for view in to_log],

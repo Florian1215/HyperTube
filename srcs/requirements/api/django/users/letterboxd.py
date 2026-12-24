@@ -21,6 +21,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Count, Max
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 
@@ -33,7 +34,7 @@ from medias.models import Media
 from medias.progress import get_serie_progress
 from medias.services.tmdb import TMDBService
 from series.fetch import get_or_fetch_season_in
-from users.models import LetterboxdAccount, LetterboxdFilm, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdFilm, LetterboxdMatch, UserHistory, UserWatchlist
 
 # a film is often logged some days after it was watched, or with the date of the next day after midnight
 SAME_VIEW_DAYS = 3
@@ -295,9 +296,15 @@ def search_suggestions(tmdb, name):
     return res
 
 
-def fetch_suggestions(name, year, language):
+def get_shared_match(film):
+    """(type, tmdb_id) chosen the most for this film by the users who had it in their titles not found, the last one when it's a tie."""
+    return LetterboxdMatch.objects.filter(film=get_film_key(film)).values_list('type', 'tmdb_id').annotate(
+        count=Count('id'), last=Max('updated_at')).order_by('-count', '-last').values_list('type', 'tmdb_id').first()
+
+
+def fetch_suggestions(name, year, language, match):
     try:
-        match = find_tmdb_id(name, year)
+        match = match or find_tmdb_id(name, year)
     except NotFound:
         match = None
     tmdb = TMDBService(language)
@@ -312,22 +319,24 @@ def fetch_suggestions(name, year, language):
 
 
 def get_suggestions(films, language):
-    """The medias that can be each film [(name, year)], the closest first."""
+    """The medias that can be each film [(name, year)], the closest first. None when TMDB didn't answer."""
     def get(film):
-        name, year = film
-        key = f'letterboxd:suggestions:{language}:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
+        (name, year), match = film
+        key = f'letterboxd:suggestions:{language}:{match}:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
         suggestions = cache.get(key)
         if suggestions is None:
             try:
-                suggestions = fetch_suggestions(name, year, language)
+                suggestions = fetch_suggestions(name, year, language, match)
             except APIException:
                 # the user can still search it
-                return []
+                return None
             cache.set(key, suggestions, SUGGESTIONS_LIFETIME)
         return suggestions
 
+    # not in the threads: each one would open its connection to the database
+    matches = [(film, get_shared_match({'name': film[0], 'year': film[1]})) for film in films]
     with ThreadPoolExecutor(SUGGESTIONS_THREADS) as executor:
-        return list(executor.map(get, films))
+        return list(executor.map(get, matches))
 
 
 def get_media(type, tmdb_id, language):
@@ -357,7 +366,10 @@ def get_film_key(film):
 def import_film(account, film, language):
     """The media of the film, None when the user ignored it."""
     key = get_film_key(film)
-    match = account.matches[key] if key in account.matches else with_retries(find_tmdb_id, film['name'], film['year'])
+    if key in account.matches:
+        match = account.matches[key]
+    else:
+        match = get_shared_match(film) or with_retries(find_tmdb_id, film['name'], film['year'])
     if match is None:
         return None
     media = with_retries(get_media, *match, language)
@@ -416,12 +428,16 @@ def read_not_found(account):
 
 
 @transaction.atomic
-def remove_not_found(account, key, match):
-    """match: (type, tmdb_id), or None to ignore the film."""
+def remove_not_found(account, key, match, keep=True):
+    """match: (type, tmdb_id), used for the imports of everyone, or None to ignore the film, only for this user.
+    keep: the choice is kept for the next imports, otherwise the film is searched again."""
     account = LetterboxdAccount.objects.select_for_update().get(id=account.id)
     account.not_found = [film for film in read_not_found(account) if get_film_key(film) != key]
-    account.matches[key] = match
+    if keep:
+        account.matches[key] = match
     account.save(update_fields=['not_found', 'matches', 'updated_at'])
+    if match and len(key) <= LetterboxdMatch._meta.get_field('film').max_length:
+        LetterboxdMatch.objects.update_or_create(user=account.user, film=key, defaults={'type': match[0], 'tmdb_id': match[1]})
 
 
 # -------------------------------------------------------- VIEWS -------------------------------------------------------
