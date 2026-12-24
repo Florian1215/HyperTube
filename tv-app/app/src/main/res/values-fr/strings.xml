@@ -59,8 +59,9 @@
     <string name="torrent_unavailable_movie">Ce film n\'est pas encore disponible.</string>
     <string name="torrent_unavailable_series">Cet épisode n\'est pas encore disponible.</string>
     <string name="torrent_requested_movie">Ce film apparaîtra dans « Continuer à regarder » dès qu\'il sera disponible.</string>
-    <string name="torrent_requested_series">Cet épisode apparaîtra dans « Continuer à regarder » dès qu\'il sera disponible.</string>
+    <string name="torrent_requested_series">Cette saison apparaîtra dans « Continuer à regarder » dès qu\'elle sera disponible.</string>
     <string name="torrent_request">Demander</string>
+    <string name="torrent_request_series">Demander la saison</string>
     <string name="torrent_cancel_request">Ne plus demander</string>
 
     <string name="player_audio">Audio</string>

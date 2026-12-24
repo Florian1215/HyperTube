@@ -31,6 +31,7 @@ LETTERBOXD_FILE_INVALID = 'Send the .zip exported from Letterboxd, or its diary.
 LETTERBOXD_FILE_TOO_LARGE = 'The file is too large ({max} MB maximum).'
 LETTERBOXD_IMPORTING = 'An import is already in progress.'
 TV_CODE_INVALID = 'This code is invalid or has expired.'
+TORRENT_EPISODES_MISSING = 'The torrent must contain the whole season, missing episodes: {episodes}.'
 TORRENT_FILE_TOO_LARGE = 'The .torrent file is too large.'
 SUBTITLE_FILE_REQUIRED = 'A subtitle file is required.'
 SUBTITLE_FILE_TOO_LARGE = 'The subtitle file is too large.'

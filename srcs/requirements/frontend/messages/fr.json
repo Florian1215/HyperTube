@@ -91,8 +91,8 @@
     "torrentUnavailable": "{type, select, series {Cet épisode} other {Ce film}} n'est pas encore disponible.",
     "c411Down": "C411 est indisponible pour le moment. Réessayez dans quelques minutes.",
     "retryTorrents": "Réessayer",
-    "torrentRequested": "{type, select, series {Cet épisode} other {Ce film}} apparaîtra dans « Continuer à regarder » dès qu'il sera disponible.",
-    "requestTorrent": "Demander",
+    "torrentRequested": "{type, select, series {Cette saison} other {Ce film}} apparaîtra dans « Continuer à regarder » dès {type, select, series {qu''elle} other {qu''il}} sera disponible.",
+    "requestTorrent": "{type, select, series {Demander la saison} other {Demander}}",
     "cancelTorrentRequest": "Ne plus demander",
     "moreInfo": "Plus d'infos",
     "credits": {

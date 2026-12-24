@@ -1369,7 +1369,7 @@ Playlist of the native iOS player, built on request from the files of the stream
 `tracks.json` and the `.vtt` files are served with the subtitles added by the admins and the delay they gave them (`torrents/subtitles.py`):
 every player has the same ones. `?raw` on a `.vtt` gives it without its delay. For the admins only, `{id}` being the one of the download:
 
-- `GET /admin-panel/downloads/?imported=1`: only the downloads of the .torrent files given to the requests
+- `GET /admin-panel/downloads/?imported=1`: only the downloads of the .torrent files given to the requests (`is_imported` in the whole list)
 - `GET /admin-panel/downloads/{id}/imdb/`: `{"imdb_id"}` of a movie, to search its subtitles on OpenSubtitles
 - `GET /admin-panel/downloads/{id}/subtitles/`: `[{"file", "language", "title", "forced", "is_added", "offset"}]`, also returned by the next ones
 - `POST /admin-panel/downloads/{id}/subtitles/`: adds a `file` (.srt or .vtt, 5 MB maximum) in a `language` (`fr`)

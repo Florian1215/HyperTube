@@ -3744,6 +3744,29 @@
         }
       }
     },
+    "torrent_request_series" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staffel anfragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request the season"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander la saison"
+          }
+        }
+      }
+    },
     "torrent_requested_movie" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3773,19 +3796,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Folge erscheint unter „Weiterschauen“, sobald sie verfügbar ist."
+            "value" : "Diese Staffel erscheint unter „Weiterschauen“, sobald sie verfügbar ist."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This episode will appear in “Continue watching” as soon as it is available."
+            "value" : "This season will appear in “Continue watching” as soon as it is available."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet épisode apparaîtra dans « Continuer à regarder » dès qu'il sera disponible."
+            "value" : "Cette saison apparaîtra dans « Continuer à regarder » dès qu'elle sera disponible."
           }
         }
       }

@@ -6,6 +6,7 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from config.cache import is_released
 from medias.models import Media
 
 
@@ -157,19 +158,29 @@ class DefaultTorrent(models.Model):
 
 
 class TorrentRequest(models.Model):
+    """A movie or a whole season a user asked for: the episodes can't be requested one by one."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='torrent_requests')
     media = models.ForeignKey(Media, on_delete=models.CASCADE, related_name='torrent_requests')
-    episode = models.ForeignKey('series.Episode', on_delete=models.CASCADE, related_name='torrent_requests', null=True, blank=True)
+    season = models.ForeignKey('series.Season', on_delete=models.CASCADE, related_name='torrent_requests', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     available_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
-        return f'{self.user} - {self.episode or self.media}'
+        return f'{self.user} - {self.season or self.media}'
+
+    def get_next_episode(self):
+        """The first released episode of the season the user hasn't watched, None when there's none."""
+        episodes = self.season.episodes.exclude(history__in=self.user.history.filter(complete=True))
+        return next((e for e in episodes.select_related('season').order_by('episode_number') if is_released(e.release_date)), None)
 
 
 @receiver(post_save, sender='users.UserHistory')
 def delete_watched_torrent_requests(sender, instance, **kwargs):
-    TorrentRequest.objects.filter(user=instance.user_id, media=instance.media_id, episode=instance.episode_id).delete()
+    requests = TorrentRequest.objects.filter(user=instance.user_id, media=instance.media_id)
+    if instance.episode_id is not None:
+        # an episode watched while the others are still missing: the season is still requested
+        requests = requests.filter(season=instance.episode.season_id, available_at__isnull=False)
+    requests.delete()
 
 
 @receiver(post_delete, sender=DownloadMedia)

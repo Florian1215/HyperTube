@@ -1,21 +1,27 @@
 import json
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import libtorrent as lt
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.http import HttpRequest
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 from rest_framework.test import APIClient
 
 from config import settings as view_settings
 from medias.models import Media
 from torrents.fetch import get_or_fetch_torrent
 from torrents.models import DownloadMedia, StreamSubtitle, Torrent, TorrentRequest
+from torrents.tasks import check_requested_torrents, reopen_requests
 from users.models import User, UserHistory
+from users.watching import get_continue_watching
 
 
 def create_torrent_file(name, files):
@@ -39,32 +45,56 @@ class AdminRequestsTests(TestCase):
             type='series', tmdb_id=94000, original_title='Vienna Blood', year='2019', release_date='2019-11-18', rating=7, vote_count=1,
             status='Ended', original_language='en', in_production=False, number_of_seasons=4)
         self.media.languages.create(lang='en', title='Vienna Blood', summary='')
-        season = self.media.seasons.create(season_number=4, rating=7, release_date='2024-08-04')
+        self.season = season = self.media.seasons.create(season_number=4, rating=7, release_date='2024-08-04')
         season.languages.create(lang='en', name='', overview='')
         self.episodes = [season.episodes.create(serie=self.media, episode_number=n, episode_type='standard', runtime=90, rating=7,
                                                 release_date='2024-08-04') for n in (1, 2)]
 
-    def ask(self, user, episode=0, **fields):
-        return TorrentRequest.objects.create(user=user, media=self.media, episode=self.episodes[episode], **fields)
+    def ask(self, user, **fields):
+        return TorrentRequest.objects.create(user=user, media=self.media, season=self.season, **fields)
+
+    def upload(self, torrent_request, *files):
+        file = create_torrent_file('Vienna Blood S04', files)
+        with patch('torrents.tasks.download_and_transcode.delay') as download, patch('torrents.tasks.ensure_disk_space'):
+            response = self.client.post(f'/api/v1/admin-panel/requests/{torrent_request.id}/import/', {'file': file}, format='multipart')
+        return response, download
 
     def give(self, torrent_request, user, new_user):
         return self.client.patch(f'/api/v1/admin-panel/requests/{torrent_request.id}/user/', {'user': user.id, 'new_user': new_user.id}, format='json')
 
-    def test_season_pack_given_to_one_episode(self):
-        """The whole season is available, and the requests of its other episodes are done too."""
-        requested, other = self.ask(self.user), self.ask(self.admin, 1)
-        file = create_torrent_file('Vienna Blood S04', ['Vienna Blood S04E01 - pt1.mp4', 'Vienna Blood S04E02 - pt2.mp4', 'info.txt'])
-        with patch('torrents.imports.start_download') as start_download:
-            response = self.client.post(f'/api/v1/admin-panel/requests/{requested.id}/import/', {'file': file}, format='multipart')
-        self.assertEqual((response.status_code, response.data['is_season_pack']), (201, True))
-        self.assertEqual(response.data['download_id'], f"{response.data['torrent_id']}/e1")
-        self.assertEqual(start_download.call_count, 2)
+    def test_season_given_a_pack(self):
+        """The whole season is available for everyone who asked, and only the first episode is downloaded."""
+        requested, other = self.ask(self.user), self.ask(self.admin)
+        rows = self.client.get('/api/v1/admin-panel/requests/').data['results']
+        self.assertEqual([(row['id'], row['season_number'], len(row['users'])) for row in rows], [(requested.id, 4, 2)])
+        response, download = self.upload(requested, 'Vienna Blood S04E01 - pt1.mp4', 'Vienna Blood S04E02 - pt2.mp4', 'info.txt')
+        self.assertEqual(response.status_code, 201)
+        torrent_id = Torrent.objects.get().id
+        # the download itself, whose subtitles are displayed right away
+        self.assertEqual((response.data['id'], response.data['episode_number'], response.data['is_imported']), (f'{torrent_id}/e1', 1, True))
+        self.assertEqual(download.call_count, 1)
         for episode in (1, 2):
             torrents = get_or_fetch_torrent(HttpRequest(), 94000, 'series', 4, episode)
-            self.assertEqual([t.id for t in torrents], [response.data['torrent_id']])
+            self.assertEqual([t.id for t in torrents], [torrent_id])
         for torrent_request in (requested, other):
             torrent_request.refresh_from_db()
             self.assertIsNotNone(torrent_request.available_at)
+        # the failure of the import reopens the season
+        reopen_requests(Torrent.objects.get(), 4)
+        self.assertEqual(TorrentRequest.objects.filter(available_at__isnull=True).count(), 2)
+
+    def test_incomplete_season_is_refused(self):
+        response, download = self.upload(self.ask(self.user), 'Vienna Blood S04E02.mp4')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('missing episodes: 1.', response.data['detail'])
+        download.assert_not_called()
+        self.assertFalse(Torrent.objects.exists())
+
+    def test_only_video_of_a_season_of_one_episode(self):
+        self.episodes[1].delete()
+        response, download = self.upload(self.ask(self.user), 'Vienna Blood.mp4')
+        self.assertEqual((response.status_code, response.data['id']), (201, Torrent.objects.get().id))
+        self.assertEqual(Torrent.objects.get().episode_number, 1)
 
     def test_request_given_to_a_user(self):
         torrent_request = self.ask(self.admin)
@@ -91,6 +121,110 @@ class AdminRequestsTests(TestCase):
     def test_users_search(self):
         response = self.client.get('/api/v1/admin-panel/users/?search=USE')
         self.assertEqual([u['username'] for u in response.data['results']], ['user'])
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
+class SeasonRequestTests(TestCase):
+    """A series is requested by season, never by episode."""
+    def setUp(self):
+        self.user = User.objects.create_user('user', password='x')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.media = Media.objects.create(
+            type='series', tmdb_id=5, original_title='Series', year='2026', release_date='2026-01-01', rating=7, vote_count=1,
+            status='Ended', original_language='en', in_production=False, number_of_seasons=1)
+        self.media.languages.create(lang='en', title='Series', summary='')
+        today = date.today()
+        released, coming = (today - timedelta(days=10)).isoformat(), (today + timedelta(days=10)).isoformat()
+        self.season = self.media.seasons.create(season_number=1, rating=7, release_date=released)
+        self.season.languages.create(lang='en', name='', overview='')
+        self.episodes = [self.season.episodes.create(serie=self.media, episode_number=n, episode_type='standard', runtime=50, rating=7, release_date=day)
+                         for n, day in ((1, released), (2, released), (3, coming))]
+        self.url = '/api/v1/series/5/torrents/request/?season_number=1'
+
+    def add_torrent(self, episode_number):
+        Torrent.objects.create(id=f't{episode_number}', media=self.media, season_number=1, episode_number=episode_number, title='Series', size=1,
+                               url='https://example.com', seeders=1, peers=0, quality='', language='', published_at=timezone.now())
+
+    def watch(self, episode):
+        UserHistory.objects.create(user=self.user, media=self.media, episode=self.episodes[episode - 1], complete=True)
+
+    def continue_watching(self):
+        return [history.episode.episode_number for history in get_continue_watching(Mock(user=self.user, headers={}, META={}, COOKIES={}), self.user.id)]
+
+    def check(self):
+        with patch('torrents.fetch.fetch_torrents', side_effect=NotFound):
+            check_requested_torrents()
+        return TorrentRequest.objects.get().available_at is not None
+
+    def test_whole_season_is_requested(self):
+        # the TV apps still send the episode: ignored
+        self.assertEqual(self.client.post(f'{self.url}&episode_number=2').data, {'requested': True})
+        self.assertEqual(self.client.post(self.url).data, {'requested': True})
+        self.assertEqual(TorrentRequest.objects.get().season, self.season)
+        self.assertEqual(self.client.get(f'{self.url}&episode_number=1').data, {'requested': True})
+        self.assertEqual(self.client.delete(self.url).data, {'requested': False})
+        self.assertFalse(TorrentRequest.objects.exists())
+
+    def test_season_number_is_required(self):
+        self.assertEqual(self.client.post('/api/v1/series/5/torrents/request/').status_code, 400)
+
+    def test_available_with_every_released_episode(self):
+        self.client.post(self.url)
+        self.assertFalse(self.check())
+        self.add_torrent(1)
+        self.assertFalse(self.check())
+        self.add_torrent(2)
+        self.assertTrue(self.check())
+        self.assertEqual(self.continue_watching(), [1])
+        # done, but what is missing since then can be requested again
+        self.assertEqual(self.client.get(self.url).data, {'requested': False})
+        self.client.post(self.url)
+        self.assertIsNone(TorrentRequest.objects.get().available_at)
+
+    def test_available_with_a_pack(self):
+        self.client.post(self.url)
+        self.add_torrent(None)
+        self.assertTrue(self.check())
+
+    def test_watched_episode(self):
+        """The season is still requested while it's missing, and done once available."""
+        self.client.post(self.url)
+        self.watch(1)
+        self.assertTrue(TorrentRequest.objects.exists())
+        TorrentRequest.objects.update(available_at=timezone.now())
+        self.watch(2)
+        self.assertFalse(TorrentRequest.objects.exists())
+
+    def test_nothing_left_to_watch(self):
+        self.watch(1)
+        self.watch(2)
+        TorrentRequest.objects.create(user=self.user, media=self.media, season=self.season, available_at=timezone.now())
+        self.assertEqual(self.continue_watching(), [])
+
+
+class SeasonRequestMigrationTests(TransactionTestCase):
+    def migrate(self, name):
+        executor = MigrationExecutor(connection)
+        executor.migrate([('torrents', name)])
+        return executor.loader.project_state([('torrents', name)]).apps
+
+    def test_episodes_become_their_season(self):
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes('torrents')[0][1]
+        self.addCleanup(self.migrate, latest)
+        user, other = [User.objects.create_user(name, password='x').id for name in ('user', 'other')]
+        media = HideRequestedMediaTests.create_movie(1)
+        season = media.seasons.create(season_number=1, rating=7, release_date='2019-11-18')
+        episodes = [season.episodes.create(serie=media, episode_number=n, episode_type='standard', runtime=1, rating=7, release_date='').id for n in (1, 2)]
+        old = self.migrate('0009_streamsubtitle').get_model('torrents', 'TorrentRequest')
+        now = timezone.now()
+        old.objects.create(user_id=user, media_id=media.id, episode_id=episodes[0], available_at=now)
+        old.objects.create(user_id=user, media_id=media.id, episode_id=episodes[1])
+        old.objects.create(user_id=other, media_id=media.id, episode_id=episodes[1], available_at=now)
+        old.objects.create(user_id=other, media_id=media.id)
+        new = self.migrate('0010_torrentrequest_season').get_model('torrents', 'TorrentRequest')
+        self.assertEqual(list(new.objects.order_by('id').values_list('user_id', 'season_id', 'available_at')),
+                         [(user, season.id, None), (other, season.id, now), (other, None, None)])
 
 
 class HideRequestedMediaTests(TestCase):
@@ -230,6 +364,8 @@ class SubtitlesTests(TestCase):
         DownloadMedia.objects.create(id='c411', torrent=other)
         response = self.client.get('/api/v1/admin-panel/downloads/?imported=1')
         self.assertEqual([d['id'] for d in response.data['results']], [self.download.id])
+        response = self.client.get('/api/v1/admin-panel/downloads/')
+        self.assertEqual({d['id']: d['is_imported'] for d in response.data['results']}, {self.download.id: True, 'c411': False})
 
     def test_imdb_id(self):
         with patch('users.admin_api.TMDBService.get_media', return_value={'imdb_id': 'tt0133093'}) as get_media:

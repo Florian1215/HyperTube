@@ -59,8 +59,9 @@
     <string name="torrent_unavailable_movie">Dieser Film ist noch nicht verfügbar.</string>
     <string name="torrent_unavailable_series">Diese Folge ist noch nicht verfügbar.</string>
     <string name="torrent_requested_movie">Dieser Film erscheint unter „Weiterschauen“, sobald er verfügbar ist.</string>
-    <string name="torrent_requested_series">Diese Folge erscheint unter „Weiterschauen“, sobald sie verfügbar ist.</string>
+    <string name="torrent_requested_series">Diese Staffel erscheint unter „Weiterschauen“, sobald sie verfügbar ist.</string>
     <string name="torrent_request">Anfragen</string>
+    <string name="torrent_request_series">Staffel anfragen</string>
     <string name="torrent_cancel_request">Anfrage zurückziehen</string>
 
     <string name="player_audio">Audio</string>

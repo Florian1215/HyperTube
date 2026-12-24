@@ -169,25 +169,23 @@ class MediaDefaultTorrentApiView(generics.GenericAPIView):
 
 
 class MediaTorrentRequestApiView(generics.GenericAPIView):
+    """Asks for a movie or for a whole season of a series."""
     permission_classes = [IsAuthenticated]
 
     def get_target(self):
         media = get_or_fetch_media(self.request, self.kwargs['media_id'], self.kwargs['type'])
-        episode = None
+        season = None
         if media.type == 'series':
-            params = self.request.query_params
-            season = get_or_fetch_season(self.request, media, to_int(params.get('season_number')))
-            episode = season.episodes.filter(episode_number=to_int(params.get('episode_number'))).first()
-            if episode is None:
-                raise NotFound(MEDIA_NOT_FOUND.format(type='episode'))
-        return {'user': self.request.user, 'media': media, 'episode': episode}
+            season = get_or_fetch_season(self.request, media, to_int(self.request.query_params.get('season_number')))
+        return {'user': self.request.user, 'media': media, 'season': season}
 
     def get(self, request, *args, **kwargs):
-        return Response({'requested': TorrentRequest.objects.filter(**self.get_target()).exists()})
+        # a request already made available is done: what is missing since then can be requested again
+        return Response({'requested': TorrentRequest.objects.filter(**self.get_target(), available_at__isnull=True).exists()})
 
     def post(self, request, *args, **kwargs):
         target = self.get_target()
-        if not TorrentRequest.objects.filter(**target).exists():
+        if not TorrentRequest.objects.filter(**target).update(available_at=None):
             TorrentRequest.objects.create(**target)
         return Response({'requested': True})
 
@@ -197,7 +195,7 @@ class MediaTorrentRequestApiView(generics.GenericAPIView):
 
 
 class MediaContinueWatchingApiView(generics.GenericAPIView):
-    """Hides a requested media from "Continue watching": its requests are done, every episode at once.
+    """Hides a requested media from "Continue watching": its requests are done, every season at once.
     The ones still waiting for a torrent are kept."""
     permission_classes = [IsAuthenticated]
 

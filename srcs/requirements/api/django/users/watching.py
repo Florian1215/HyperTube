@@ -51,11 +51,15 @@ def get_continue_watching(request, user_id):
         items.append((date, history))
     watching = {history.media_id for _, history in items}
     requests = TorrentRequest.objects.filter(user=user_id, available_at__isnull=False)
-    for torrent_request in requests.select_related('media', 'episode__season').order_by('-available_at'):
+    for torrent_request in requests.select_related('user', 'media', 'season').order_by('-available_at'):
         if torrent_request.media_id in watching:
             continue
+        episode = torrent_request.get_next_episode() if torrent_request.season else None
+        if torrent_request.season and episode is None:
+            # the user already watched every released episode
+            continue
         watching.add(torrent_request.media_id)
-        history = UserHistory(user_id=user_id, media=torrent_request.media, episode=torrent_request.episode)
+        history = UserHistory(user_id=user_id, media=torrent_request.media, episode=episode)
         history.rewatch = False
         # only the user who asked can hide it
         history.requested = request.user.id == user_id

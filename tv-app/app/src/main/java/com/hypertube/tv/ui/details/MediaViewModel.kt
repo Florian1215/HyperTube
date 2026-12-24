@@ -184,7 +184,7 @@ class MediaViewModel(
                 _state.value.best?.let { play(it.id) }
             }
             if (_state.value.unavailable && container.session.user.value != null)
-                runCatching { repository.torrentRequest(media, watched.season, watched.episode) }
+                runCatching { repository.torrentRequest(media, watched.season) }
                     .onSuccess { request -> _state.update { it.copy(torrentRequest = request) } }
         }
     }
@@ -313,7 +313,7 @@ class MediaViewModel(
         val media = current.media ?: return
         val request = current.torrentRequest ?: return
         viewModelScope.launch {
-            runCatching { repository.setTorrentRequest(media, !request.requested, current.watched.season, current.watched.episode) }
+            runCatching { repository.setTorrentRequest(media, !request.requested, current.watched.season) }
                 .onSuccess { res -> _state.update { it.copy(torrentRequest = res) } }
                 .onFailure { container.notify(container.errorText(it)) }
         }

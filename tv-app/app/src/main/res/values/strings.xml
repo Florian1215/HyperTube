@@ -61,8 +61,9 @@
     <string name="torrent_unavailable_movie">This movie is not available yet.</string>
     <string name="torrent_unavailable_series">This episode is not available yet.</string>
     <string name="torrent_requested_movie">This movie will appear in “Continue watching” as soon as it is available.</string>
-    <string name="torrent_requested_series">This episode will appear in “Continue watching” as soon as it is available.</string>
+    <string name="torrent_requested_series">This season will appear in “Continue watching” as soon as it is available.</string>
     <string name="torrent_request">Request</string>
+    <string name="torrent_request_series">Request the season</string>
     <string name="torrent_cancel_request">Cancel request</string>
 
     <string name="player_audio">Audio</string>

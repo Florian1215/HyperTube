@@ -297,7 +297,11 @@ private fun MediaStage(
                     HtButton(stringResource(R.string.cancel), variant = ButtonVariant.Outline, onClick = onCancel)
                 if (state.unavailable && state.torrentRequest != null)
                     HtButton(
-                        stringResource(if (state.torrentRequest.requested) R.string.torrent_cancel_request else R.string.torrent_request),
+                        stringResource(when {
+                            state.torrentRequest.requested -> R.string.torrent_cancel_request
+                            media.isSeries -> R.string.torrent_request_series
+                            else -> R.string.torrent_request
+                        }),
                         variant = ButtonVariant.Outline,
                         onClick = onRequest,
                     )

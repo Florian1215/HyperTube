@@ -234,7 +234,7 @@ private struct MediaActions: View {
                     GlassButton(title: L("media_set_feature"), icon: "star") { app.dialog = .feature(media.asMedia, media) }
                 }
                 if model.unavailable, let request = model.torrentRequest {
-                    GlassButton(title: L(request.requested ? "torrent_cancel_request" : "torrent_request"), icon: request.requested ? "xmark.circle" : "arrow.down.circle",
+                    GlassButton(title: L(request.requested ? "torrent_cancel_request" : (media.isSeries ? "torrent_request_series" : "torrent_request")), icon: request.requested ? "xmark.circle" : "arrow.down.circle",
                                 variant: request.requested ? .secondary : .primary) { model.toggleTorrentRequest() }
                 }
             }

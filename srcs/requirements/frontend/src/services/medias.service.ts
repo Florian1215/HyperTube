@@ -255,24 +255,25 @@ export function updateDefaultTorrent(media: Pick<iMedia, "id" | "type">, torrent
 
 type tTorrentRequest = {requested: boolean};
 
-function torrentRequestEndpoint(media: Pick<iMedia, "id" | "type">, season_number?: number, episode_number?: number) {
+/** A series is requested by season, never by episode. */
+function torrentRequestEndpoint(media: Pick<iMedia, "id" | "type">, season_number?: number) {
     const endpoint = `${media.type}/${media.id}/torrents/request/`;
 
     if (media.type === "series")
-        return `${endpoint}?season_number=${season_number}&episode_number=${episode_number}`;
+        return `${endpoint}?season_number=${season_number}`;
     return endpoint;
 }
 
-export function useTorrentRequest(media?: iMedia, season_number?: number, episode_number?: number, enabled = true) {
+export function useTorrentRequest(media?: iMedia, season_number?: number, enabled = true) {
     const isSerie = media?.type === "series";
 
     return useApiQuery(
-        ["torrent-request", media?.type ?? "", media?.id ?? "", isSerie ? season_number : undefined, isSerie ? episode_number : undefined],
-        () => apiClient<tTorrentRequest>(torrentRequestEndpoint(media!, season_number, episode_number)),
+        ["torrent-request", media?.type ?? "", media?.id ?? "", isSerie ? season_number : undefined],
+        () => apiClient<tTorrentRequest>(torrentRequestEndpoint(media!, season_number)),
         enabled && media !== undefined
     );
 }
 
-export function updateTorrentRequest(media: Pick<iMedia, "id" | "type">, requested: boolean, season_number?: number, episode_number?: number) {
-    return apiClient<tTorrentRequest>(torrentRequestEndpoint(media, season_number, episode_number), undefined, {method: requested ? "POST" : "DELETE"});
+export function updateTorrentRequest(media: Pick<iMedia, "id" | "type">, requested: boolean, season_number?: number) {
+    return apiClient<tTorrentRequest>(torrentRequestEndpoint(media, season_number), undefined, {method: requested ? "POST" : "DELETE"});
 }

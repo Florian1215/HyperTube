@@ -265,7 +265,7 @@ private struct MediaHero: View {
                             Button(L("torrent_cancel_request"), systemImage: "xmark.circle") { model.toggleTorrentRequest() }
                                 .buttonStyle(.glass)
                         } else {
-                            Button(L("torrent_request"), systemImage: "arrow.down.circle") { model.toggleTorrentRequest() }
+                            Button(L(media.isSeries ? "torrent_request_series" : "torrent_request"), systemImage: "arrow.down.circle") { model.toggleTorrentRequest() }
                                 .buttonStyle(.glassProminent)
                         }
                     }

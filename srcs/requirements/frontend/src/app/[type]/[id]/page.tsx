@@ -120,7 +120,7 @@ export default function MediaPage() {
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
     // C411 is down or refuses our requests (too many of them): nothing says that the torrent doesn't exist
     const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
-    const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, watchedEpisode.episode, !!user && unavailable && !c411Down);
+    const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, !!user && unavailable && !c411Down);
     const {data: tvStatus} = useTvStatus(!!user);
 
     const getFollowingEpisode = (): iWatchEpisode | undefined => {
@@ -284,8 +284,8 @@ export default function MediaPage() {
             return;
         const isSerie = media.type === "series";
         try {
-            const res = await updateTorrentRequest(media, !torrentRequest.requested, watchedEpisode.season, watchedEpisode.episode);
-            queryClient.setQueriesData({queryKey: ["torrent-request", media.type, media.id, isSerie ? watchedEpisode.season : undefined, isSerie ? watchedEpisode.episode : undefined]}, res);
+            const res = await updateTorrentRequest(media, !torrentRequest.requested, watchedEpisode.season);
+            queryClient.setQueriesData({queryKey: ["torrent-request", media.type, media.id, isSerie ? watchedEpisode.season : undefined]}, res);
             void queryClient.invalidateQueries({queryKey: ["admin-requests"]});
         } catch (error) {
             addNotification(error instanceof ApiError ? error.message : tError("unknown"), "error");
@@ -377,7 +377,7 @@ export default function MediaPage() {
                 </SmallText>}
                 {unavailable && !c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
-                    {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent")}</TextButton>}
+                    {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent", {type})}</TextButton>}
                 </SmallText>}
             </div>);}
         }>

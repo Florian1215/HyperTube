@@ -154,7 +154,7 @@ final class MediaModel {
                     play(best.id)
                 }
             }
-            if unavailable && app?.user != nil, let request = try? await repository.torrentRequest(media, season: watched.season, episode: watched.episode) {
+            if unavailable && app?.user != nil, let request = try? await repository.torrentRequest(media, season: watched.season) {
                 torrentRequest = request
             }
         }
@@ -312,7 +312,7 @@ final class MediaModel {
         let watched = watched
         Task {
             do {
-                torrentRequest = try await repository.setTorrentRequest(media, requested: !request.requested, season: watched.season, episode: watched.episode)
+                torrentRequest = try await repository.setTorrentRequest(media, requested: !request.requested, season: watched.season)
             } catch {
                 app.notify(app.errorText(error))
             }

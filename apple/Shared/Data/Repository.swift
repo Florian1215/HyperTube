@@ -101,16 +101,21 @@ final class Repository: @unchecked Sendable {
         (try await api.get("\(media.type)/\(media.id)/torrents/", query: episodeQuery(media, season, episode)) as Page<Torrent>).results
     }
 
-    func torrentRequest(_ media: MediaDetails, season: Int, episode: Int) async throws -> TorrentRequestState {
-        try await api.get("\(media.type)/\(media.id)/torrents/request/", query: episodeQuery(media, season, episode))
+    /// A series is requested by season, never by episode
+    private func requestQuery(_ media: MediaDetails, _ season: Int) -> [String: Any?] {
+        media.isSeries ? ["season_number": season] : [:]
     }
 
-    func setTorrentRequest(_ media: MediaDetails, requested: Bool, season: Int, episode: Int) async throws -> TorrentRequestState {
+    func torrentRequest(_ media: MediaDetails, season: Int) async throws -> TorrentRequestState {
+        try await api.get("\(media.type)/\(media.id)/torrents/request/", query: requestQuery(media, season))
+    }
+
+    func setTorrentRequest(_ media: MediaDetails, requested: Bool, season: Int) async throws -> TorrentRequestState {
         let path = "\(media.type)/\(media.id)/torrents/request/"
         if requested {
-            return try await api.send("POST", path, query: episodeQuery(media, season, episode))
+            return try await api.send("POST", path, query: requestQuery(media, season))
         }
-        let data = try await api.send("DELETE", path, query: episodeQuery(media, season, episode))
+        let data = try await api.send("DELETE", path, query: requestQuery(media, season))
         return (try? api.decode(data) as TorrentRequestState) ?? TorrentRequestState(requested: false)
     }
 

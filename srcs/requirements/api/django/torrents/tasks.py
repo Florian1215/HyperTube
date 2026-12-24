@@ -8,9 +8,9 @@ from celery import shared_task
 from django.http import HttpRequest
 from django.utils import timezone
 import libtorrent as lt
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, NotFound
 
-from config.cache import is_old
+from config.cache import is_old, is_released
 from config.errors import DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_NOT_FOUND, TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, \
     VIDEO_FILE_NOT_FOUND
 from config.notify import notify
@@ -334,7 +334,7 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
     except Exception as exc:
         set_status(torrent, stream_id, 'error', str(exc))
         if torrent.is_imported:
-            reopen_requests(torrent, season_number, episode_number)
+            reopen_requests(torrent, season_number)
         notify_download_error(torrent, stream_id, exc)
         raise
 
@@ -352,13 +352,12 @@ def notify_download_error(torrent, stream_id, exc):
         notify('C411 error: .torrent download', f'{type(exc).__name__}: {exc}\n{torrent.title} ({torrent.id})', throttle_key='C411:torrent-download')
 
 
-def reopen_requests(torrent, season_number, episode_number):
+def reopen_requests(torrent, season_number):
     """The import failed: its requests go back to the list of the admins, to be given another torrent."""
     requests_made = TorrentRequest.objects.filter(media=torrent.media, available_at__isnull=False)
     if torrent.media.type == 'series':
         requests_made = requests_made.filter(
-            episode__season__season_number=torrent.season_number if season_number is None else season_number,
-            episode__episode_number=torrent.episode_number if episode_number is None else episode_number)
+            season__season_number=torrent.season_number if season_number is None else season_number)
     requests_made.update(available_at=None)
 
 
@@ -375,22 +374,40 @@ def delete_expired_downloads():
         print(f'Download {download.id}: expired, deleted', flush=True)
 
 
+def is_usable(torrent):
+    """An import that failed doesn't make it available: an admin has to choose another torrent."""
+    return not (torrent.is_imported and torrent.status == 'error')
+
+
+def is_request_available(media, season):
+    """A torrent of the movie or of the whole season, or one for each episode already released."""
+    try:
+        torrents = get_or_fetch_torrent(HttpRequest(), media.tmdb_id, media.type, season.season_number if season else None)
+    except NotFound:
+        torrents = []
+    if any(is_usable(t) for t in torrents):
+        return True
+    if season is None:
+        return False
+    # the search above also saved the torrents of the episodes
+    found = {t.episode_number for t in Torrent.objects.filter(media=media, season_number=season.season_number) if is_usable(t)}
+    released = {e.episode_number for e in season.episodes.all() if is_released(e.release_date)}
+    return bool(released) and released <= found
+
+
 @shared_task
 def check_requested_torrents():
     pending = TorrentRequest.objects.filter(available_at__isnull=True)
-    targets = {(r.media, r.episode) for r in pending.select_related('media', 'episode__season')}
-    for media, episode in targets:
+    targets = {(r.media, r.season) for r in pending.select_related('media', 'season__serie')}
+    for media, season in targets:
         # the old ones are left to the admins: the search of their page already found nothing
-        if is_old((episode or media).release_date):
+        if is_old((season or media).release_date):
             continue
-        season_number = episode.season.season_number if episode else None
-        episode_number = episode.episode_number if episode else None
         try:
-            torrents = get_or_fetch_torrent(HttpRequest(), media.tmdb_id, media.type, season_number, episode_number)
+            available = is_request_available(media, season)
         except APIException as exc:
-            print(f'Torrent request {episode or media}: {exc}', flush=True)
+            print(f'Torrent request {season or media}: {exc}', flush=True)
             continue
-        # an import that failed doesn't make it available: an admin has to choose another torrent
-        if any(not (t.is_imported and t.status == 'error') for t in torrents):
-            print(f'Torrent request {episode or media}: available', flush=True)
-            pending.filter(media=media, episode=episode).update(available_at=timezone.now())
+        if available:
+            print(f'Torrent request {season or media}: available', flush=True)
+            pending.filter(media=media, season=season).update(available_at=timezone.now())

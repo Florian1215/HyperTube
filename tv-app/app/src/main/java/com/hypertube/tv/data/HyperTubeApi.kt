@@ -60,12 +60,12 @@ interface HyperTubeApi {
         @Query("episode_number") episode: Int? = null,
     ): Page<Torrent>
 
+    // A series is requested by season, never by episode
     @GET("{type}/{id}/torrents/request/")
     suspend fun torrentRequest(
         @Path("type") type: String,
         @Path("id") id: String,
         @Query("season_number") season: Int? = null,
-        @Query("episode_number") episode: Int? = null,
     ): TorrentRequestState
 
     @POST("{type}/{id}/torrents/request/")
@@ -73,7 +73,6 @@ interface HyperTubeApi {
         @Path("type") type: String,
         @Path("id") id: String,
         @Query("season_number") season: Int? = null,
-        @Query("episode_number") episode: Int? = null,
     ): TorrentRequestState
 
     @HTTP(method = "DELETE", path = "{type}/{id}/torrents/request/")
@@ -81,7 +80,6 @@ interface HyperTubeApi {
         @Path("type") type: String,
         @Path("id") id: String,
         @Query("season_number") season: Int? = null,
-        @Query("episode_number") episode: Int? = null,
     ): Response<ResponseBody>
 
     @POST("torrents/{id}/")

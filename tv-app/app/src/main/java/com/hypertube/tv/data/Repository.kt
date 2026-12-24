@@ -128,16 +128,15 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
     suspend fun torrents(media: MediaDetails, season: Int, episode: Int): List<Torrent> =
         if (media.isSeries) api.torrents(media.type, media.id, season, episode).results else api.torrents(media.type, media.id).results
 
-    suspend fun torrentRequest(media: MediaDetails, season: Int, episode: Int): TorrentRequestState =
-        if (media.isSeries) api.torrentRequest(media.type, media.id, season, episode) else api.torrentRequest(media.type, media.id)
+    suspend fun torrentRequest(media: MediaDetails, season: Int): TorrentRequestState =
+        if (media.isSeries) api.torrentRequest(media.type, media.id, season) else api.torrentRequest(media.type, media.id)
 
-    suspend fun setTorrentRequest(media: MediaDetails, requested: Boolean, season: Int, episode: Int): TorrentRequestState {
+    suspend fun setTorrentRequest(media: MediaDetails, requested: Boolean, season: Int): TorrentRequestState {
         val seasonNumber = season.takeIf { media.isSeries }
-        val episodeNumber = episode.takeIf { media.isSeries }
 
         if (requested)
-            return api.requestTorrent(media.type, media.id, seasonNumber, episodeNumber)
-        return api.cancelTorrentRequest(media.type, media.id, seasonNumber, episodeNumber).decode() ?: TorrentRequestState(false)
+            return api.requestTorrent(media.type, media.id, seasonNumber)
+        return api.cancelTorrentRequest(media.type, media.id, seasonNumber).decode() ?: TorrentRequestState(false)
     }
 
     // Starts the download and waits until the HLS playlist answers, returns its full URL

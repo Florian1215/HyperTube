@@ -1141,7 +1141,7 @@ function MediaScreen(el, type, id, options) {
                     starting = 0;
                     drawStage();
                 }, true)),
-                unavailable && request && named('request', button(t(request.requested ? 'torrent_cancel_request' : 'torrent_request'), null, toggleRequest, true)),
+                unavailable && request && named('request', button(t(request.requested ? 'torrent_cancel_request' : series ? 'torrent_request_series' : 'torrent_request'), null, toggleRequest, true)),
                 user() && named('watchlist', button(t('media_watchlist'), media.in_watchlist ? 'check' : 'plus', toggleWatchlist, true))));
         const top = stage.querySelector('.top');
         if (topFocused && top) {
@@ -1222,8 +1222,11 @@ function MediaScreen(el, type, id, options) {
         }, (error) => notify(t('error_watchlist', errorText(error))));
     }
 
+    // A series is requested by season, never by episode
+    const requestPlace = () => series ? {season_number: watched.season} : {};
+
     function toggleRequest() {
-        api(base + 'torrents/request/' + query(place(watched)), request.requested ? 'DELETE' : 'POST').then((state) => {
+        api(base + 'torrents/request/' + query(requestPlace()), request.requested ? 'DELETE' : 'POST').then((state) => {
             request = state && state.requested !== undefined ? state : {requested: false};
             drawStage();
         }, (error) => notify(errorText(error)));
@@ -1255,7 +1258,7 @@ function MediaScreen(el, type, id, options) {
             if (start && screen === current())
                 play();
             if (!best() && user())
-                orNull(api(base + 'torrents/request/' + query(place(watched)))).then((state) => {
+                orNull(api(base + 'torrents/request/' + query(requestPlace()))).then((state) => {
                     if (old() || !state)
                         return;
                     request = state;

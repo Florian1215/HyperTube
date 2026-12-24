@@ -56,11 +56,13 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     season_number = serializers.SerializerMethodField()
     episode_number = serializers.SerializerMethodField()
     size = serializers.SerializerMethodField()
+    # annotated: reading the .torrent of every row would be slow
+    is_imported = serializers.BooleanField()
 
     class Meta:
         model = DownloadMedia
         fields = ['id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
-                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at']
+                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported']
 
     @staticmethod
     def get_episode_match(obj):
@@ -97,10 +99,11 @@ class AdminDownloadsApiView(generics.ListAPIView):
 
     def get_queryset(self):
         downloads = DownloadMedia.objects.select_related('torrent__media', 'requested_by') \
-            .prefetch_related('torrent__media__languages').defer('torrent__file').order_by('-created_at')
+            .prefetch_related('torrent__media__languages').defer('torrent__file') \
+            .annotate(is_imported=Q(torrent__file__isnull=False)).order_by('-created_at')
         if 'imported' in self.request.query_params:
             # only the ones of the .torrent files given to the requests
-            downloads = downloads.filter(torrent__file__isnull=False)
+            downloads = downloads.filter(is_imported=True)
         return downloads
 
     def get_serializer_context(self):
@@ -226,23 +229,22 @@ class AdminRequestUserSerializer(UserSerializer):
 
 
 class AdminRequestSerializer(serializers.ModelSerializer):
-    """A requested movie or episode, with every user who asked for it."""
+    """A requested movie or season, with every user who asked for it."""
     media = AdminMediaSerializer()
-    season_number = serializers.IntegerField(source='episode.season.season_number', default=None)
-    episode_number = serializers.IntegerField(source='episode.episode_number', default=None)
+    season_number = serializers.IntegerField(source='season.season_number', default=None)
     users = serializers.SerializerMethodField()
 
     class Meta:
         model = TorrentRequest
-        fields = ['id', 'media', 'season_number', 'episode_number', 'users', 'created_at']
+        fields = ['id', 'media', 'season_number', 'users', 'created_at']
 
     def get_users(self, obj):
-        requests = [r for r in obj.media.torrent_requests.all() if r.episode_id == obj.episode_id and r.available_at is None]
+        requests = [r for r in obj.media.torrent_requests.all() if r.season_id == obj.season_id and r.available_at is None]
         return AdminRequestUserSerializer([r.user for r in sorted(requests, key=lambda r: r.created_at)], many=True, context=self.context).data
 
 
 class AdminRequestsApiView(generics.ListAPIView):
-    """The old movies and episodes the users asked for: the recent ones are searched on C411 every night."""
+    """The old movies and seasons the users asked for: the recent ones are searched on C411 every night."""
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminRequestSerializer
     filter_backends = []
@@ -250,12 +252,12 @@ class AdminRequestsApiView(generics.ListAPIView):
     def get_queryset(self):
         cutoff = old_release_cutoff()
         # an unknown release date is an empty string
-        old = Q(episode__isnull=True, media__release_date__gt='', media__release_date__lt=cutoff) \
-            | Q(episode__release_date__gt='', episode__release_date__lt=cutoff)
-        # one row for each movie or episode: its first request
+        old = Q(season__isnull=True, media__release_date__gt='', media__release_date__lt=cutoff) \
+            | Q(season__release_date__gt='', season__release_date__lt=cutoff)
+        # one row for each movie or season: its first request
         first = TorrentRequest.objects.filter(old, available_at__isnull=True) \
-            .order_by('media_id', 'episode_id', 'created_at').distinct('media_id', 'episode_id')
-        return TorrentRequest.objects.filter(id__in=first.values('id')).select_related('media', 'episode__season') \
+            .order_by('media_id', 'season_id', 'created_at').distinct('media_id', 'season_id')
+        return TorrentRequest.objects.filter(id__in=first.values('id')).select_related('media', 'season') \
             .prefetch_related('media__languages', 'media__torrent_requests__user').order_by('-created_at')
 
     def get_serializer_context(self):
@@ -268,7 +270,7 @@ class AdminRequestImportApiView(APIView):
     MAX_FILE_SIZE = 10 * 1024 * 1024
 
     def post(self, request, pk):
-        torrent_request = TorrentRequest.objects.select_related('media', 'episode__season') \
+        torrent_request = TorrentRequest.objects.select_related('media', 'season') \
             .filter(pk=pk, available_at__isnull=True).first()
         if torrent_request is None:
             raise NotFound(TORRENT_REQUEST_NOT_FOUND)
@@ -277,11 +279,11 @@ class AdminRequestImportApiView(APIView):
             raise ValidationError({'detail': TORRENT_FILE_REQUIRED})
         if file.size > self.MAX_FILE_SIZE:
             raise ValidationError({'detail': TORRENT_FILE_TOO_LARGE})
-        torrent = import_torrent(torrent_request, file.read())
-        # a pack is available for every episode of the season, not only the requested one
-        episode = torrent_request.episode
-        download_id = torrent.get_stream_id(episode.episode_number, episode.season.season_number) if episode else torrent.id
-        return Response({'torrent_id': torrent.id, 'is_season_pack': torrent.is_season_pack, 'download_id': download_id}, status=status.HTTP_201_CREATED)
+        download = import_torrent(torrent_request, file.read())
+        download.refresh_from_db()
+        download.is_imported = True
+        context = {'request': request, 'lang': get_language_from_request(request)[:2]}
+        return Response(AdminDownloadSerializer(download, context=context).data, status=status.HTTP_201_CREATED)
 
 
 class AdminRequestUserApiView(APIView):
@@ -302,7 +304,7 @@ class AdminRequestUserApiView(APIView):
         with transaction.atomic():
             # the id is the one of the row: its first request, maybe of someone else
             row = TorrentRequest.objects.filter(pk=pk, available_at__isnull=True).first()
-            requests = TorrentRequest.objects.filter(media=row.media_id, episode=row.episode_id) if row else TorrentRequest.objects.none()
+            requests = TorrentRequest.objects.filter(media=row.media_id, season=row.season_id) if row else TorrentRequest.objects.none()
             torrent_request = requests.select_for_update().filter(user=user, available_at__isnull=True).first()
             if torrent_request is None or user.perm != 'admin':
                 raise NotFound(TORRENT_REQUEST_NOT_FOUND)

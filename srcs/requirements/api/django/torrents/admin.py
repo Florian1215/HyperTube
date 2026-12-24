@@ -60,9 +60,9 @@ class DownloadMediaAdmin(FileDeletionAdminMixin, admin.ModelAdmin):
 
 @admin.register(TorrentRequest)
 class TorrentRequestAdmin(admin.ModelAdmin):
-    list_display = ('user', 'media', 'episode', 'created_at', 'available_at')
+    list_display = ('user', 'media', 'season', 'created_at', 'available_at')
     search_fields = ('user__username', 'media__original_title')
     autocomplete_fields = ('user', 'media')
-    raw_id_fields = ('episode',)
+    raw_id_fields = ('season',)
     readonly_fields = ('created_at',)
-    list_select_related = ('user', 'media', 'episode')
+    list_select_related = ('user', 'media', 'season__serie')
