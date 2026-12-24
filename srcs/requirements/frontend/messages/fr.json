@@ -449,7 +449,6 @@
     "requestedAt": "Demandé le",
     "size": "Taille",
     "sourceImport": "Import",
-    "sourceAutomatic": "Automatique",
     "status": "Statut",
     "lastWatched": "Vu pour la dernière fois le {date}",
     "user": "Utilisateur",
