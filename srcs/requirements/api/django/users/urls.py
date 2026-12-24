@@ -4,7 +4,8 @@ from rest_framework.routers import DefaultRouter
 from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityApiView, UserWatchlistApiView, \
     UserContinueWatchingApiView, UserComingSoonApiView
 
-from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView, LetterboxdImportApiView, LetterboxdNotFoundApiView
+from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView, LetterboxdImportApiView, LetterboxdNotFoundApiView, \
+    LetterboxdSuggestionsApiView
 from medias.urls import get_media_path
 from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadImdbApiView, AdminDownloadsApiView, AdminRequestImportApiView, AdminRequestsApiView, \
     AdminRequestUserApiView, AdminSubtitleApiView, AdminSubtitlesApiView, AdminUsersApiView
@@ -26,6 +27,7 @@ urlpatterns = [
     path('users/letterboxd/', LetterboxdApiView.as_view(), name='letterboxd'),
     path('users/letterboxd/differences/', LetterboxdDifferencesApiView.as_view(), name='letterboxd-differences'),
     path('users/letterboxd/not-found/', LetterboxdNotFoundApiView.as_view(), name='letterboxd-not-found'),
+    path('users/letterboxd/suggestions/', LetterboxdSuggestionsApiView.as_view(), name='letterboxd-suggestions'),
     path('users/letterboxd/import/', LetterboxdImportApiView.as_view(), name='letterboxd-import'),
     path('', include(router.urls)),
     path('users/<int:user_id>/history/', UserHistoryApiView.as_view(), name='user-history'),

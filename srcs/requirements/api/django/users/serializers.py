@@ -8,6 +8,18 @@ from users.pictures import delete_profile_picture
 from users.last_login import set_last_login
 
 
+class UsernameField(serializers.CharField):
+    def __init__(self, **kwargs):
+        super().__init__(min_length=3, max_length=32, validators=[RegexValidator(regex=r'^[a-zA-Z0-9_]+$', message=USERNAME_CONTAINS)], **kwargs)
+
+
+def check_username_free(value, user=None):
+    # 'nino' can't be created when 'Nino' exists: the login ignores the case
+    if User.objects.filter(username__iexact=value).exclude(id=user and user.id).exists():
+        raise serializers.ValidationError(USER_ALREADY_TAKEN)
+    return value
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -38,8 +50,13 @@ class UserProfileSerializer(UserSerializer):
 
 
 class UserSettingsSerializer(UserSerializer):
+    username = UsernameField(required=False)
+
     class Meta(UserSerializer.Meta):
         fields = UserSerializer.Meta.fields + ['preferred_language', 'history_visibility']
+
+    def validate_username(self, value):
+        return check_username_free(value, self.instance)
 
     @staticmethod
     def validate_profile_picture(value):
@@ -71,14 +88,7 @@ class UserMeSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(
-        min_length=3,
-        max_length=32,
-        validators=[
-            RegexValidator(regex=r'^[a-zA-Z0-9_]+$', message=USERNAME_CONTAINS)
-        ],
-        write_only=True
-    )
+    username = UsernameField(write_only=True)
     password = serializers.CharField(write_only=True)
     access = serializers.CharField(read_only=True)
     refresh = serializers.CharField(read_only=True)
@@ -94,10 +104,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     @staticmethod
     def validate_username(value):
-        # 'nino' can't be created when 'Nino' exists: the login ignores the case
-        if User.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError(USER_ALREADY_TAKEN)
-        return value
+        return check_username_free(value)
 
     def create(self, validated_data):
         user = User.objects.create_user(**validated_data)

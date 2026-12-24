@@ -1327,7 +1327,11 @@ They all need to be authenticated, and return the connected account: `{"username
   whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done
 - `POST /users/letterboxd/not-found/` `{"name", "year", "type", "id", "status", "dates"}`: imports the media chosen for a film not found, `status` is
   `log`, `watched` or `watchlist`. `DELETE` `{"name", "year"}` ignores it. Both are kept for the next imports
+- `POST /users/letterboxd/suggestions/` `{"films": [{"name", "year"}]}`, 10 maximum: for each one, the medias of TMDB that can be it, the closest first
 - `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist), 10 MB maximum
+
+To test it on a local database (`DEBUG`), `python manage.py seed_letterboxd` creates the user `letterboxd_test`, or resets it: films missing on
+Letterboxd, and an export with titles not found (`users/fixtures/letterboxd`, can also be imported from the settings).
 
 The films are found on TMDB by title and year (`find_tmdb_id`). Letterboxd also has some series: the episodes already released at the
 date of the log are marked as watched, once whatever the number of logs.

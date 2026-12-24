@@ -15,8 +15,8 @@ from rest_framework.views import APIView
 from config.errors import LETTERBOXD_DATE_INVALID, LETTERBOXD_FILE_INVALID, LETTERBOXD_IMPORTING, LETTERBOXD_NOT_CONNECTED, \
     LETTERBOXD_USERNAME_INVALID, MEDIA_NOT_FOUND
 from medias.models import Media
-from users.letterboxd import fetch_feed, get_differences, get_film_key, get_media, import_chosen_media, parse_export, read_not_found, \
-    remove_not_found, save_film
+from users.letterboxd import fetch_feed, get_differences, get_film_key, get_media, get_suggestions, import_chosen_media, parse_export, \
+    read_not_found, remove_not_found, save_film
 from users.models import LetterboxdAccount
 from users.tasks import import_letterboxd_export, sync_letterboxd_account
 
@@ -74,6 +74,11 @@ class LetterboxdDoneSerializer(serializers.Serializer):
 class LetterboxdFilmSerializer(serializers.Serializer):
     name = serializers.CharField()
     year = serializers.CharField(allow_blank=True)
+
+
+class LetterboxdFilmsSerializer(serializers.Serializer):
+    # each one is several requests to TMDB
+    films = LetterboxdFilmSerializer(many=True, max_length=10)
 
 
 class LetterboxdChoiceSerializer(LetterboxdFilmSerializer):
@@ -184,6 +189,17 @@ class LetterboxdNotFoundApiView(APIView):
         account, film, _ = self.get_film(request, LetterboxdFilmSerializer)
         remove_not_found(account, get_film_key(film), None)
         return Response(get_account_data(request.user))
+
+
+class LetterboxdSuggestionsApiView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """The medias that can be each film not found, in the same order. Nothing is saved."""
+        serializer = LetterboxdFilmsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        films = [(film['name'], film['year']) for film in serializer.validated_data['films']]
+        return Response(get_suggestions(films, get_language_from_request(request)))
 
 
 def get_differences_data(account, language):

@@ -46,7 +46,7 @@ function itemsEndpoint(type: tSearch, search_title: string, page: number) {
     else if (search_title === "top-rated")
         endpoint += `top-rated/?page=${page}`
     else if (search_title)
-        endpoint += `?search=${search_title}&page=${page}`;
+        endpoint += `?search=${encodeURIComponent(search_title)}&page=${page}`;
     else
         endpoint += `?page=${page}`;
     return endpoint;

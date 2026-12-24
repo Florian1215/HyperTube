@@ -11,6 +11,7 @@ import re
 import time
 import unicodedata
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time as day_time, timedelta, timezone as tz
 from difflib import SequenceMatcher
@@ -26,6 +27,7 @@ from rest_framework.exceptions import APIException, NotFound, ValidationError
 from config.cache import is_released
 from config.errors import LETTERBOXD_FILE_INVALID, LETTERBOXD_FILE_TOO_LARGE, LETTERBOXD_USER_NOT_FOUND, MEDIA_NOT_FOUND
 from config.exceptions import ServiceUnavailable, external_service
+from config.tmdb_media import format_tmdb_image
 from medias.fetch import fetch_new_media
 from medias.models import Media
 from medias.progress import get_serie_progress
@@ -50,6 +52,10 @@ MATCH_LIFETIME = 30 * 24 * 3600
 MAX_TITLES_READ = 3
 # with the same title, the year alone can be this wrong
 MAX_YEAR_GAP = 5
+SUGGESTIONS_LIFETIME = 24 * 3600
+MAX_SUGGESTIONS = 8
+# TMDB refuses too many requests at the same time
+SUGGESTIONS_THREADS = 5
 
 
 @dataclass
@@ -271,6 +277,57 @@ def find_tmdb_id(name, year):
         raise NotFound(MEDIA_NOT_FOUND.format(type='movies'))
     cache.set(key, match, MATCH_LIFETIME)
     return match
+
+
+def get_closeness(result, name, year):
+    """How much a TMDB result looks like a film, to sort the ones that are not a sure match."""
+    titles = [normalize(result.get(field) or '') for field in ('title', 'original_title')]
+    result_year = (result.get('release_date') or '')[:4]
+    gap = abs(int(result_year) - int(year)) if result_year and year.isdigit() else MAX_YEAR_GAP
+    return max(SequenceMatcher(None, normalize(name), title).ratio() for title in titles) - 0.1 * min(gap, MAX_YEAR_GAP)
+
+
+def search_suggestions(tmdb, name):
+    res = {}
+    for type in ('movies', 'series'):
+        for result in tmdb.search_medias(type, name)['results']:
+            res[type, result['id']] = result
+    return res
+
+
+def fetch_suggestions(name, year, language):
+    try:
+        match = find_tmdb_id(name, year)
+    except NotFound:
+        match = None
+    tmdb = TMDBService(language)
+    with external_service('TMDB', MEDIA_NOT_FOUND.format(type='movies')):
+        # nothing with the whole title: without its subtitle, or what is in brackets
+        results = search_suggestions(tmdb, name) or search_suggestions(tmdb, re.split(r'[:(\[]', name)[0].strip() or name)
+        if match and match not in results:
+            results[match] = tmdb.get_media(*match, get_credits=False)
+        keys = sorted(results, key=lambda key: (key == match, get_closeness(results[key], name, year)), reverse=True)
+        return [{'id': tmdb_id, 'type': type, 'title': results[type, tmdb_id]['title'], 'year': (results[type, tmdb_id].get('release_date') or '')[:4],
+                 'backdrop_url': format_tmdb_image(results[type, tmdb_id].get('backdrop_path'), 'w300')} for type, tmdb_id in keys[:MAX_SUGGESTIONS]]
+
+
+def get_suggestions(films, language):
+    """The medias that can be each film [(name, year)], the closest first."""
+    def get(film):
+        name, year = film
+        key = f'letterboxd:suggestions:{language}:{normalize(name)}:{year}'.encode('ascii', 'backslashreplace').decode()[:200]
+        suggestions = cache.get(key)
+        if suggestions is None:
+            try:
+                suggestions = fetch_suggestions(name, year, language)
+            except APIException:
+                # the user can still search it
+                return []
+            cache.set(key, suggestions, SUGGESTIONS_LIFETIME)
+        return suggestions
+
+    with ThreadPoolExecutor(SUGGESTIONS_THREADS) as executor:
+        return list(executor.map(get, films))
 
 
 def get_media(type, tmdb_id, language):

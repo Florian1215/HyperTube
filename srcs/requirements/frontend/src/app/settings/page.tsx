@@ -62,7 +62,7 @@ function ProfileSection({user, updateUser}: {user: iUser, updateUser?: (patch: P
 
     return (<div className="flex flex-col gap-8 w-full">
         <Form formType="update" request={patchUser} handleRequest={handleUpdateUser} t={t} extraParam={user.id}
-              fields={["username"]} />
+              fields={["username"]} currentValues={[user.username]}/>
     </div>);
 }
 

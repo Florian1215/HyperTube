@@ -8,8 +8,10 @@ import {fieldType, tT} from "@/types/utils";
 
 type formType = "auth" | "update" |  "signin" | "register";
 
-export default function Form<T>({formType, request, handleRequest, t, fields, extraParam}: {formType: formType, request: (locale: string, data: string[], extraParam?: string | number) => Promise<T>, handleRequest: (data: T) => void, t: tT, fields: fieldType[], extraParam?: string | number}) {
-    const [fieldsValue, setFieldsValue] = useState<string[]>(Array(fields.length).fill(""));
+export default function Form<T>({formType, request, handleRequest, t, fields, extraParam, currentValues}: {formType: formType, request: (locale: string, data: string[], extraParam?: string | number) => Promise<T>, handleRequest: (data: T) => void, t: tT, fields: fieldType[], extraParam?: string | number, currentValues?: string[]}) {
+    const [fieldsValue, setFieldsValue] = useState<string[]>(currentValues ?? Array(fields.length).fill(""));
+    // nothing to save
+    const unchanged = !!currentValues && fieldsValue.every((value, idx) => value.trim() === currentValues[idx]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [disableBtn, setDisableBtn] = useState(false);
     const tError = useTranslations("validationErrors");
@@ -81,7 +83,7 @@ export default function Form<T>({formType, request, handleRequest, t, fields, ex
             return await execute((locale) => request(locale, fieldsValue, extraParam));
         };
 
-        if (disableBtn)
+        if (disableBtn || unchanged)
             return ;
         const requiredErrors: Record<string, string> = {};
         const isAllFieldRequired = !(formType === "update");
@@ -106,7 +108,7 @@ export default function Form<T>({formType, request, handleRequest, t, fields, ex
             makeRequest().then((data) => {
                 if (data) {
                     handleRequest(data);
-                    setFieldsValue(Array(fields.length).fill(""));
+                    setFieldsValue(currentValues ? fieldsValue.map((value) => value.trim()) : Array(fields.length).fill(""));
                 }
             })
             fieldRefs.current[focusedIndex]?.blur();
@@ -122,6 +124,6 @@ export default function Form<T>({formType, request, handleRequest, t, fields, ex
 
     return (<form id={formType} className="w-full" onSubmit={(e) => {e.preventDefault(); onSubmit();}}>
         {fields.map((field, idx) => RenderInput(field, idx))}
-        <Button onClick={onSubmit} disabled={disableBtn}>{t("submit")}</Button>
+        <Button onClick={onSubmit} disabled={disableBtn || unchanged}>{t("submit")}</Button>
     </form>)
 }

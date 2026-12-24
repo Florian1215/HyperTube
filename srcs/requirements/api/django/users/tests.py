@@ -3,14 +3,17 @@ import zipfile
 from datetime import date, datetime, timedelta, timezone as tz
 from unittest.mock import Mock, patch
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import APIException, NotFound
 from rest_framework.test import APIClient
 
 from medias.models import Media
 from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_series, sync_feed
+from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
 from users.models import LetterboxdAccount, User, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export
 
@@ -265,6 +268,38 @@ class LetterboxdTests(TestCase):
         self.assertEqual(self.choose(name='Dark: Special', year='2019', type='series', id=70523, dates=['2026-12-01']).status_code, 200)
         self.assertEqual({view.watched_at.date() for view in self.views()}, {date(2026, 12, 1)})
 
+    def suggest(self, *films, match=None, results=None, titles=None):
+        """results: {search: ([movies], [series])}"""
+        def search(_, type, query, page=1):
+            return {'results': (results or {}).get(query, ([], []))[type == 'series']}
+
+        with patch('users.letterboxd.find_tmdb_id', side_effect=[match] if match else NotFound()), \
+                patch('users.letterboxd.TMDBService.search_medias', autospec=True, side_effect=search), \
+                patch('users.letterboxd.TMDBService.get_media', return_value=titles):
+            return self.client.post('/api/v1/users/letterboxd/suggestions/', {'films': [{'name': name, 'year': year} for name, year in films]}, format='json')
+
+    def test_suggestions(self):
+        cache.clear()
+
+        def result(id, title, release_date):
+            return {'id': id, 'title': title, 'original_title': title, 'release_date': release_date, 'backdrop_path': f'/{id}.jpg'}
+
+        # the sure match is first, whatever its title in this language
+        results = {'Dark': ([result(1, 'Dark', '2017-01-01'), result(2, 'Dark City', '1998-01-01')], [result(1, 'Das Dunkel', '2017-12-01')])}
+        response = self.suggest(('Dark', '2017'), match=('series', 1), results=results)
+        self.assertEqual([(media['type'], media['id'], media['year']) for media in response.data[0]],
+                         [('series', 1, '2017'), ('movies', 1, '2017'), ('movies', 2, '1998')])
+        self.assertTrue(response.data[0][0]['backdrop_url'].endswith('/1.jpg'))
+        # without the subtitle when nothing has the whole title, the closest year first
+        results = {'Sense8': ([], [result(3, 'Sense8', '2015-01-01'), result(4, 'Sense8 Finale Special', '2018-01-01')])}
+        response = self.suggest(('Sense8: Amor', '2018'), ('Unknown', ''), results=results)
+        self.assertEqual([[media['id'] for media in medias] for medias in response.data], [[4, 3], []])
+        # hidden from the searches
+        response = self.suggest(('Hidden', '2016'), match=('movies', 5), titles=result(5, 'Caché', '2016-01-01'))
+        self.assertEqual([media['title'] for media in response.data[0]], ['Caché'])
+        self.assertEqual(self.suggest(*[('Dark', '2017')] * 11).status_code, 400)
+        self.assertFalse(UserHistory.objects.exists())
+
     def test_ignore_a_film_not_found(self):
         film = self.film(name='Fight', watchlist='2024-01-01')
         self.not_found(film)
@@ -272,6 +307,92 @@ class LetterboxdTests(TestCase):
         self.assertEqual((self.not_found(film), UserWatchlist.objects.count()), ([], 0))
         LetterboxdAccount.objects.update(status='importing', not_found=[film])
         self.assertEqual(self.choose(method='delete').status_code, 400)
+
+    # an export with only some films found, from the upload to the corrections
+
+    ALIEN, INCEPTION, PARASITE = ('Alien', '1979'), ('Inception', '2010'), ('Parasite', '2019')
+    FIGHT_CLUB, CHERNOBYL = ('Fight Club', '1999'), ('Chernobyl', '2019')
+
+    def import_fixture(self, *found, error=NotFound):
+        """The export of users/fixtures/letterboxd, sent like from the settings, when only these films are on TMDB."""
+        ids = {self.ALIEN: ('movies', 348), self.FIGHT_CLUB: ('movies', 550), self.INCEPTION: ('movies', 27205),
+               self.PARASITE: ('movies', 496243), self.CHERNOBYL: ('series', 70523)}
+
+        def find(name, year):
+            if (name, year) not in found:
+                raise error()
+            return ids[name, year]
+
+        for tmdb_id, (title, year) in ((348, self.ALIEN), (27205, self.INCEPTION), (496243, self.PARASITE), (406, ('La Haine', '1995'))):
+            if not Media.objects.filter(tmdb_id=tmdb_id).exists():
+                create_movie(tmdb_id, title, year)
+        if not Media.objects.filter(type='series').exists():
+            self.create_serie()
+        response, delay = self.upload(*(SimpleUploadedFile(path.name, path.read_bytes()) for path in EXPORT_DIR.glob('*.csv')))
+        self.assertEqual((response.status_code, response.data['total']), (200, 9))
+        with patch('users.letterboxd.find_tmdb_id', side_effect=find):
+            import_letterboxd_export(*delay.call_args.args, **delay.call_args.kwargs)
+        return self.client.get('/api/v1/users/letterboxd/').data
+
+    def test_import_with_some_films_not_found(self):
+        data = self.import_fixture(self.ALIEN, self.FIGHT_CLUB, self.CHERNOBYL, self.INCEPTION, self.PARASITE)
+        self.assertEqual((data['status'], data['done'], data['imported']), ('idle', 9, True))
+        self.assertEqual((data['watched_count'], data['series_count'], data['watchlist_count']), (3, 1, 1))
+        # with everything needed to correct them
+        self.assertEqual({film['name']: (film['year'], film['logs'], film['watched'], film['watchlist']) for film in data['not_found']}, {
+            'Sense8: Amor Vincit Omnia': ('2018', ['2023-05-06'], '2023-05-07', None),
+            'La Haine (Version de test)': ('1995', ['2024-02-03', '2026-03-20'], '2024-02-03', None),
+            'Sense8: Happy F*cking New Year': ('2016', [], '2022-01-02', None),
+            'Milk & Serial': ('2024', [], None, '2025-03-04'),
+        })
+
+    def test_import_with_no_film_found(self):
+        data = self.import_fixture()
+        self.assertEqual((data['status'], data['done'], len(data['not_found'])), ('idle', 9, 9))
+        self.assertEqual((data['watched_count'], data['series_count'], data['watchlist_count']), (0, 0, 0))
+        self.assertEqual((self.views(), UserWatchlist.objects.exists()), ([], False))
+
+    def test_import_when_tmdb_fails(self):
+        data = self.import_fixture(self.ALIEN, error=APIException)
+        self.assertEqual((data['status'], data['watched_count'], len(data['not_found'])), ('idle', 1, 8))
+
+    def test_import_again_with_more_films_found(self):
+        self.import_fixture(self.ALIEN)
+        for _ in range(2):
+            data = self.import_fixture(self.ALIEN, self.INCEPTION, self.PARASITE)
+            self.assertEqual((data['watched_count'], data['watchlist_count'], len(data['not_found'])), (2, 1, 6))
+            self.assertEqual((len(self.views()), UserWatchlist.objects.count()), (2, 1))
+
+    def test_import_again_after_the_corrections(self):
+        found = (self.ALIEN, self.FIGHT_CLUB, self.CHERNOBYL, self.INCEPTION, self.PARASITE)
+        self.import_fixture(*found)
+        response = self.choose(name='La Haine (Version de test)', year='1995', id=406, dates=['2024-02-03', '2026-03-20'])
+        self.assertEqual((response.status_code, len(response.data['not_found'])), (200, 3))
+        self.choose(method='delete', name='Milk & Serial', year='2024')
+        count = len(self.views())
+        data = self.import_fixture(*found)
+        self.assertEqual({film['name'] for film in data['not_found']}, {'Sense8: Amor Vincit Omnia', 'Sense8: Happy F*cking New Year'})
+        self.assertEqual(len(self.views()), count)
+        views = UserHistory.objects.filter(media__tmdb_id=406).order_by('watched_at')
+        self.assertEqual([(view.watched_at.date(), view.rewatch) for view in views], [(date(2024, 2, 3), False), (date(2026, 3, 20), True)])
+
+    def test_film_not_found_is_a_difference_until_it_is_corrected(self):
+        """HyperTube can't know that it's the same film."""
+        self.import_fixture(self.ALIEN)
+        view = UserHistory.objects.create(user=self.user, media=Media.objects.get(tmdb_id=406), complete=True, pourcent=100,
+                                          watched_at=datetime(2024, 2, 3, 21, tzinfo=tz.utc))
+        self.assertEqual(self.differences(), ([406], []))
+        self.choose(name='La Haine (Version de test)', year='1995', id=406, dates=['2024-02-03', '2026-03-20'])
+        self.assertEqual(self.differences(), ([], []))
+        # the view of HyperTube is linked, only the second one is added
+        self.assertEqual(UserHistory.objects.filter(media__tmdb_id=406).count(), 2)
+        view.refresh_from_db()
+        self.assertEqual(view.letterboxd_date, date(2024, 2, 3))
+
+    def test_seed_is_refused_in_production(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            call_command('seed_letterboxd')
+        self.assertFalse(User.objects.filter(username=USERNAME).exists())
 
     # series
 
@@ -399,3 +520,43 @@ class LetterboxdTests(TestCase):
         self.assertTrue(to_log())
         self.log(Log(view.watched_at.date()))
         self.assertFalse(to_log())
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
+class UsernameTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('user', password='x')
+        self.other = User.objects.create_user('Nino', password='x')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def rename(self, username, user=None):
+        response = self.client.patch(f'/api/v1/users/{(user or self.user).id}/', {'username': username}, format='json')
+        self.user.refresh_from_db()
+        return response
+
+    def test_rename(self):
+        # the case alone can change
+        for username in ('new_name', 'New_Name'):
+            response = self.rename(username)
+            self.assertEqual((response.status_code, response.data['username'], self.user.username), (200, username, username))
+
+    def test_invalid_names(self):
+        for username in ('nino', 'ab', 'a' * 33, 'with space', ''):
+            response = self.rename(username)
+            self.assertEqual((response.status_code, list(response.data), self.user.username), (400, ['username'], 'user'), username)
+
+    def test_only_the_owner(self):
+        self.assertIn(self.rename('stolen', self.other).status_code, (403, 404))
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.username, 'Nino')
+
+    def test_other_settings_keep_the_name(self):
+        response = self.client.patch(f'/api/v1/users/{self.user.id}/', {'color': 'red'}, format='json')
+        self.assertEqual((response.status_code, response.data['username']), (200, 'user'))
+
+    def test_register(self):
+        self.client.force_authenticate(None)
+        for username, status in (('nino', 400), ('ab', 400), ('new_user', 201)):
+            response = self.client.post('/api/v1/users/', {'username': username, 'password': 'a-Long-pass-42'}, format='json')
+            self.assertEqual(response.status_code, status, username)
