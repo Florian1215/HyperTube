@@ -89,7 +89,7 @@ function UserMenu({request, user, position, container, close}: {request: iAdminR
         close();
     };
 
-    return (<div className="fixed z-50 flex flex-col custom-shadow-m bg-dwhite p-1 border rounded-sm" style={{left: position.x, top: position.y, width: MENU_WIDTH, maxHeight: MENU_HEIGHT}}>
+    return (<div className="fixed z-50 flex flex-col custom-shadow-m bg-dwhite p-1 border rounded-media" style={{left: position.x, top: position.y, width: MENU_WIDTH, maxHeight: MENU_HEIGHT}}>
         <input type="search" autoFocus={true} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={tSearch("usersSearchPlaceholder")}
                placeholder={tSearch("usersSearchPlaceholder")} className="shrink-0 w-full px-3 py-2 text-sm border-b"/>
         <div className="overflow-y-auto pt-1">

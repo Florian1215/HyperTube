@@ -383,7 +383,7 @@ export default function MediaPage() {
         }>
             {errorStr && <div className="z-30 size-full absolute inset-0 bg-black/80 flex items-center justify-center overflow-hidden">
                 <div
-                    className="max-w-4/5 sm:max-w-130 bg-white text-black border p-3 sm:p-8 shadow-2xl text-center space-y-2 sm:space-y-4">
+                    className="max-w-4/5 sm:max-w-130 bg-white text-black border rounded-media p-3 sm:p-8 shadow-2xl text-center space-y-2 sm:space-y-4">
                     <p className="text-sm sm:text-xl font-medium text-red">{t("torrentError", {type})}</p>
                     <SmallText className="mb-4 sm:mb-6">{errorStr}</SmallText>
                     <Button darkMode={false} onClick={() => setError(undefined)}>{t("reloadPlayer")}</Button>

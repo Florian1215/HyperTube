@@ -11,9 +11,9 @@ const components: Components = {
     ol: ({children}) => <ol className="list-decimal pl-5 mt-2 space-y-1">{children}</ol>,
     a: ({href, children}) => <a href={href} target="_blank" rel="noreferrer" className="underline hover:text-accent">{children}</a>,
     blockquote: ({children}) => <blockquote className="border-l-2 pl-3 mt-2 text-gray">{children}</blockquote>,
-    code: ({children}) => <code className="px-1 bg-dwhite-light border text-sm">{children}</code>,
+    code: ({children}) => <code className="px-1 bg-dwhite-light border rounded-media text-sm">{children}</code>,
     // eslint-disable-next-line @next/next/no-img-element
-    img: ({src, alt}) => <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} loading="lazy" className="block max-w-full h-auto border mt-2"/>,
+    img: ({src, alt}) => <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} loading="lazy" className="block max-w-full h-auto border rounded-media mt-2"/>,
 };
 
 /** Markdown written in the admin: raw HTML is not rendered. */

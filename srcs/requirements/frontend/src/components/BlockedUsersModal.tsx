@@ -23,7 +23,7 @@ function BlockedUsersList({onClose}: {onClose: () => void}) {
     const {data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage} = useBlockedUsers();
     const toggleBlock = useBlockUser();
     const users = data?.pages.flatMap((page) => page.results) ?? [];
-    const loader = <div className="h-14 relative"><div className="custom-loading"/></div>;
+    const loader = <div className="h-14 relative"><div className="custom-loading rounded-media"/></div>;
 
     return (<ModalLayout title={t("blockedTitle")} onCloseAction={onClose}>
         <div className="w-full sm:w-md max-h-100 overflow-y-auto">

@@ -101,7 +101,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
     const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
 
     return (<AdminRow>
-        <AdminCell className="w-0"><MediaThumbnail media={media} href={href}/></AdminCell>
+        <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href}/></AdminCell>
         <AdminCell className="max-w-80">
             <p className="font-semibold uppercase truncate">{media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
             <p className="text-xs text-gray truncate" title={download.torrent_title}>{download.torrent_title}</p>
@@ -116,7 +116,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         <AdminCell className="max-w-64">
             <DownloadStatus download={download}/>
         </AdminCell>
-        <AdminCell className="w-0 text-right">
+        <AdminCell className="w-0 text-right pr-6">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>
                 <TrashIcon color="current"/>
             </IconButton>

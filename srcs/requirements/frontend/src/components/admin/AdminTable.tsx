@@ -18,7 +18,7 @@ export function AdminTable({headers, children, loading}: {headers: React.ReactNo
             <tbody>
                 {loading ?
                     [...Array(LOADING_ROWS)].map((_, i) => <tr key={i}>
-                        <td colSpan={headers.length} className="h-16 sm:h-20"><div className="custom-loading rounded-xs"/></td>
+                        <td colSpan={headers.length} className="h-16 sm:h-20"><div className="custom-loading rounded-media"/></td>
                     </tr>) :
                     children}
             </tbody>
@@ -27,7 +27,8 @@ export function AdminTable({headers, children, loading}: {headers: React.ReactNo
 }
 
 export function AdminRow({children}: {children: React.ReactNode}) {
-    return (<tr className="bg-dwhite-light/40 [&>td:first-child]:rounded-l-xs [&>td:last-child]:rounded-r-xs">{children}</tr>);
+    // the background is on the cells: on the row, it would ignore their rounded corners
+    return (<tr className="[&>td]:bg-dwhite-light/40 [&>td:first-child]:rounded-l-media [&>td:last-child]:rounded-r-media">{children}</tr>);
 }
 
 export function AdminCell({children, className = ""}: {children?: React.ReactNode, className?: string}) {
@@ -37,7 +38,7 @@ export function AdminCell({children, className = ""}: {children?: React.ReactNod
 /** Same hover effect as the media cards: the image follows the cursor. */
 export function MediaThumbnail({media, href}: {media: iAdminMedia, href: string}) {
     return (<Link href={href} className="block relative w-24 sm:w-32 aspect-video shrink-0 group hover:z-10">
-        <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-xs">
+        <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media">
             {media.backdrop_url ?
                 <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
                 <div className="size-full bg-gray"/>}

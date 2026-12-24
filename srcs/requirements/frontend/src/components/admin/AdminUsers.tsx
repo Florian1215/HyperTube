@@ -43,7 +43,7 @@ function UserRow({user}: {user: iAdminUser}) {
                     {user.is_admin && <span className="text-xs uppercase text-gray">{t("admin")}</span>}
                     {user.can_feature && !user.is_admin && <span className="text-xs uppercase text-gray">{t("canFeature")}</span>}
                     {user.can_set_default_torrent && !user.is_admin && <span className="text-xs uppercase text-gray">{t("canSetDefaultTorrent")}</span>}
-                    {!user.is_active && <span className="rounded-xs px-1.5 text-xs uppercase font-semibold bg-red text-black">{t("inactive")}</span>}
+                    {!user.is_active && <span className="rounded-media px-1.5 text-xs uppercase font-semibold bg-red text-black">{t("inactive")}</span>}
                 </div>
             </div>
         </AdminCell>

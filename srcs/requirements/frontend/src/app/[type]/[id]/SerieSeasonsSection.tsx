@@ -14,8 +14,12 @@ import {iUser} from "@/types/user";
 import ExpandableText from "@/components/ui/ExpandableText";
 import HorizontalScroll from "@/components/ui/HorizontalScroll";
 import RadioButton from "@/components/ui/Button/RadioButton";
+import {PAGE_PX} from "@/utils/spacing";
 import MediaRow, {MediaRowLoading} from "@/app/[type]/[id]/MediaRow";
 import formatReleaseDate from "@/utils/formatReleaseDate";
+
+/** Taller on tablets, where the section takes the whole width. */
+const POSTER_HEIGHT = "h-50 md:h-80 xl:pointer-fine:h-50";
 
 export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEpisode}: {serie: iSerieDetails, watchedEpisode: iWatchEpisode, setWatchedEpisode: (val: iWatchEpisode) => void}) {
     const t = useTranslations("serie");
@@ -41,14 +45,16 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
         });
     };
 
-    return (<div className="mx-auto max-w-2xl w-9/10">
+    return (<div className={`w-full ${PAGE_PX} xl:pointer-fine:mx-auto xl:pointer-fine:px-0 xl:pointer-fine:max-w-2xl`}>
         <Title title={t("seasons")} tag="h2" exp={serie.number_of_seasons}/>
-        <HorizontalScroll className="gap-2 my-2 sm:my-4">
-            {Array.from({length: serie.number_of_seasons}, (_, i) => <RadioButton key={i} selected={selectedSeasonNB === i} onClick={() => setSelectedSeasonNB(i)}>{t("seasonNumber", {number: i + 1})}</RadioButton>)}
-        </HorizontalScroll>
+        <div className="my-3 sm:my-4">
+            <HorizontalScroll className="gap-2">
+                {Array.from({length: serie.number_of_seasons}, (_, i) => <RadioButton key={i} selected={selectedSeasonNB === i} onClick={() => setSelectedSeasonNB(i)}>{t("seasonNumber", {number: i + 1})}</RadioButton>)}
+            </HorizontalScroll>
+        </div>
         {season ? <div>
             <div>
-                <div className="relative border h-50 rounded-md overflow-hidden" onContextMenu={handleContextMenu}>
+                <div className={`relative border ${POSTER_HEIGHT} rounded-media overflow-hidden`} onContextMenu={handleContextMenu}>
                     {user && <MediaRightClick user={user} media={serie} progress={season} seasonNumber={season.season_number} contextMenu={contextMenu} setContextMenu={setContextMenu}/>}
                     <LoadingImage key={season.poster_url} width={2000} height={200} className="size-full object-cover" src={season.poster_url} alt={t("altSeason", {season: season.season_number, title: serie.title})}/>
                     <MediaWatchProgress user={user} media={season}/>
@@ -69,15 +75,15 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
                 </tbody>
             </table>
         </div> : <div>
-            <div className="border h-50 rounded-md overflow-hidden">
+            <div className={`border ${POSTER_HEIGHT} rounded-media overflow-hidden`}>
                 <div className="custom-loading"/>
             </div>
             <div className="flex items-end pb-2 pt-4 gap-4">
-                <div className="h-12 w-40 py-1"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-12 w-40 py-1"><div className="custom-loading rounded-media"/></div>
             </div>
             <div className="mb-4">
-                <div className="h-5 py-0.5"><div className="custom-loading rounded-xs"/></div>
-                <div className="h-5 py-0.5 w-2/3"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-5 py-0.5"><div className="custom-loading rounded-media"/></div>
+                <div className="h-5 py-0.5 w-2/3"><div className="custom-loading rounded-media"/></div>
             </div>
             <table className="w-full table-fixed">
                 <tbody>

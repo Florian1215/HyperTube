@@ -130,7 +130,7 @@ export default function SubtitleEditor({download, closeAction}: {download: iAdmi
         return details ? `${label} (${details})` : label;
     };
 
-    return (<div ref={containerRef} className="flex flex-col gap-4 p-4 border rounded-sm bg-dwhite-light/40">
+    return (<div ref={containerRef} className="flex flex-col gap-4 p-4 border rounded-media bg-dwhite-light/40">
         <div className="flex items-center justify-between gap-4">
             <p className="font-semibold uppercase truncate">{download.media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
             <CloseButton size={24} color="dblack" onClickAction={closeAction}/>
@@ -139,7 +139,7 @@ export default function SubtitleEditor({download, closeAction}: {download: iAdmi
             {playable ?
                 <SubtitlePreview src={getStreamUrl(download.id, "stream.m3u8")} subs={loaded && loaded.file === file ? loaded.subs : NO_SUBS} offset={offset}
                                  moveSubtitleAction={selected && moveSubtitle}/> :
-                <div className="flex items-center justify-center w-full aspect-video p-6 text-center bg-black text-white rounded-xs">
+                <div className="flex items-center justify-center w-full aspect-video p-6 text-center bg-black text-white rounded-media">
                     {t(download.status === "error" ? "importFailed" : "waitingVideo")}
                 </div>}
 

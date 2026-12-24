@@ -101,7 +101,7 @@ export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}:
             videoRef.current.currentTime = Math.min(Math.max(0, (e.clientX - left) / width), 1) * duration;
     };
 
-    return (<div ref={containerRef} className="relative w-full aspect-video bg-[#000000] overflow-hidden rounded-xs text-white">
+    return (<div ref={containerRef} className="relative w-full aspect-video bg-[#000000] overflow-hidden rounded-media text-white">
         <video ref={videoRef} className="size-full" playsInline={true} onClick={togglePlay} onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)}
                onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} onDurationChange={updateDuration} onProgress={updateDuration}/>
         {text && <div className="absolute inset-x-0 bottom-14 px-2 flex justify-center text-center pointer-events-none text-sm sm:text-xl font-bold custom-text-shadow">

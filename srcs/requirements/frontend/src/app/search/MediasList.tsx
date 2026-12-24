@@ -120,7 +120,7 @@ function SelectedGenre({genres, deleteGenre, openGenreModal}: {genres: iGenre[],
     const t = useTranslations("search");
 
     // the separator is outside the close button: only the cross moves on hover
-    const GenreTag = (id: number, name: string, onClick: () => void) => <div key={id} className="rounded-md border flex items-center">
+    const GenreTag = (id: number, name: string, onClick: () => void) => <div key={id} className="rounded-media border flex items-center">
         <span onClick={openGenreModal} className="font-hairline tracking-wider text-sm px-2 whitespace-nowrap cursor-pointer">{name}</span>
         <span className="border-l self-stretch flex items-center">
             <CloseButton size={20} className="px-1" onClickAction={onClick}/>

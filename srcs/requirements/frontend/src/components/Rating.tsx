@@ -8,7 +8,7 @@ export default function Rating({media, className, after=false}: {media?: iMedia,
         {after ? icon : null}
         {media ? <p className={`tracking-widest text-dblack ${className}`}>{media.rating.toFixed(1)}</p> :
             <div className="h-5.5 w-5">
-                <div className="custom-loading"/>
+                <div className="custom-loading rounded-media"/>
             </div>
         }
         {after ? null : icon}

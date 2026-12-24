@@ -11,7 +11,7 @@ import useAuth from "@/contexts/AuthContext";
 import useModal from "@/contexts/ModalContext";
 import IconButton from "@/components/ui/Button/IconButton";
 import Colors from "@/components/Colors";
-import {MEDIA_ROUNDED, PAGE_PX} from "@/utils/spacing";
+import {PAGE_PX} from "@/utils/spacing";
 import hasPerm from "@/utils/hasPerm";
 import {useAdminRequests} from "@/services/admin.service";
 
@@ -70,7 +70,7 @@ export default function Navbar() {
         </AccountMenu>
     </nav>
     <div className={`${PAGE_PX} mb-4 sm:mb-6`}>
-        <Colors className={`${MEDIA_ROUNDED} overflow-hidden`} heigth="h-1.5 sm:h-2.5 lg:h-3"/>
+        <Colors className="rounded-media overflow-hidden" heigth="h-1.5 sm:h-2.5 lg:h-3"/>
     </div>
     </>);
 }
@@ -127,7 +127,7 @@ function AccountMenu({label, items, onClick, hasMenu, children}: {label: string,
             {children(isOpen)}
         </button>
         {isOpen && <div className="absolute z-50 top-full right-0 pt-2 sm:pt-4" role="menu">
-            <div className="flex flex-col gap-1 items-start bg-dwhite py-4 px-5 custom-shadow-m border border-dblack rounded-sm">
+            <div className="flex flex-col gap-1 items-start bg-dwhite py-4 px-5 custom-shadow-m border border-dblack rounded-media">
                 {items.map((item) => item.href && item.external ?
                     <a key={item.name} role="menuitem" className={`${itemClassName} hover:text-accent`} href={item.href} target="_blank" rel="noopener noreferrer" onClick={() => setIsOpen(false)}>{item.name}</a> :
                     item.href ?

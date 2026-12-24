@@ -14,6 +14,6 @@ export default function LoadingText({center=false, fixedWidth}: {center?: boolea
     }, [fixedWidth]);
 
     return (<div className="h-8 sm:h-15 xl:h-20 w-full">
-        <div className={`custom-loading rounded-xs ${fixedWidth ?? randomWidth} ${center ? "mx-auto" : ""}`} />
+        <div className={`custom-loading rounded-media ${fixedWidth ?? randomWidth} ${center ? "mx-auto" : ""}`} />
     </div>);
 }

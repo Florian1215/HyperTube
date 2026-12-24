@@ -39,7 +39,7 @@ export default function MediaRow({number, title, subtitle, overview, image, alt,
         <td className="px-2 sm:px-4 w-36 sm:w-50 py-2 align-top" onClick={onClick}>
             {menu}
             {withLink(<div className="relative aspect-10/7" onContextMenu={onContextMenu}>
-                <HoverEffect className="absolute inset-0" innerClassName="border overflow-hidden rounded-sm" scale={1.05}>
+                <HoverEffect className="absolute inset-0" innerClassName="border overflow-hidden rounded-media" scale={1.05}>
                     {image && <LoadingImage className="size-full object-cover" width={200} height={200} src={image} alt={alt}/>}
                     <MediaWatchProgress user={user} media={progress}/>
                     <div className="custom-noise opacity-30"/>
@@ -61,7 +61,7 @@ export default function MediaRow({number, title, subtitle, overview, image, alt,
 
 /** Placeholder with the same columns and line heights as a MediaRow. */
 export function MediaRowLoading() {
-    const bar = (className: string) => <div className={`flex items-center ${className}`}><div className="custom-loading rounded-xs"/></div>;
+    const bar = (className: string) => <div className={`flex items-center ${className}`}><div className="custom-loading rounded-media"/></div>;
 
     return (<tr>
         <td className="w-2"/>
@@ -69,7 +69,7 @@ export function MediaRowLoading() {
             {bar("h-7 sm:h-8 w-4 sm:w-5 ml-auto py-1")}
         </td>
         <td className="px-2 sm:px-4 w-36 sm:w-50 py-2 align-top">
-            <div className="aspect-10/7 border rounded-sm overflow-hidden"><div className="custom-loading"/></div>
+            <div className="aspect-10/7 border rounded-media overflow-hidden"><div className="custom-loading"/></div>
         </td>
         <td className="align-top pt-5 pb-2">
             {bar("h-5 sm:h-7 w-1/2 py-0.5 sm:py-1")}

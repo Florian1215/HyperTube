@@ -8,7 +8,6 @@ import {Link} from "@/i18n/navigation";
 import formatURL from "@/utils/formatURL";
 import LoadingImage from "@/components/ui/LoadingImage";
 import HoverEffect from "@/components/ui/HoverEffect";
-import {MEDIA_ROUNDED} from "@/utils/spacing";
 import ProfilePicture from "@/components/ProfilePicture";
 import {UserContextMenu} from "@/components/UserRightClick";
 import EpisodeLabel from "@/components/EpisodeLabel";
@@ -31,7 +30,7 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
     return (<div className="flex items-center gap-3 p-3 lg:grid lg:grid-cols-subgrid lg:col-span-full lg:gap-x-4 lg:gap-y-1">
         <div className="flex shrink-0 gap-4" onContextMenu={onContextMenu}>
             <Link href={formatURL(activity, activity.episode)} title={activity.episode?.name || activity.title} className="relative w-28 sm:w-38 aspect-3/2 shrink-0">
-                <HoverEffect className="absolute inset-0" innerClassName={`overflow-hidden border ${MEDIA_ROUNDED}`}>
+                <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media">
                     <LoadingImage className="size-full object-cover" width={400} height={225} src={activity.episode?.poster_url || activity.backdrop_url} alt={tMedia("posterAlt", {title: activity.episode?.name || activity.title})}/>
                     <div className="custom-noise opacity-30"/>
                 </HoverEffect>
@@ -171,7 +170,7 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
             {stack.map((episode, index) => <FriendActivityEpisodeLayer key={getActivityKey(episode)} episode={episode} index={index} count={stack.length}
                                                                         selected={selectedEpisode === getActivityKey(episode)} onClick={(e) => onEpisodeClick(e, getActivityKey(episode))}/>)}
             <Link href={href} title={media.title} className="block relative aspect-3/2" onClick={onFrontClick}>
-                <HoverEffect className="absolute inset-0" innerClassName={`overflow-hidden border ${MEDIA_ROUNDED}`}>
+                <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media">
                     <LoadingImage className="size-full object-cover" width={400} height={225} src={media.backdrop_url} alt={tMedia("posterAlt", {title: media.title})}/>
                     <div className="absolute inset-0 p-4 flex items-end">
                         <div className="custom-noise"/>
@@ -182,7 +181,7 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
                         </div>
                     </div>
                     {media.watched_at && <span title={media.rewatch ? tMedia("rewatch") : undefined}
-                                               className="absolute -top-px -left-px z-10 flex items-center gap-1 px-2 py-1 border-dblack border-b border-r rounded-b-sm  rounded-tr-sm bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200">
+                                               className="absolute -top-px -left-px z-10 flex items-center gap-1 px-2 py-1 border-dblack border-b border-r rounded-b-media rounded-tr-media bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200">
                         {media.rewatch ? <RewatchIcon size={11} color="black"/> : <EyeIcon size={13} color="black"/>}
                         {formatRelativeDate(media.watched_at, locale)}
                         {commenters.length > 0 && <span title={`${tMedia("commented")} · ${commenters.join(", ")}`} className="flex items-center ml-1">
@@ -222,12 +221,12 @@ function FriendActivityEpisodeLayer({episode, index, count, selected, onClick}: 
                   className="group/layer absolute inset-0 z-(--layer-z) hover:z-20 data-selected:z-20 scale-y-[0.88] hover:scale-y-100 data-selected:scale-y-100
                              translate-x-(--stack-x) group-hover:translate-x-(--stack-hover) group-data-open:translate-x-(--stack-hover) translate-y-(--stack-y) transition-[translate] duration-300 ease-out"
                   style={{"--stack-x": `${(index + 1) * STACK_OFFSET}px`, "--stack-hover": `${(index + 1) * STACK_OFFSET_HOVER}px`, "--stack-y": `${getStackY(index, count)}px`, "--layer-z": -1 - index} as React.CSSProperties}>
-        <HoverEffect className="absolute inset-0" innerClassName={`overflow-hidden border bg-black ${MEDIA_ROUNDED}`}>
+        <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border bg-black rounded-media">
             <LoadingImage className="size-full object-cover brightness-(--layer-brightness) group-hover/layer:brightness-100 group-data-selected/layer:brightness-100"
                           style={{"--layer-brightness": `${75 - index * 12}%`} as React.CSSProperties} width={400} height={225}
                           src={poster_url || episode.backdrop_url} alt={tSerie("altEpisode", {episode: episode_number, season: season_number, title: episode.title})}/>
             <div className="custom-noise opacity-30"/>
-            <span className="absolute -top-px -right-px z-10 px-1.5 py-0.5 border-b border-l bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200 group-hover:delay-100 group-data-open:delay-100">
+            <span className="absolute -top-px -right-px z-10 px-1.5 py-0.5 border-b border-l rounded-bl-media bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200 group-hover:delay-100 group-data-open:delay-100">
                 {formatEpisodeNumber(episode_number)}
             </span>
             {name && <div className="absolute inset-0 flex items-end p-2 opacity-0 group-hover/layer:opacity-100 group-data-selected/layer:opacity-100">

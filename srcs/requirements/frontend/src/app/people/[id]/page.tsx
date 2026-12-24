@@ -23,7 +23,7 @@ import PageMeta from "@/components/PageMeta";
 
 // shared by the person info and its loading placeholder, so both have the same layout on mobile and desktop
 const INFO_CLASSNAME = "flex flex-col sm:flex-row gap-4 sm:gap-8 items-center sm:items-start w-full max-w-4xl mx-auto";
-const PICTURE_CLASSNAME = "relative border w-4/5 sm:w-62 aspect-3/2 sm:aspect-5/6 shrink-0 overflow-hidden";
+const PICTURE_CLASSNAME = "relative border w-4/5 sm:w-62 aspect-3/2 sm:aspect-5/6 shrink-0 overflow-hidden rounded-media";
 const TEXT_CLASSNAME = "flex flex-col gap-2 xl:gap-4 min-w-0 items-center sm:items-start text-center sm:text-left mt-4 sm:mt-8 max-w-9/10";
 
 export default function Page() {
@@ -133,14 +133,14 @@ function PersonInfoLoading() {
         </div>
         <div className={`${TEXT_CLASSNAME} w-full`}>
             <div className="flex flex-col items-center sm:items-start gap-2 w-full">
-                <div className="h-9 sm:h-14 w-3/4 sm:w-96 max-w-full"><div className="custom-loading rounded-xs"/></div>
-                <div className="h-4 sm:h-5 w-28"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-9 sm:h-14 w-3/4 sm:w-96 max-w-full"><div className="custom-loading rounded-media"/></div>
+                <div className="h-4 sm:h-5 w-28"><div className="custom-loading rounded-media"/></div>
             </div>
-            <div className="h-4 sm:h-5 w-64 max-w-full"><div className="custom-loading rounded-xs"/></div>
+            <div className="h-4 sm:h-5 w-64 max-w-full"><div className="custom-loading rounded-media"/></div>
             <div className="flex flex-col items-center sm:items-start gap-1.5 w-full">
-                <div className="h-4 w-full"><div className="custom-loading rounded-xs"/></div>
-                <div className="h-4 w-full"><div className="custom-loading rounded-xs"/></div>
-                <div className="h-4 w-2/3"><div className="custom-loading rounded-xs"/></div>
+                <div className="h-4 w-full"><div className="custom-loading rounded-media"/></div>
+                <div className="h-4 w-full"><div className="custom-loading rounded-media"/></div>
+                <div className="h-4 w-2/3"><div className="custom-loading rounded-media"/></div>
             </div>
         </div>
     </div>);

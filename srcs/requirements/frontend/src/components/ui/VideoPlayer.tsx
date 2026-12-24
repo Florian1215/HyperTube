@@ -678,9 +678,9 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         </div>}
         <div className={`absolute inset-0 flex items-end pointer-events-none transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "opacity-0"}`}>
             {showNextEpisode &&
-                <button onClick={nextEpisodeAction} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-md border bg-white text-black hover:bg-white-light">{tAction("nextEpisode")}</button>}
+                <button onClick={nextEpisodeAction} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black hover:bg-white-light">{tAction("nextEpisode")}</button>}
             {showLetterboxd &&
-                <button onClick={logOnLetterboxd} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-md border bg-white text-black hover:bg-white-light">{tAction("logOnLetterboxd")}</button>}
+                <button onClick={logOnLetterboxd} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black hover:bg-white-light">{tAction("logOnLetterboxd")}</button>}
             <div className="bg-gradient" />
             {seasonNumber !== undefined && episodeNumber !== undefined && <div className="absolute top-2 left-3 sm:top-4 sm:left-6 z-20 max-w-1/2 text-left text-white">
                 {episodeName && <p className="font-semibold uppercase truncate sm:text-lg">{episodeName}</p>}
@@ -697,14 +697,14 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
                         {audioTracks.length > 1 && <button title={tAction("audio")} onClick={() => {
                             setShowSubtitleMenu(false);
                             setShowAudioMenu((prev) => !prev);
-                        }} className="px-2 font-wide border hover:text-accent uppercase">{audioTracks.find((track) => track.id === selectedAudio)?.language || tAction("audio")}</button>}
+                        }} className="px-2 font-wide border rounded-media hover:text-accent uppercase">{audioTracks.find((track) => track.id === selectedAudio)?.language || tAction("audio")}</button>}
                         {showAudioMenu && <TracksMenu title={tAction("audio")} onClose={() => setShowAudioMenu(false)}>
                             {audioTracks.map((track, index) => <TrackButton key={track.id} selected={track.id === selectedAudio} onClick={() => changeAudio(track)}>{getTrackLabel(track, index)}</TrackButton>)}
                         </TracksMenu>}
                         {subtitleTracks.length > 0 && <button title={tAction("subtitles")} onClick={() => {
                             setShowAudioMenu(false);
                             setShowSubtitleMenu((prev) => !prev);
-                        }} className={`px-2 font-wide border ${selectedSubtitle !== undefined ? "text-black bg-white hover:bg-accent" : "hover:text-accent"}`}>CC</button>}
+                        }} className={`px-2 font-wide border rounded-media ${selectedSubtitle !== undefined ? "text-black bg-white hover:bg-accent" : "hover:text-accent"}`}>CC</button>}
                         {showSubtitleMenu && <TracksMenu title={tAction("subtitles")} onClose={() => setShowSubtitleMenu(false)}>
                             <TrackButton selected={selectedSubtitle === undefined} onClick={() => changeSubtitle()}>{tAction("subtitlesOff")}</TrackButton>
                             {subtitleTracks.map((track, index) => <TrackButton key={index} selected={index === selectedSubtitle} onClick={() => changeSubtitle(index)}>{getTrackLabel(track, index)}</TrackButton>)}
@@ -732,7 +732,7 @@ function TracksMenu({title, onClose, children}: {title: string, onClose: () => v
                 <p className="font-wide uppercase">{title}</p>
                 <CloseButton size={24} color="dblack" onClickAction={onClose}/>
             </div>
-            <div className="flex min-h-0 flex-col overflow-y-auto overscroll-contain sm:gap-1 sm:items-start sm:bg-white sm:py-4 sm:px-5 sm:shadow-[8px_7px_0_var(--color-cblack)] sm:border sm:border-black sm:text-black sm:text-left sm:max-h-[60vh]">
+            <div className="flex min-h-0 flex-col overflow-y-auto overscroll-contain sm:gap-1 sm:items-start sm:bg-white sm:py-4 sm:px-5 sm:shadow-[8px_7px_0_var(--color-cblack)] sm:border sm:rounded-media sm:border-black sm:text-black sm:text-left sm:max-h-[60vh]">
                 {children}
             </div>
         </div>

@@ -47,6 +47,9 @@
     /*noinspection ALL*/
     --cursor-play: url("/svg/play-cursor.svg") 25 25, auto;
 
+    /* the only corner radius of the site (rounded-media), it grows with the screen: see :root below */
+    --radius-media: 0.125rem;
+
     --font-body: "FT Calhern", sans-serif;
     --font-wide: "FT Calhern Wide", sans-serif;
     --font-hairline: "FT Calhern Hairline", sans-serif;
@@ -55,6 +58,8 @@
 
 @layer base {
     :root { color-scheme: light dark; }
+    @media (width >= 40rem) { :root { --radius-media: 0.25rem; } }
+    @media (width >= 64rem) { :root { --radius-media: 0.375rem; } }
     html { cursor: var(--cursor-default); }
     /* text fields and reading text, but not text inside something clickable */
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="submit"], [type="button"]), textarea, [contenteditable="true"],

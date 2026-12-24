@@ -25,7 +25,7 @@ export default function WatchedByModal() {
 
     return (<ModalLayout title={t("watchedBy")} onCloseAction={closeModal}>
         <div className="w-full sm:w-md max-h-100 overflow-y-auto divide-y divide-gray">
-            {views.map(({user, date, rewatch}, index) => (<UserContextMenu key={index} user={user}><Link href={`/users/${user.id}`} onClick={closeModal} className="flex items-center gap-4 p-2 hover:bg-dwhite-light">
+            {views.map(({user, date, rewatch}, index) => (<UserContextMenu key={index} user={user}><Link href={`/users/${user.id}`} onClick={closeModal} className="flex items-center gap-4 p-2 rounded-media hover:bg-dwhite-light">
                 <span className="relative shrink-0">
                     <ProfilePicture size={3} user={user}/>
                     {user.has_comment && <CommentBadge/>}

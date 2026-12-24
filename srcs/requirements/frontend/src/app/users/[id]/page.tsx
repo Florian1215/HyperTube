@@ -105,12 +105,12 @@ function UserPageLoading({isSelf, tabNames, activeTab}: {isSelf: boolean, tabNam
             <div className="flex items-center gap-6 justify-center">
                 <div className="size-20 sm:size-26 rounded-full border overflow-hidden shrink-0"><div className="custom-loading"/></div>
                 <div className="flex flex-col items-start gap-2">
-                    <div className="h-9 sm:h-14 w-40 sm:w-56"><div className="custom-loading rounded-xs"/></div>
-                    <div className="h-4 sm:h-5 w-36 sm:w-44"><div className="custom-loading rounded-xs"/></div>
-                    <div className="h-4 w-32"><div className="custom-loading rounded-xs"/></div>
+                    <div className="h-9 sm:h-14 w-40 sm:w-56"><div className="custom-loading rounded-media"/></div>
+                    <div className="h-4 sm:h-5 w-36 sm:w-44"><div className="custom-loading rounded-media"/></div>
+                    <div className="h-4 w-32"><div className="custom-loading rounded-media"/></div>
                 </div>
             </div>
-            {!isSelf && <div className="h-8 w-32"><div className="custom-loading rounded-sm"/></div>}
+            {!isSelf && <div className="h-8 w-32"><div className="custom-loading rounded-media"/></div>}
         </div>
         <Tabs tabs={tabNames} activeTab={activeTab} onChange={() => {}}/>
         <MediasGrid/>
