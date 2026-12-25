@@ -259,6 +259,8 @@ data class Torrent(
     val peers: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("is_season_pack") val isSeasonPack: Boolean = false,
+    // The one to play, chosen by the API
+    @SerialName("is_selected") val isSelected: Boolean = false,
 )
 
 @Serializable
@@ -266,6 +268,8 @@ data class TorrentStream(
     @Serializable(with = LenientStringSerializer::class) val id: String = "",
     val status: String = "",
     val stream: String = "",
+    // The video can be played, even if the rest of it is still being downloaded
+    val ready: Boolean = false,
     // Why the download failed, and the code of an error that would be the same with every torrent
     val error: String? = null,
     @SerialName("error_code") val errorCode: String? = null,

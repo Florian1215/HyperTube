@@ -449,6 +449,8 @@ struct Torrent: Codable, Hashable {
     var language: String?
     var seeders = 0
     var isSeasonPack = false
+    /// The one to play, chosen by the API
+    var isSelected = false
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -459,20 +461,29 @@ struct Torrent: Codable, Hashable {
         language = c.optional(.language)
         seeders = c.value(.seeders, 0)
         isSeasonPack = c.value(.isSeasonPack, false)
+        isSelected = c.value(.isSelected, false)
     }
 }
 
 struct TorrentStream: Decodable {
     var status = ""
     var stream = ""
+    /// The video can be played, even if the rest of it is still being downloaded
+    var ready = false
+    /// Why the download failed, and the code of an error that would be the same with every torrent
+    var error: String?
+    var errorCode: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         status = c.value(.status, "")
         stream = c.value(.stream, "")
+        ready = c.value(.ready, false)
+        error = c.optional(.error)
+        errorCode = c.optional(.errorCode)
     }
 
-    enum CodingKeys: String, CodingKey { case status, stream }
+    enum CodingKeys: String, CodingKey { case status, stream, ready, error, errorCode }
 }
 
 struct TorrentRequestState: Decodable, Equatable {

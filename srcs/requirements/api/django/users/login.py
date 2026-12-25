@@ -9,6 +9,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from config.errors import TOO_MANY_LOGINS
 from config.limits import Limit, get_visitor
+from users.authentication import open_session
 
 LOGIN_BLOCK = 15 * 60
 # by visitor and account: a stranger can't block the account of someone else
@@ -35,6 +36,10 @@ class LoginAttempt:
 
 
 class LoginSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        return open_session(user)
+
     def validate(self, attrs):
         attempt = LoginAttempt(self.context['request'], attrs[self.username_field])
         data = super().validate(attrs)

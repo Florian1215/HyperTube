@@ -47,6 +47,8 @@
     }
   },
   "media": {
+    "cancelLaunch": "Abbrechen",
+    "downloadProgress": "{progress} % heruntergeladen: Die Wiedergabe beginnt vor dem Ende.",
     "watchedBy": "Gesehen von",
     "watch": "Ansehen",
     "resume": "Fortsetzen",
@@ -239,6 +241,7 @@
     }
   },
   "profile": {
+    "closeSessions": "Alle anderen Geräte abmelden",
     "memberSince": "Mitglied seit {date}",
     "tabs": {
       "movies": "Filme",
@@ -377,6 +380,7 @@
     }
   },
   "validationErrors": {
+    "wrongPassword": "Das aktuelle Passwort ist falsch.",
     "invalidCredentials": "Ungültiger Benutzername oder Passwort.",
     "tooManyAttempts": "Zu viele Versuche, versuchen Sie es in 15 Minuten erneut.",
     "usernameTooShort": "Der Benutzername ist zu kurz.",
@@ -391,8 +395,9 @@
   },
   "notifications": {
     "success": {
+      "sessionsClosed": "Alle anderen Geräte wurden abgemeldet.",
       "textCopied": "{label} in die Zwischenablage kopiert.",
-      "passwordChanged": "Ihr Passwort wurde aktualisiert.",
+      "passwordChanged": "Ihr Passwort wurde aktualisiert und Ihre anderen Geräte wurden abgemeldet.",
       "infoChanged": "Ihre Profilinformationen wurden aktualisiert.",
       "login": "Sie sind jetzt erfolgreich angemeldet.",
       "commentChange": "Ihr Kommentar wurde aktualisiert.",
@@ -437,6 +442,7 @@
     "tvDescription": "Verbinden Sie die HyperTube-TV-App mit Ihrem Konto."
   },
   "tv": {
+    "warning": "Prüfen Sie, ob dieser Code von dem Fernseher vor Ihnen stammt. Wenn Ihnen jemand diesen Link geschickt hat, verbinden Sie nicht: Diese Person hätte Zugriff auf Ihr Konto.",
     "title": "Fernseher verbinden",
     "code": "Code",
     "connect": "Verbinden",

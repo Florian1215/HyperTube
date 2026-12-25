@@ -1,7 +1,9 @@
 import random
+import uuid
 
 from django.contrib.auth.models import AbstractUser, Permission, UserManager as BaseUserManager
 from django.db import models
+from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
@@ -46,6 +48,8 @@ class User(AbstractUser):
     preferred_language = models.CharField(max_length=2, choices=PREFERRED_LANGUAGE_CHOICES, default='vo')
     history_visibility = models.CharField(max_length=10, choices=HISTORY_VISIBILITY_CHOICES, default=HISTORY_PUBLIC)
     created_at = models.DateTimeField(auto_now_add=True)
+    # the last time every session was closed (users/authentication.py)
+    sessions_closed_at = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
         if not self.color:
@@ -203,6 +207,17 @@ class LetterboxdMatch(models.Model):
 
     def __str__(self):
         return f'{self.film} - {self.type} {self.tmdb_id}'
+
+
+class UserSession(models.Model):
+    """A device signed in: deleting it refuses all its tokens (users/authentication.py)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sessions')
+    created_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'{self.user} - {self.created_at:%Y-%m-%d}'
 
 
 class TvLogin(models.Model):

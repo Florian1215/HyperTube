@@ -33,10 +33,18 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'torrents.tasks.delete_expired_downloads',
         'schedule': crontab(hour=3, minute=0),
     },
+    'expire-inactive-downloads': {
+        'task': 'torrents.tasks.expire_inactive_downloads',
+        'schedule': crontab(minute='*/5'),
+    },
     # after the expired ones: nothing else is deleted when they were enough
     'free-disk-space': {
         'task': 'torrents.tasks.free_disk_space',
         'schedule': crontab(hour=3, minute=15),
+    },
+    'delete-old-sessions': {
+        'task': 'users.tasks.delete_old_sessions',
+        'schedule': crontab(hour=4, minute=0),
     },
     'check-requested-torrents': {
         'task': 'torrents.tasks.check_requested_torrents',
@@ -234,7 +242,7 @@ LOGGING = {
 # Rest framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'users.authentication.SessionAuthentication',
     ),
     'DEFAULT_FILTER_BACKENDS': [
         'django_filters.rest_framework.DjangoFilterBackend',
@@ -251,7 +259,8 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
     'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True,
+    # a token is refused with its session, never for having been renewed (users/authentication.py)
+    'BLACKLIST_AFTER_ROTATION': False,
     # the login with a username and a password sets last_login, like the Django admin login
     'UPDATE_LAST_LOGIN': True,
 }

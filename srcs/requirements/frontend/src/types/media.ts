@@ -110,10 +110,13 @@ export interface iTorrent {
     language: string
     seeders: number
     peers: number
-    created_at: string
+    published_at: string
     is_season_pack: boolean
     is_complete_pack: boolean
+    /** chosen by an admin */
     is_default: boolean
+    /** the one to play unless the user picks another one, chosen by the API */
+    is_selected: boolean
 }
 
 export interface iProgress {

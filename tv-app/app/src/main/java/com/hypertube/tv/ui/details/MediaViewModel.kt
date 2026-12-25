@@ -11,7 +11,6 @@ import com.hypertube.tv.data.Season
 import com.hypertube.tv.data.StreamException
 import com.hypertube.tv.data.Torrent
 import com.hypertube.tv.data.TorrentRequestState
-import com.hypertube.tv.data.bestTorrent
 import com.hypertube.tv.data.isNotFound
 import com.hypertube.tv.util.isFuture
 import kotlinx.coroutines.CancellationException
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 // The episode to play: iWatchEpisode on the website
 data class WatchEpisode(val season: Int, val episode: Int, val runtime: Double)
@@ -50,7 +50,7 @@ data class MediaState(
     val playerError: String? = null,
     // The stream could not be started: shown above the buttons, the next try takes another torrent
     val startError: StartError? = null,
-    // Torrents that failed to start, by movie / episode: skipped while another one is left
+    // Torrents that failed to start, by movie / episode: the API selects another one while there is one left
     val failed: Map<String, Set<String>> = emptyMap(),
     // An episode picked in the list shows its own image instead of the one of the series
     val episodeChosen: Boolean = false,
@@ -69,11 +69,7 @@ data class MediaState(
 
     val episodeKey get() = if (isSeries) "${watched.season}-${watched.episode}" else "movie"
 
-    val best: Torrent?
-        get() {
-            val excluded = failed[episodeKey].orEmpty()
-            return bestTorrent(torrents.filter { it.id !in excluded }.ifEmpty { torrents }, isSeries, season?.episodes?.size)
-        }
+    val best: Torrent? get() = torrents.find { it.isSelected }
 
     // Episode images are stored small (w500): the full size one is taken from TMDB, like on the website
     val backdrop: String?
@@ -176,7 +172,7 @@ class MediaViewModel(
                 val season = _state.value.seasons[watched.season] ?: runCatching { repository.season(id, watched.season) }.getOrNull()
                 _state.update { it.copy(season = season, seasons = if (season != null) it.seasons + (watched.season to season) else it.seasons) }
             }
-            val torrents = runCatching { repository.torrents(media, watched.season, watched.episode) }.getOrDefault(emptyList())
+            val torrents = runCatching { repository.torrents(media, watched.season, watched.episode, _state.value.failed[_state.value.episodeKey].orEmpty()) }.getOrDefault(emptyList())
             _state.update { it.copy(torrents = torrents, torrentsLoading = false) }
 
             if (autoPlay) {
@@ -218,20 +214,21 @@ class MediaViewModel(
 
         streamJob = viewModelScope.launch {
             try {
-                val url = repository.startStream(torrentId, if (current.isSeries) current.watched.episode else null)
+                val url = repository.startStream(torrentId, current.watched.season.takeIf { current.isSeries }, current.watched.episode.takeIf { current.isSeries })
                 _state.update { it.copy(streamUrl = url, starting = false) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 val down = (error as? StreamException)?.transcodeDown == true
+                // Nothing wrong with the torrent when the transcode server is down, or when nothing can be downloaded for now
+                val keep = down || (error as? HttpException)?.code() == 503
                 val message = if (error is StreamException) error.message.orEmpty() else container.errorText(error)
                 _state.update {
                     val key = it.episodeKey
                     it.copy(
                         starting = false,
                         startError = StartError(message, down),
-                        // Nothing wrong with the torrent when the transcode server is down
-                        failed = if (down) it.failed else it.failed + (key to it.failed[key].orEmpty() + torrentId),
+                        failed = if (keep) it.failed else it.failed + (key to it.failed[key].orEmpty() + torrentId),
                     )
                 }
                 // The torrent may have been replaced by the API (removed from the tracker)
@@ -281,9 +278,8 @@ class MediaViewModel(
         preloaded = key
 
         viewModelScope.launch {
-            val season = if (following.season == current.watched.season) current.season else runCatching { repository.season(id, following.season) }.getOrNull()
             val torrents = runCatching { repository.torrents(media, following.season, following.episode) }.getOrNull()
-            bestTorrent(torrents, true, season?.episodes?.size)?.let { repository.preloadStream(it.id, following.episode) }
+            torrents?.find { it.isSelected }?.let { repository.preloadStream(it.id, following.season, following.episode) }
         }
     }
 

@@ -6,6 +6,7 @@ from django.views.static import serve
 from config.health import HealthApiView, ServicesHealthApiView
 from users.last_login import LastLoginTokenRefreshView
 from users.login import AdminLoginForm, LoginView
+from users.sessions import LogoutView
 
 from users.tv_cast import TvCastView, TvPollView, TvStatusView
 from users.tv_login import TvLoginApproveView, TvLoginStartView, TvLoginStatusView
@@ -18,6 +19,7 @@ urlpatterns = [
     path('api/v1/health/services/', ServicesHealthApiView.as_view(), name='health_services'),
     path('api/v1/auth/login/', LoginView.as_view(), name='token_obtain_pair'),
     path('api/v1/auth/refresh/', LastLoginTokenRefreshView.as_view(), name='token_refresh'),
+    path('api/v1/auth/logout/', LogoutView.as_view(), name='logout'),
     path('api/v1/auth/tv/', TvLoginStartView.as_view(), name='tv_login'),
     path('api/v1/auth/tv/<str:code>/', TvLoginStatusView.as_view(), name='tv_login_status'),
     path('api/v1/auth/tv/<str:code>/approve/', TvLoginApproveView.as_view(), name='tv_login_approve'),

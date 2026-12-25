@@ -21,6 +21,9 @@ struct LoginView: View {
                         Text(L("login_step_scan"))
                         Text(L("login_step_signin"))
                         Text(L("login_step_confirm"))
+                        if let code = model.code {
+                            Text(code).font(.system(size: 48, weight: .bold, design: .monospaced))
+                        }
                     }
                     .font(HTText.body)
                     GlassButton(title: L("back"), icon: "arrow.left") { app.back() }

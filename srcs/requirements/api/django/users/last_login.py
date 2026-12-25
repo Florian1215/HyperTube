@@ -5,12 +5,16 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from users.sessions import SessionRefreshSerializer
+
 
 def set_last_login(user_id):
     get_user_model().objects.filter(pk=user_id).update(last_login=timezone.now())
 
 
 class LastLoginTokenRefreshView(TokenRefreshView):
+    serializer_class = SessionRefreshSerializer
+
     """A session stays open 30 days with its refresh token: each refresh counts as a login,
     otherwise a user who never signs out would stay 'never logged in'."""
     def post(self, request, *args, **kwargs):

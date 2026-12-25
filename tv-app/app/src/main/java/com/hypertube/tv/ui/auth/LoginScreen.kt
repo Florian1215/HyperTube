@@ -79,6 +79,7 @@ fun LoginScreen(nav: Navigator) {
                 Text(stringResource(R.string.login_step_scan), style = HtText.Body.copy(fontSize = 18.sp))
                 Text(stringResource(R.string.login_step_signin), style = HtText.Body.copy(fontSize = 18.sp))
                 Text(stringResource(R.string.login_step_confirm), style = HtText.Body.copy(fontSize = 18.sp))
+                state.code?.let { Text(it, style = HtText.Body.copy(fontSize = 28.sp, letterSpacing = 4.sp)) }
                 HtButton(
                     stringResource(R.string.back),
                     icon = Icons.AutoMirrored.Filled.ArrowBack,

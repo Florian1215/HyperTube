@@ -125,9 +125,13 @@ final class AppModel {
     /// Signs out of the current account only, the next one takes its place
     func logout() {
         guard let id = user?.id else { return }
+        let refresh = tokens.current?.refresh
         tokens.remove(id)
         publish()
         notifyChanged()
+        if let refresh {
+            Task { await repository.logout(refresh: refresh) }
+        }
     }
 
     private func refreshUser() async {
@@ -213,6 +217,9 @@ final class AppModel {
 
     /// Message of the API when it gives one, otherwise what went wrong: the network, the server or something else
     func errorText(_ error: Error) -> String {
+        if let stream = error as? StreamError {
+            return stream.message ?? L("error_unknown")
+        }
         if let http = error as? HTTPError {
             return http.message ?? L(http.status >= 500 ? "error_server" : "error_unknown")
         }

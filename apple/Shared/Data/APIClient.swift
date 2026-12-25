@@ -92,14 +92,6 @@ final class APIClient: @unchecked Sendable {
         return data
     }
 
-    /// Whether a file of the stream answers (the HLS playlist is only there once the transcoding started)
-    func isAvailable(_ url: URL) async -> Bool {
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        guard let (_, response) = try? await session.data(for: request) else { return false }
-        return ((response as? HTTPURLResponse)?.statusCode ?? 0) / 100 == 2
-    }
-
     /// A file of the stream (tracks.json, subtitles), not cached: they grow while transcoding
     func file(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url)
@@ -147,14 +139,14 @@ final class APIClient: @unchecked Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["refresh": refresh])
 
-            // A network error keeps the session, only a refused refresh token signs out
+            // A network or server error keeps the session, only a refused refresh token (400, 401) signs out
             guard let (data, response) = try? await client.session.data(for: request) else { return .failed }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if (200..<300).contains(status), let token = try? client.decoder.decode(Token.self, from: data) {
                 tokens.save(access: token.access, refresh: token.refresh)
                 return .token(token.access)
             }
-            if status >= 500 {
+            guard status == 400 || status == 401 else {
                 return .failed
             }
             tokens.clear()

@@ -5,6 +5,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {iUser} from "@/types/user";
 import {usePathname, useRouter} from "@/i18n/navigation";
 import {getUser} from "@/services/users.service";
+import {postLogout} from "@/services/auth.service";
 import {ApiError} from "@/services/apiClient";
 import {useLocale} from "next-intl";
 import {tLocale} from "@/i18n/routing";
@@ -108,6 +109,9 @@ export function AuthProvider({children}: {children: ReactNode}) {
     };
 
     const logout = () => {
+        const refresh = localStorage.getItem("refresh");
+        if (refresh)
+            postLogout(refresh).catch(() => {});
         localStorage.removeItem("access");
         localStorage.removeItem("refresh");
         setUser(undefined);

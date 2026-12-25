@@ -28,18 +28,19 @@ export default function SelectTorrentModal() {
         return activeModal.torrents ?? [];
     }, [activeModal.torrents]);
 
-    const bestTorrentId = activeModal.bestTorrentId;
     const setDefaultTorrent = activeModal.setDefaultTorrent;
     // the modal stays mounted: a choice made here only applies to the list it was made on
-    const [defaultChoice, setDefaultChoice] = useState<{torrents: iTorrent[], id: string | null}>();
+    const [defaultChoice, setDefaultChoice] = useState<{torrents: iTorrent[], id: string | null, selectedId: string | null}>();
     const defaultId = defaultChoice?.torrents === torrents ? defaultChoice.id : (torrents.find((torrent) => torrent.is_default)?.id ?? null);
+    const selectedId = defaultChoice?.torrents === torrents ? defaultChoice.selectedId : torrents.find((torrent) => torrent.is_selected)?.id;
 
     const toggleDefault = async (torrentId: string) => {
         if (!setDefaultTorrent)
             return;
         const newId = defaultId === torrentId ? null : torrentId;
-        if (await setDefaultTorrent(newId))
-            setDefaultChoice({torrents, id: newId});
+        const newSelectedId = await setDefaultTorrent(newId);
+        if (newSelectedId !== undefined)
+            setDefaultChoice({torrents, id: newId, selectedId: newSelectedId});
     };
 
     const totalPage = useMemo(() => {
@@ -110,7 +111,7 @@ export default function SelectTorrentModal() {
                     <tbody>
                     {sortedTorrents.slice((index - 1) * itemPerPage, (index - 1) * itemPerPage + itemPerPage).map((torrent) => (
                         <TorrentRow key={torrent.id} torrent={torrent} setTorrentId={activeModal.setTorrentId} closeModal={closeModal} t={t}
-                                    autoSelected={!defaultId && torrent.id === bestTorrentId} isDefault={torrent.id === defaultId}
+                                    autoSelected={!defaultId && torrent.id === selectedId} isDefault={torrent.id === defaultId}
                                     toggleDefault={setDefaultTorrent ? () => void toggleDefault(torrent.id) : undefined}/>
                     ))}
                     </tbody>

@@ -96,7 +96,7 @@
     <string name="login_title">Mit dem Handy anmelden</string>
     <string name="login_step_scan">1. Scanne den QR-Code mit deinem Handy</string>
     <string name="login_step_signin">2. Melde dich auf deinem Handy bei HyperTube an</string>
-    <string name="login_step_confirm">3. Bestätige, um diesen Fernseher zu verbinden</string>
+    <string name="login_step_confirm">3. Prüfe, ob das Telefon diesen Code anzeigt, und bestätige</string>
     <string name="login_success">Verbunden!</string>
 
     <string name="follow">Folgen</string>

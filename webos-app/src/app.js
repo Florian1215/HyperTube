@@ -196,7 +196,7 @@ function refreshToken() {
             session = Object.assign({}, used, {access: data.access, refresh: data.refresh || used.refresh});
             store.set('session', session);
         }).catch((error) => {
-            if (error.status >= 400 && error.status < 500)
+            if (error.status === 400 || error.status === 401)
                 setSession(null);
             else
                 throw error;
@@ -825,6 +825,8 @@ function UserScreen(el, person) {
                 h('div.big', null, person.username),
                 person.created_at && h('p.gray', null, t('profile_member_since', formatDate(person.created_at))),
                 h('div', {style: 'display:flex;margin-top:20px'}, button(t('nav_logout'), null, () => {
+                    // Closes the session on the server: its tokens would still work otherwise
+                    orNull(send('POST', API + 'auth/logout/', {refresh: session && session.refresh}));
                     setSession(null);
                     home();
                 }, true)))),
@@ -842,6 +844,8 @@ function LoginScreen(el) {
     let running = false;
     const qr = h('div.qr');
     const address = h('p.gray');
+    // To compare it with the one of the phone
+    const tvCode = h('div.big');
 
     function draw(url) {
         const code = window.qrcode(0, 'M');
@@ -880,6 +884,7 @@ function LoginScreen(el) {
             if (!login)
                 return delay(POLL).then(begin);
             draw(login.url);
+            fill(tvCode, login.code);
             return wait(login.code);
         });
     }
@@ -899,7 +904,7 @@ function LoginScreen(el) {
         load() {
             running = true;
             fill(el, topBar(), h('div.login', null, qr, h('div', null, h('div.big', null, t('login_title')),
-                h('p', null, t('login_step_scan')), h('p', null, t('login_step_signin')), h('p', null, t('login_step_confirm')), address)));
+                h('p', null, t('login_step_scan')), h('p', null, t('login_step_signin')), h('p', null, t('login_step_confirm')), tvCode, address)));
             fill(qr, spinner());
             focus(el.querySelector('.account .f'));
             begin();
@@ -909,37 +914,8 @@ function LoginScreen(el) {
 }
 
 /* ------------------------------------------------------- MEDIA ----------------------------------------------------- */
-// Port of getBestTorrent of the website
-function bestTorrent(torrents, series, episodeCount) {
-    const statuses = {completed: 3000, transcoding: 2000, downloading: 1000};
-    const qualities = {'2160p': 100, '1080p': 70, '720p': 40, '480p': 20};
-    const languages = {MULTI: 30, TRUEFRENCH: 25, FRENCH: 20, VOSTFR: 10};
-    const expected = (torrent) => {
-        if (!series)
-            return [1.5, 2.5, 3.5];
-        if (!torrent.is_season_pack)
-            return [0.3, 1, 1.5];
-        return episodeCount ? [0.3 * episodeCount, episodeCount, 1.5 * episodeCount] : null;
-    };
-    const rank = (strict) => {
-        let best = null;
-        let bestScore = -1;
-        (torrents || []).forEach((torrent) => {
-            const size = expected(torrent);
-            const status = statuses[torrent.status] || 0;
-            if (strict && size && !status && (torrent.size < size[0] || torrent.size > size[2]))
-                return;
-            const score = status + (qualities[torrent.quality] || 0) + (languages[torrent.language] || 0) + Math.log10((torrent.seeders || 0) + 1) * 30
-                + (size ? 30 * (1 - Math.min(1, Math.abs(torrent.size - size[1]) / (size[2] - size[0]))) : 0);
-            if (score > bestScore) {
-                bestScore = score;
-                best = torrent;
-            }
-        });
-        return best;
-    };
-    return rank(true) || rank(false);
-}
+// The torrent to play is chosen by the API
+const selectedTorrent = (torrents) => (torrents || []).filter((torrent) => torrent.is_selected)[0] || null;
 
 function MediaScreen(el, type, id, options) {
     const base = type + '/' + id + '/';
@@ -970,11 +946,7 @@ function MediaScreen(el, type, id, options) {
     const details = () => series ? episodes().find((episode) => episode.episode_number === watched.episode) : null;
     const episodeKey = () => series ? watched.season + '-' + watched.episode : 'movie';
     const place = (target) => series ? {season_number: target.season, episode_number: target.episode} : {};
-    const best = () => {
-        const excluded = failed[episodeKey()] || [];
-        const left = (torrents || []).filter((torrent) => excluded.indexOf(torrent.id) < 0);
-        return bestTorrent(left.length ? left : torrents, series, episodes().length);
-    };
+    const best = () => selectedTorrent(torrents);
     const resumeAt = () => series ? watched.progress : media.complete ? 0 : media.progress || 0;
 
     const getSeason = (number, force) => seasons[number] && !force ? Promise.resolve(seasons[number]) : orNull(api(base + 'season/' + number + '/')).then((season) => {
@@ -1002,34 +974,31 @@ function MediaScreen(el, type, id, options) {
             return;
         }
         const job = starting = ++startCount;
-        const body = series ? {episode_number: watched.episode} : {};
+        const body = place(watched);
         startError = null;
         drawStage();
 
-        // Starts the download, then waits until the playlist answers
+        // Starts the download, then waits until the video can be played. The API ends by itself the downloads that don't advance anymore
         const wait = (stream) => {
             if (job !== starting || screen.closed)
                 return undefined;
             const url = API + stream.stream;
-            return (stream.stream ? send('GET', url).then(() => true, () => false) : Promise.resolve(false)).then((ready) => {
-                if (job !== starting || screen.closed)
-                    return undefined;
-                if (ready) {
-                    starting = 0;
-                    return startPlayer(url);
-                }
-                if (stream.status === 'error')
-                    throw {stream: true, text: stream.error, down: stream.error_code === 'transcode_unreachable'};
-                return delay(2000).then(() => job === starting ? api('torrents/' + torrent.id + '/' + query(body)) : null).then((status) => status && wait(status));
-            });
+            if (stream.ready) {
+                starting = 0;
+                return startPlayer(url);
+            }
+            // not-downloaded: it was deleted meanwhile
+            if (stream.status === 'error' || stream.status === 'not-downloaded')
+                throw {stream: true, text: stream.error, down: stream.error_code === 'transcode_unreachable'};
+            return delay(2000).then(() => job === starting ? api('torrents/' + torrent.id + '/' + query(body)) : null).then((status) => status && wait(status));
         };
         api('torrents/' + torrent.id + '/', 'POST', body).then(wait).catch((error) => {
             if (job !== starting || screen.closed)
                 return;
             starting = 0;
             startError = error.down ? t('media_transcode_down') : t('media_start_error', (error.stream ? error.text : errorText(error)) || t('media_start_error_unknown')) + ' ' + t('media_retry_other');
-            // The next try takes another source, unless the transcode server is down
-            if (!error.down)
+            // The next try takes another source, unless the transcode server is down or nothing can be downloaded for now
+            if (!error.down && error.status !== 503)
                 failed[episodeKey()] = (failed[episodeKey()] || []).concat(torrent.id);
             loadEpisode();
         });
@@ -1091,10 +1060,10 @@ function MediaScreen(el, type, id, options) {
         if (!next || preloaded === next.season + '-' + next.episode)
             return;
         preloaded = next.season + '-' + next.episode;
-        Promise.all([getSeason(next.season), results(base + 'torrents/' + query(place(next)))]).then((res) => {
-            const torrent = bestTorrent(res[1], true, res[0] ? res[0].episodes.length : 0);
+        results(base + 'torrents/' + query(place(next))).then((found) => {
+            const torrent = selectedTorrent(found);
             if (torrent)
-                orNull(api('torrents/' + torrent.id + '/', 'POST', {episode_number: next.episode}));
+                orNull(api('torrents/' + torrent.id + '/', 'POST', place(next)));
         });
     }
 
@@ -1247,7 +1216,9 @@ function MediaScreen(el, type, id, options) {
                 return null;
             drawStage();
             drawList();
-            return results(base + 'torrents/' + query(place(watched)));
+            // The torrents that failed to start are not selected by the API while another one is left
+            const excluded = failed[episodeKey()];
+            return results(base + 'torrents/' + query(Object.assign({exclude: excluded && excluded.join(',')}, place(watched))));
         }).then((found) => {
             if (old())
                 return;

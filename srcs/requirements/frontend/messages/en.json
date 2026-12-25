@@ -47,6 +47,8 @@
     }
   },
   "media": {
+    "cancelLaunch": "Cancel",
+    "downloadProgress": "{progress}% downloaded: playback starts before the end.",
     "watchedBy": "Watched by",
     "watch": "Watch",
     "resume": "Resume",
@@ -239,6 +241,7 @@
     }
   },
   "profile": {
+    "closeSessions": "Sign out all other devices",
     "memberSince": "Member since {date}",
     "tabs": {
       "movies": "Movies",
@@ -377,6 +380,7 @@
     }
   },
   "validationErrors": {
+    "wrongPassword": "The current password is wrong.",
     "invalidCredentials": "Invalid username or password.",
     "tooManyAttempts": "Too many attempts, try again in 15 minutes.",
     "usernameTooShort": "Username is too short.",
@@ -391,8 +395,9 @@
   },
   "notifications": {
     "success": {
+      "sessionsClosed": "All other devices are signed out.",
       "textCopied": "{label} copied to clipboard.",
-      "passwordChanged": "Your password has been updated.",
+      "passwordChanged": "Your password has been updated and your other devices are signed out.",
       "infoChanged": "Your profile information has been updated.",
       "login": "You are now successfully signed in.",
       "commentChange": "Your comment has been updated.",
@@ -437,6 +442,7 @@
     "tvDescription": "Connect the HyperTube TV app to your account."
   },
   "tv": {
+    "warning": "Check that this code comes from the TV in front of you. If someone sent you this link, don't connect: they would get access to your account.",
     "title": "Connect a TV",
     "code": "Code",
     "connect": "Connect",

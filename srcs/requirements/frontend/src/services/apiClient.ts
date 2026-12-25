@@ -39,7 +39,7 @@ export default async function apiClient<T>(endpoint: string, locale?: string, op
     if (!response.ok) {
         if (data?.code === "token_not_valid" && endpoint !== 'auth/refresh/' && !retried) {
             try {
-                await refreshAccessToken(locale);
+                await refreshAccessToken(locale, token);
             } catch (error) {
                 if (!isSessionOver(error))
                     throw error;

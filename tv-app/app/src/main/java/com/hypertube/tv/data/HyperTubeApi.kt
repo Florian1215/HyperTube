@@ -58,6 +58,7 @@ interface HyperTubeApi {
         @Path("id") id: String,
         @Query("season_number") season: Int? = null,
         @Query("episode_number") episode: Int? = null,
+        @Query("exclude") exclude: String? = null,
     ): Page<Torrent>
 
     // A series is requested by season, never by episode
@@ -86,7 +87,11 @@ interface HyperTubeApi {
     suspend fun startTorrent(@Path("id") id: String, @Body body: JsonObject): TorrentStream
 
     @GET("torrents/{id}/")
-    suspend fun torrentStatus(@Path("id") id: String, @Query("episode_number") episode: Int? = null): TorrentStream
+    suspend fun torrentStatus(
+        @Path("id") id: String,
+        @Query("season_number") season: Int? = null,
+        @Query("episode_number") episode: Int? = null,
+    ): TorrentStream
 
     /* ------------------------------------------- PEOPLE & USERS ------------------------------------------- */
     @GET("people/")
@@ -132,6 +137,9 @@ interface HyperTubeApi {
 
     @GET("auth/tv/{code}/")
     suspend fun tvLoginStatus(@Path("code") code: String): TvLoginStatus
+
+    @POST("auth/logout/")
+    suspend fun logout(@Body body: JsonObject): Response<ResponseBody>
 
     /* ---------------------------------------------- TV CAST ----------------------------------------------- */
     @GET("tv/poll/")

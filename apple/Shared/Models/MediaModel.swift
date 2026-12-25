@@ -37,6 +37,8 @@ final class MediaModel {
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var episodeTask: Task<Void, Never>?
     @ObservationIgnored private var preloaded: String?
+    /// Torrents that failed to start, by movie / episode: the API selects another one while there is one left
+    @ObservationIgnored private var failed: [String: Set<String>] = [:]
     @ObservationIgnored private var autoPlay: Bool
     @ObservationIgnored private var playEpisode: (Int, Int)?
 
@@ -59,7 +61,9 @@ final class MediaModel {
 
     var episodeDetails: Episode? { season?.episodes.first { $0.episodeNumber == watched.episode } }
 
-    var best: Torrent? { bestTorrent(torrents, isSeries: isSeries, episodeCount: season?.episodes.count) }
+    var best: Torrent? { torrents.first { $0.isSelected } }
+
+    private var episodeKey: String { isSeries ? "\(watched.season)-\(watched.episode)" : "movie" }
 
     var unavailable: Bool { media != nil && !torrentsLoading && best == nil }
 
@@ -184,20 +188,25 @@ final class MediaModel {
         if isSeries {
             selected = watched
         }
-        let episode = isSeries ? watched.episode : nil
+        let episode = isSeries ? watched : nil
+        let key = episodeKey
         streamTask?.cancel()
         starting = true
         playerError = nil
 
         streamTask = Task {
             do {
-                let url = try await repository.startStream(torrentId: torrentId, episode: episode)
+                let url = try await repository.startStream(torrentId: torrentId, season: episode?.season, episode: episode?.episode)
                 streamURL = url
                 starting = false
             } catch {
                 guard !error.isCancellation else { return }
                 app.notify(app.errorText(error))
                 starting = false
+                // Nothing wrong with the torrent when the transcode server is down, or when nothing can be downloaded for now
+                if (error as? StreamError)?.transcodeDown != true && (error as? HTTPError)?.status != 503 {
+                    failed[key, default: []].insert(torrentId)
+                }
                 // The torrent may have been replaced by the API (removed from the tracker)
                 loadEpisodeData()
             }
@@ -271,16 +280,11 @@ final class MediaModel {
         let key = "\(following.season)-\(following.episode)"
         guard preloaded != key else { return }
         preloaded = key
-        let currentSeason = following.season == watched.season ? season : nil
 
         Task {
-            var season = currentSeason
-            if season == nil {
-                season = try? await repository.season(id, following.season)
-            }
             let torrents = try? await repository.torrents(media, season: following.season, episode: following.episode)
-            if let best = bestTorrent(torrents, isSeries: true, episodeCount: season?.episodes.count) {
-                await repository.preloadStream(torrentId: best.id, episode: following.episode)
+            if let best = torrents?.first(where: { $0.isSelected }) {
+                await repository.preloadStream(torrentId: best.id, season: following.season, episode: following.episode)
             }
         }
     }

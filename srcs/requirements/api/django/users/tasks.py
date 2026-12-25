@@ -5,6 +5,7 @@ from django.db import DataError
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from users.authentication import delete_unused_sessions
 from users.letterboxd import correct_watched, find_exact_matches, finish_import, get_film_key, import_film, sync_feed
 from users.models import LetterboxdAccount
 
@@ -12,6 +13,11 @@ logger = logging.getLogger(__name__)
 
 # read together, but not all at once: the progress would be stuck during minutes
 LINKS_READ = 100
+
+
+@shared_task
+def delete_old_sessions():
+    delete_unused_sessions()
 
 
 @shared_task

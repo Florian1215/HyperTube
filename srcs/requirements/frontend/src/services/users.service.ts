@@ -1,7 +1,8 @@
-import {iUser} from "@/types/user";
+import {iToken, iUser} from "@/types/user";
 import useApiQuery, {useApiInfiniteQuery} from "@/hooks/useApiQuery";
 import {tListResponse} from "@/types/api";
-import apiClient from "@/services/apiClient";
+import apiClient, {ApiError} from "@/services/apiClient";
+import {saveTokens} from "@/services/auth.service";
 import {iLibraryMedia, iMedia, iMediaActivity} from "@/types/media";
 import {useDebounce} from "use-debounce";
 import {iSort, tMedia} from "@/types/utils";
@@ -165,8 +166,24 @@ export function uploadProfilePicture(locale: string, userId: number, file: File)
     return apiClient<iUser>(`users/${userId}/profile-picture/`, locale, {method: "POST", body: data});
 }
 
-export function postNewPassword(locale: string, data: string[]) {
-    return apiClient(`users/new-password/`, locale, {method: "PATCH", body: JSON.stringify({current_password: data[0], new_password: data[1], new_password_confirm: data[2]})});
+/** Signs out the other devices: this one gets the tokens of a new session. */
+export async function postNewPassword(locale: string, data: string[]) {
+    try {
+        const tokens = await apiClient<iToken>("users/me/password/", locale, {method: "POST", body: JSON.stringify({current_password: data[0], new_password: data[1]})});
+        saveTokens(tokens);
+        return tokens;
+    } catch (error) {
+        // the errors are displayed under the field of the form with the same name
+        if (error instanceof ApiError && error.data)
+            error.data = Object.fromEntries(Object.entries(error.data).map(([key, value]) => [key.replace("_", "-"), value]));
+        throw error;
+    }
+}
+
+export async function closeOtherSessions(locale: string) {
+    const tokens = await apiClient<iToken>("users/me/sessions/", locale, {method: "DELETE"});
+    saveTokens(tokens);
+    return tokens;
 }
 
 export function deleteUser(locale: string, userId: number) {

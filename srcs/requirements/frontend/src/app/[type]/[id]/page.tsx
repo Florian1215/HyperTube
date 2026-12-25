@@ -5,7 +5,6 @@ import {useParams, useSearchParams} from "next/navigation";
 import {tTorrentStream, torrentStreaming, torrentStreamStatus, updateDefaultTorrent, updateTorrentRequest, useMedia, useTorrentRequest, useTorrents} from "@/services/medias.service";
 import LoadError, {isPageError} from "@/components/LoadError";
 import MediaHero from "@/components/MediaHero";
-import getBestTorrent from "@/utils/getBestTorrent";
 import hasPerm from "@/utils/hasPerm";
 import useNotification from "@/contexts/NotificationContext";
 import {useLocale, useTranslations} from "next-intl";
@@ -65,12 +64,14 @@ export default function MediaPage() {
     const {user} = useAuth();
     const {data: media, error, refetch} = useMedia(type, id);
     const [torrentId, setTorrentId] = useState<string | undefined>();
+    // % of the video downloaded, while it's launched
+    const [progress, setProgress] = useState(0);
     const [startVideo, setStartVideo] = useState(false);
     const [streamPath, setStreamPath] = useState<string | undefined>();
     const {addNotification} = useNotification();
     const [errorStr, setError] = useState<undefined | string>();
     // the stream could not be started: shown above the buttons, a click opens the torrent selection
-    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"] | "download_limit" | "connection"} | undefined>();
+    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"] | "download_limit" | "connection" | "unavailable"} | undefined>();
     const tError = useTranslations("notifications.error");
     const tSuccess = useTranslations("notifications.success");
     const locale = useLocale();
@@ -92,7 +93,11 @@ export default function MediaPage() {
         episode: urlEpisode?.episode ?? nextEpisode?.episode_number ?? 1,
         season: urlEpisode?.season ?? nextEpisode?.season_number ?? 1,
     };
-    const {data: torrents, isLoading: torrentsLoading, error: torrentsError, refetch: refetchTorrents} = useTorrents(media, watchedEpisode.season, watchedEpisode.episode);
+    // the torrents that failed to start for this movie / episode: the API selects another one
+    const [failedTorrents, setFailedTorrents] = useState<Record<string, string[]>>({});
+    const episodeKey = (s: number, e: number) => type === "series" ? `${s}-${e}` : "movie";
+    const excludedIds = failedTorrents[episodeKey(watchedEpisode.season, watchedEpisode.episode)];
+    const {data: torrents, isLoading: torrentsLoading, error: torrentsError, refetch: refetchTorrents} = useTorrents(media, watchedEpisode.season, watchedEpisode.episode, excludedIds);
     const {data: season, isLoading: seasonLoading} = useSeason(id, watchedEpisode.season, type === "series");
     const episodeDetails = season?.episodes.find((e) => e.episode_number === watchedEpisode.episode);
     const episodeBackdrop = type === "series" && (episodeChosen || !!urlEpisode) ? episodeDetails?.poster_url : undefined;
@@ -116,11 +121,7 @@ export default function MediaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlEpisode?.season, urlEpisode?.episode, media]);
     const queryClient = useQueryClient();
-    // the torrents that failed to start for this movie / episode: the automatic selection picks another one
-    const [failedTorrents, setFailedTorrents] = useState<Record<string, string[]>>({});
-    const episodeKey = (s: number, e: number) => media?.type === "series" ? `${s}-${e}` : "movie";
-    const excludedIds = failedTorrents[episodeKey(watchedEpisode.season, watchedEpisode.episode)] ?? [];
-    const bestTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {excludedIds});
+    const bestTorrent = torrents?.results.find((torrent) => torrent.is_selected);
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
     // C411 is down or refuses our requests (too many of them): nothing says that the torrent doesn't exist
     const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
@@ -148,9 +149,7 @@ export default function MediaPage() {
     const preloadedTorrent = useRef<string | undefined>(undefined);
     const followingSeasonNumber = followingEpisode?.season ?? watchedEpisode.season;
     const {data: followingTorrents} = useTorrents(preloadFollowing ? media : undefined, followingSeasonNumber, followingEpisode?.episode);
-    const {data: followingSeason} = useSeason(id, followingSeasonNumber, preloadFollowing && followingSeasonNumber !== watchedEpisode.season);
-    const followingEpisodeCount = (followingSeasonNumber === watchedEpisode.season ? season : followingSeason)?.episodes.length;
-    const followingTorrent = getBestTorrent(followingTorrents?.results, true, followingEpisodeCount);
+    const followingTorrent = followingTorrents?.results.find((torrent) => torrent.is_selected);
 
     useEffect(() => {
         if (!preloadFollowing || !followingEpisode || !followingTorrent)
@@ -170,8 +169,10 @@ export default function MediaPage() {
             return;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setAutoPlay(false);
-        if (bestTorrent)
+        if (bestTorrent) {
+            setProgress(0);
             setTorrentId(bestTorrent.id);
+        }
     }, [autoPlay, torrentsLoading, bestTorrent]);
 
     useEffect(() => {
@@ -182,11 +183,12 @@ export default function MediaPage() {
                     const episode = media?.type === "series" ? watchedEpisode.episode : undefined;
                     const seasonNumber = media?.type === "series" ? watchedEpisode.season : undefined;
                     const isCancelled = () => cancelled;
-                    const isReady = (stream: string) => retry(async () => (await fetch(`${API_URL}${stream}`)).ok, STATUS_ATTEMPTS, isCancelled);
                     let res = await retry(() => torrentStreaming(torrentId, episode, seasonNumber), START_ATTEMPTS, isCancelled);
-                    while (!cancelled && !(await isReady(res.stream))) {
-                        if (res.status === "error")
+                    while (!cancelled && !res.ready) {
+                        // not-downloaded: it was deleted meanwhile
+                        if (res.status === "error" || res.status === "not-downloaded")
                             throw new StreamError(res);
+                        setProgress(res.progress);
                         await new Promise((resolve) => setTimeout(resolve, 2000));
                         res = await retry(() => torrentStreamStatus(torrentId, episode, seasonNumber), STATUS_ATTEMPTS, isCancelled);
                     }
@@ -205,6 +207,12 @@ export default function MediaPage() {
                     }
                     // the detail of the error (API, download or transcode server), an empty one shows "unknown error"
                     setStartError({message: error instanceof Error ? error.message : "", code: error instanceof StreamError ? error.code : error instanceof ApiError && error.status === 429 ? "download_limit" : null});
+                    // the API can't start any download for now: not the torrent's fault either
+                    if (error instanceof ApiError && error.status === 503) {
+                        setStartError({message: error.message, code: "unavailable"});
+                        setTorrentId(undefined);
+                        return;
+                    }
                     // the transcode server is down, or too many downloads without an account: not the torrent's fault, it can be retried later
                     if (error instanceof StreamError && error.code === "transcode_unreachable" || error instanceof ApiError && error.status === 429) {
                         setTorrentId(undefined);
@@ -213,7 +221,8 @@ export default function MediaPage() {
                     const key = episodeKey(watchedEpisode.season, watchedEpisode.episode);
                     setFailedTorrents((failed) => ({...failed, [key]: [...(failed[key] ?? []).filter((id) => id !== torrentId), torrentId]}));
                     setTorrentId(undefined);
-                    void queryClient.invalidateQueries({queryKey: ["torrents", media?.type ?? "", media?.id ?? ""]});
+                    // the list without this torrent is loaded right away: the other ones when they are displayed again
+                    void queryClient.invalidateQueries({queryKey: ["torrents", media?.type ?? "", media?.id ?? ""], refetchType: "none"});
                 }
             }
         }
@@ -239,6 +248,7 @@ export default function MediaPage() {
         if (media?.type === "series")
             setSelectedEpisode(watchedEpisode);
         setStartError(undefined);
+        setProgress(0);
         setTorrentId(selectTorrentId);
     }
 
@@ -266,22 +276,23 @@ export default function MediaPage() {
 
     const setDefaultTorrent = async (defaultTorrentId: string | null) => {
         if (!media)
-            return false;
+            return undefined;
         const isSerie = media.type === "series";
         try {
-            await updateDefaultTorrent(media, defaultTorrentId, isSerie ? watchedEpisode.season : undefined, isSerie ? watchedEpisode.episode : undefined);
+            const res = await updateDefaultTorrent(media, defaultTorrentId, isSerie ? watchedEpisode.season : undefined, isSerie ? watchedEpisode.episode : undefined);
             void queryClient.invalidateQueries({queryKey: ["torrents", media.type, media.id]});
-            return true;
+            return res.selected_id;
         } catch (error) {
             addNotification(error instanceof ApiError ? error.message : tError("unknown"), "error");
-            return false;
+            return undefined;
         }
     }
 
     const handleRightClick = (e?: React.MouseEvent) => {
         e?.preventDefault();
-        const autoTorrent = getBestTorrent(torrents?.results, type === "series", season?.episodes.length, {useDefault: false, excludedIds});
-        openModal({type: "select-torrent", torrents: torrents?.results, bestTorrentId: autoTorrent?.id, setTorrentId: startTorrent,
+        if (!torrents)
+            return;
+        openModal({type: "select-torrent", torrents: torrents.results, setTorrentId: startTorrent,
             setDefaultTorrent: hasPerm(user, "torrents.can_set_default_torrent") ? setDefaultTorrent : undefined});
     };
 
@@ -357,7 +368,7 @@ export default function MediaPage() {
                                 className={`flex-1 min-w-0 ${errorButtonClass} whitespace-normal! normal-case! font-medium flex flex-col items-center text-center text-xs! sm:text-sm! xl:text-base!`}>
                             {noRetry ? <span>{t(downloadLimit ? "downloadLimit" : "transcodeUnreachable")}</span> : <>
                                 <span>{t("startError", {error: startError.message || t("startErrorUnknown")})}</span>
-                                <span>{t(startError.code === "connection" ? "retryLaunch" : "retryOtherTorrent")}</span>
+                                <span>{t(startError.code === "connection" ? "retryLaunch" : startError.code === "unavailable" ? "retryTorrents" : "retryOtherTorrent")}</span>
                             </>}
                         </Button>
                     </div>
@@ -408,6 +419,8 @@ export default function MediaPage() {
 
             {torrentId && !startVideo && <div className="absolute mx-auto w-full text-center bottom-1/20 max-w-70 animate-fade-in [animation-duration:1s]">
                 <SmallText className="my-2 xl:my-4 text-white">{t("mediaDownloading", {type})}</SmallText>
+                {progress > 0 && <SmallText className="mb-2 text-white">{t("downloadProgress", {progress})}</SmallText>}
+                <TextButton className="text-white hover:text-accent" onClick={closePlayer}>{t("cancelLaunch")}</TextButton>
             </div>}
         </MediaHero>
         <MediaInfoSection media={media} watchedBy={(media?.type === "series" ? episodeDetails?.watched_by : media?.watched_by) ?? []}/>

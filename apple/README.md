@@ -33,7 +33,7 @@ nothing to add in Xcode.
 
 | Folder | |
 | --- | --- |
-| `Shared/Data/` | API client (tokens refreshed on a 401 like the website), models, accounts in the keychain (`TokenStore`), `AppModel` (session, mode, navigation, notifications, cast from the website), ports of `getBestTorrent` and `groupActivities` |
+| `Shared/Data/` | API client (tokens refreshed on a 401 like the website), models, accounts in the keychain (`TokenStore`), `AppModel` (session, mode, navigation, notifications, cast from the website), port of `groupActivities` |
 | `Shared/Models/` | The state of each page (home, search, media, profile, person, sign in) and the actions of the right click menu |
 | `Shared/Player/` | `PlaybackSession`: resume, progress saved like the website, audio language, next episode, and the subtitles of `tracks.json` (`SubtitleStore`, `WebVTT`) |
 | `Shared/UI/` | Colors and fonts of the website, logo, picture cache |

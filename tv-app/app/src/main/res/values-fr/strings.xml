@@ -97,7 +97,7 @@
     <string name="login_title">Connecte-toi avec ton téléphone</string>
     <string name="login_step_scan">1. Scanne le QR code avec ton téléphone</string>
     <string name="login_step_signin">2. Connecte-toi à HyperTube sur ton téléphone</string>
-    <string name="login_step_confirm">3. Confirme pour connecter cette TV</string>
+    <string name="login_step_confirm">3. Vérifie que le téléphone affiche ce code, puis confirme</string>
     <string name="login_success">Connecté !</string>
 
     <string name="follow">Suivre</string>

@@ -210,8 +210,9 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
     });
 }
 
-/** error: why the download failed, when its status is "error" */
-export type tTorrentStream = {id: string, status: iTorrent["status"], stream: string, error: string | null, error_code: "transcode_unreachable" | null};
+/** ready: the video can be played, even if the rest of it is still being downloaded. progress: % of the video downloaded.
+ * error: why the download failed, when its status is "error". The API ends by itself the downloads that don't advance anymore. */
+export type tTorrentStream = {id: string, status: iTorrent["status"], stream: string, ready: boolean, progress: number, error: string | null, error_code: "transcode_unreachable" | null};
 
 export function torrentStreaming(torrentId: string, episode_number?: number, season_number?: number) {
     return apiClient<tTorrentStream>(`torrents/${torrentId}/`, undefined, {method: "POST", body: JSON.stringify({episode_number, season_number})});
@@ -226,24 +227,31 @@ export function torrentStreamStatus(torrentId: string, episode_number?: number, 
     return apiClient<tTorrentStream>(`torrents/${torrentId}/${params.size ? `?${params}` : ""}`);
 }
 
-export function useTorrents(media?: iMedia, season_number?: number, episode_number?: number) {
+/** excludedIds: the torrents that failed to start, not selected by the API while another one is left. */
+export function useTorrents(media?: iMedia, season_number?: number, episode_number?: number, excludedIds: string[] = []) {
     const isSerie = media?.type === "series";
+    const exclude = excludedIds.join(",");
 
     return useApiQuery(
-        ["torrents", media?.type ?? "", media?.id ?? "", isSerie ? season_number : undefined, isSerie ? episode_number : undefined],
+        ["torrents", media?.type ?? "", media?.id ?? "", isSerie ? season_number : undefined, isSerie ? episode_number : undefined, exclude],
         (locale) => {
-            let endpoint = `${media?.type}/${media?.id}/torrents/`;
+            const params = new URLSearchParams();
 
             if (isSerie) {
-                endpoint += `?season_number=${season_number}`;
+                params.set("season_number", String(season_number));
                 if (episode_number !== undefined)
-                    endpoint += `&episode_number=${episode_number}`;
+                    params.set("episode_number", String(episode_number));
             }
-            return apiClient<tListResponse<iTorrent>>(endpoint, locale);
+            if (exclude)
+                params.set("exclude", exclude);
+            return apiClient<tListResponse<iTorrent>>(`${media?.type}/${media?.id}/torrents/${params.size ? `?${params}` : ""}`, locale);
         },
         media !== undefined && (!isSerie || season_number !== undefined)
     );
 }
+
+/** selected_id: the torrent selected by the API after the change. */
+type tDefaultTorrent = {torrent_id: string | null, selected_id: string | null};
 
 export function updateDefaultTorrent(media: Pick<iMedia, "id" | "type">, torrentId: string | null, season_number?: number, episode_number?: number) {
     let endpoint = `${media.type}/${media.id}/torrents/default/`;
@@ -251,8 +259,8 @@ export function updateDefaultTorrent(media: Pick<iMedia, "id" | "type">, torrent
     if (media.type === "series")
         endpoint += `?season_number=${season_number}&episode_number=${episode_number}`;
     if (torrentId === null)
-        return apiClient<{torrent_id: null}>(endpoint, undefined, {method: "DELETE"});
-    return apiClient<{torrent_id: string}>(endpoint, undefined, {method: "PUT", body: JSON.stringify({torrent_id: torrentId})});
+        return apiClient<tDefaultTorrent>(endpoint, undefined, {method: "DELETE"});
+    return apiClient<tDefaultTorrent>(endpoint, undefined, {method: "PUT", body: JSON.stringify({torrent_id: torrentId})});
 }
 
 type tTorrentRequest = {requested: boolean};

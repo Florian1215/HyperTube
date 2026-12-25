@@ -69,6 +69,9 @@ function TvLogin() {
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 onKeyDown={(e) => e.key === "Enter" && approve()}
                 className="py-2 w-full bg-dwhite text-dblack border-b focus:border-b-2 font-condensed text-4xl tracking-widest text-center uppercase"/>}
+            {searchParams.get("code") && <p className="font-condensed text-4xl tracking-widest text-center uppercase">{code}</p>}
+            {/* a link sent by someone else would connect their device to the account */}
+            <p className="text-center text-sm">{t("warning")}</p>
             <Button onClick={code.trim() && !pending ? approve : undefined} className="w-full">{t("connect")}</Button>
         </>);
 

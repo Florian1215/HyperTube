@@ -20,9 +20,9 @@ export interface ModalState {
     deleteFunc?: (objId: number | string) => Promise<void>;
     token?: string
     torrents?: iTorrent[]
-    bestTorrentId?: string
     setTorrentId?: (selectTorrentId: string) => void
-    setDefaultTorrent?: (torrentId: string | null) => Promise<boolean>
+    // gives the torrent selected after the change, undefined when it failed
+    setDefaultTorrent?: (torrentId: string | null) => Promise<string | null | undefined>
     noClose?: boolean
     reload?: () => void
     appId?: number

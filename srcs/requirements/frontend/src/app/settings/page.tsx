@@ -7,7 +7,7 @@ import {HISTORY_VISIBILITIES, iToken, iUser, tHistoryVisibility} from "@/types/u
 import useNotification from "@/contexts/NotificationContext";
 import {useLocale, useTranslations} from "next-intl";
 import Form from "@/components/ui/Form";
-import {deleteUser, patchUser, PICTURE_MAX_SIZE_MB, PICTURE_TYPES, postNewPassword, uploadProfilePicture} from "@/services/users.service";
+import {closeOtherSessions, deleteUser, patchUser, PICTURE_MAX_SIZE_MB, PICTURE_TYPES, postNewPassword, uploadProfilePicture} from "@/services/users.service";
 import useModal from "@/contexts/ModalContext";
 import useApiMutation from "@/hooks/useApiMutation";
 import ProfilePicture from "@/components/ProfilePicture";
@@ -165,7 +165,15 @@ function AccountSection() {
     const tProfile = useTranslations("profile");
     const {user, logout} = useAuth();
     const {openModal} = useModal();
+    const {addNotification} = useNotification();
+    const {execute} = useApiMutation();
+    const tSuccess = useTranslations("notifications.success");
     const locale = useLocale();
+
+    const handleCloseSessions = async () => {
+        if (await execute(closeOtherSessions))
+            addNotification(tSuccess("sessionsClosed"), "success");
+    };
 
     const handleDeleteAccount = () => {
         if (!user)
@@ -180,6 +188,7 @@ function AccountSection() {
         <button className="text-xs text-gray hover:text-dblack cursor-pointer" onClick={() => openModal({type: "blocked"})}>
             {tProfile("seeBlocked")}
         </button>
+        <TextButton className="hover:text-accent" onClick={() => void handleCloseSessions()}>{tProfile("closeSessions")}</TextButton>
         <TextButton className="text-red hover:text-red-hover" onClick={handleDeleteAccount}>{tProfile("deleteAccount")}</TextButton>
     </div>);
 }

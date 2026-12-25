@@ -43,7 +43,7 @@ class TokenAuthenticator(
             if (current != null && current != sentToken)
                 return response.request.newBuilder().header("Authorization", "Bearer $current").build()
 
-            // A network error keeps the session, only a refused refresh token logs out
+            // A network or server error keeps the session, only a refused refresh token (400, 401) logs out
             val refreshed = try {
                 tokens.refresh?.let { refreshAccess(it) }
             } catch (e: IOException) {
@@ -64,9 +64,11 @@ class TokenAuthenticator(
         val request = Request.Builder().url(ServerConfig.API_URL + "auth/refresh/").post(body).build()
 
         return client.newCall(request).execute().use { res ->
-            if (!res.isSuccessful)
+            if (res.code == 400 || res.code == 401)
                 return null
-            runCatching { json.decodeFromString(Token.serializer(), res.body?.string().orEmpty()) }.getOrNull()
+            if (!res.isSuccessful)
+                throw IOException("Token not refreshed: ${res.code}")
+            runCatching { json.decodeFromString(Token.serializer(), res.body?.string().orEmpty()) }.getOrElse { throw IOException(it) }
         }
     }
 }

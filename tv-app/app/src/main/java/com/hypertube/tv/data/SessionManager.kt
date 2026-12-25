@@ -71,9 +71,11 @@ class SessionManager(private val repository: Repository, private val tokens: Tok
     // Signs out of the current account only, the next one takes its place
     fun logout() {
         val id = _user.value?.id ?: return
+        val refresh = tokens.current?.refresh
         tokens.remove(id)
         publish()
         repository.notifyChanged()
+        refresh?.let { scope.launch { repository.logout(it) } }
     }
 
     fun onSessionExpired() {

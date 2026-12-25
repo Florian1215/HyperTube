@@ -8,6 +8,8 @@ import Observation
 final class LoginModel {
     /// Page opened on the phone by the QR code
     var url: String?
+    /// Displayed with the QR code, to compare it with the one of the phone
+    var code: String?
     var success = false
 
     func run(_ app: AppModel) async {
@@ -17,6 +19,7 @@ final class LoginModel {
                 continue
             }
             url = session.url
+            code = session.code
             if await waitForApproval(app, code: session.code) {
                 return
             }

@@ -95,6 +95,12 @@ class DownloadMedia(models.Model):
     language = models.CharField(max_length=2, default='')
     status = models.CharField(max_length=20, choices=Torrent.STATUS_CHOICES, default='downloading')
     error = models.TextField(blank=True, null=True)
+    # % of the video downloaded
+    progress = models.FloatField(default=0)
+    # changed by each start: a task that waited too long in the queue doesn't run over the next one
+    job = models.CharField(max_length=32, blank=True, default='')
+    # the last sign of life of its task: without it for too long, the download is interrupted (expire_inactive_downloads)
+    active_at = models.DateTimeField(default=timezone.now)
     size = models.BigIntegerField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_watched_at = models.DateTimeField(default=timezone.now)

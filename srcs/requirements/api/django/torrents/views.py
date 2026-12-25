@@ -17,8 +17,9 @@ from config.limits import Limit, get_visitor
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
 from torrents.native_hls import get_native_file
+from torrents.pack_seasons import recall_season
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
-from torrents.tasks import UNAVAILABLE_STATUSES, get_download_language, start_download
+from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
 
 # the subtitles of the video (sub_) and the ones added by the admins (added_)
 SUBTITLE_FILE_RE = re.compile(r'(?:sub|added)_\w+\.vtt')
@@ -51,7 +52,8 @@ class TorrentsApiView(APIView):
             stream_ids = [torrent.get_stream_id(episode_number, season_number)]
         else:
             # the expired torrent is gone: its stream id is one of those of a movie, a season or a whole series
-            season_number, episode_number = optional_int(data.get('season_number')), optional_int(data.get('episode_number'))
+            episode_number = optional_int(data.get('episode_number'))
+            season_number = self.get_pack_season(torrent_id, data, episode_number)
             stream_ids = [torrent_id, f'{torrent_id}/e{episode_number}', f'{torrent_id}/s{season_number}e{episode_number}']
         replacement = TorrentReplacement.objects.filter(old_stream_id__in=stream_ids).select_related('download__torrent').first()
         if replacement is not None:
@@ -60,21 +62,29 @@ class TorrentsApiView(APIView):
             raise NotFound(TORRENT_NOT_FOUND)
         return torrent, season_number, episode_number
 
-    @staticmethod
-    def get_episode(torrent, data):
+    def get_pack_season(self, torrent_id, data, episode_number):
+        season_number = optional_int(data.get('season_number'))
+        return recall_season(self.request, torrent_id, episode_number) if season_number is None else season_number
+
+    def get_episode(self, torrent, data):
         """The (season, episode) to stream from a pack: a whole series pack needs both."""
         if torrent.is_complete_pack:
-            return to_int(data.get('season_number')), to_int(data.get('episode_number'))
+            episode_number = to_int(data.get('episode_number'))
+            return to_int(self.get_pack_season(torrent.id, data, episode_number)), episode_number
         if torrent.is_season_pack:
             return torrent.season_number, to_int(data.get('episode_number'))
         return None, None
 
     @staticmethod
-    def get_response(torrent, stream_id, download_status, code, error=None):
+    def get_response(torrent, stream_id, download_status, code, error=None, progress=0):
         return Response({
             'id': torrent.id,
             'status': download_status,
             'stream': f'stream/{stream_id}/stream.m3u8',
+            # the video can be played, even if the rest of it is still being downloaded
+            'ready': (settings.STREAM_DIR / stream_id / 'stream.m3u8').is_file(),
+            # % of the video downloaded
+            'progress': round(progress, 1),
             # why the download failed, shown to the user
             'error': error if download_status == 'error' else None,
             # an error that is the same with every torrent: retrying with another one is useless
@@ -82,14 +92,17 @@ class TorrentsApiView(APIView):
         }, status=code)
 
     def get(self, request, *args, **kwargs):
+        # a download that will never end is an error: the clients wait as long as it isn't one
+        expire_inactive_downloads()
         torrent, season_number, episode_number = self.get_target(request.query_params)
         stream_id = torrent.get_stream_id(episode_number, season_number)
         download = DownloadMedia.objects.filter(id=stream_id).first()
         if download is None:
             return self.get_response(torrent, stream_id, 'not-downloaded', status.HTTP_200_OK)
-        return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error)
+        return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error, download.progress)
 
     def post(self, request, *args, **kwargs):
+        expire_inactive_downloads()
         torrent, season_number, episode_number = self.get_target(request.data)
         lang = get_download_language(request.user, torrent.media)
         stream_id = torrent.get_stream_id(episode_number, season_number)
@@ -108,7 +121,7 @@ class TorrentsApiView(APIView):
             if slot is not None and not started:
                 ANONYMOUS_DOWNLOADS.release(slot)
         if not started:
-            return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK)
+            return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error, download.progress)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)
 
 

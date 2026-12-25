@@ -9,6 +9,7 @@ from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView
 from medias.urls import get_media_path
 from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadImdbApiView, AdminDownloadsApiView, AdminRequestImportApiView, AdminRequestsApiView, \
     AdminRequestUserApiView, AdminSubtitleApiView, AdminSubtitlesApiView, AdminUsersApiView
+from users.sessions import CloseSessionsView, PasswordView
 
 router = DefaultRouter()
 router.register('users', UserViewSet)
@@ -29,6 +30,8 @@ urlpatterns = [
     path('users/letterboxd/not-found/', LetterboxdNotFoundApiView.as_view(), name='letterboxd-not-found'),
     path('users/letterboxd/suggestions/', LetterboxdSuggestionsApiView.as_view(), name='letterboxd-suggestions'),
     path('users/letterboxd/import/', LetterboxdImportApiView.as_view(), name='letterboxd-import'),
+    path('users/me/password/', PasswordView.as_view(), name='password'),
+    path('users/me/sessions/', CloseSessionsView.as_view(), name='sessions'),
     path('', include(router.urls)),
     path('users/<int:user_id>/history/', UserHistoryApiView.as_view(), name='user-history'),
     path('users/<int:user_id>/continue-watching/', UserContinueWatchingApiView.as_view(), name='user-continue-watching'),

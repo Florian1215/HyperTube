@@ -1,4 +1,5 @@
-"""The automatic choice of a torrent, the same as the frontend's (frontend/src/utils/getBestTorrent.tsx)."""
+"""The automatic choice of a torrent. It's only made here: the clients are told which one with is_selected.
+The TV apps installed before that still have their own copy, and ignore it."""
 import math
 
 from torrents.models import DefaultTorrent, DownloadMedia
@@ -32,8 +33,10 @@ def get_size_score(video_size, ideal):
     return SIZE_WEIGHT * (1 - min(1, distance))
 
 
-def get_best_torrent(torrents, media, season_number=None, episode_number=None):
-    """The torrent the frontend would pick among torrents of a movie or an episode, None when there's none."""
+def get_best_torrent(torrents, media, season_number=None, episode_number=None, excluded=()):
+    """The torrent to play among those of a movie or an episode, None when there's none.
+    excluded: the ids of the ones that failed to start, skipped while another one is left."""
+    torrents = [t for t in torrents if t.id not in excluded] or torrents
     if not torrents:
         return None
     is_series = media.type == 'series'

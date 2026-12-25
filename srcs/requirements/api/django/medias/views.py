@@ -21,6 +21,9 @@ from series.fetch import get_or_fetch_season
 from series.models import Episode
 from torrents.fetch import get_or_fetch_torrent, to_int
 from torrents.models import DefaultTorrent, Torrent, TorrentRequest
+from torrents.pack_seasons import remember_season
+from torrents.selection import get_best_torrent
+from torrents.tasks import expire_inactive_downloads
 from users.models import UserHistory, UserWatchlist
 
 
@@ -145,10 +148,22 @@ def get_default_target(media, params):
 class MediaTorrentsApiView(generics.ListAPIView):
     serializer_class = MediaTorrentSerializer
 
+    # the torrent to play, known once the list is
+    selected = None
+
     def get_queryset(self):
         params = self.request.query_params
-        return get_or_fetch_torrent(self.request, **self.kwargs, season_number=params.get('season_number'),
-                                    episode_number=params.get('episode_number'))
+        torrents = get_or_fetch_torrent(self.request, **self.kwargs, season_number=params.get('season_number'),
+                                        episode_number=params.get('episode_number'))
+        # a whole season has no torrent to play: each episode has its own
+        if torrents and (self.kwargs['type'] != 'series' or params.get('episode_number') is not None):
+            target = get_default_target(torrents[0].media, params)
+            if self.kwargs['type'] == 'series':
+                remember_season(self.request, torrents, target['season_number'], target['episode_number'])
+            # a stuck download would be chosen for being already started
+            expire_inactive_downloads()
+            self.selected = get_best_torrent(torrents, **target, excluded=params.get('exclude', '').split(','))
+        return torrents
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -157,6 +172,7 @@ class MediaTorrentsApiView(generics.ListAPIView):
         if media is not None and (media.type != 'series' or self.request.query_params.get('episode_number') is not None):
             default = DefaultTorrent.objects.filter(**get_default_target(media, self.request.query_params)).first()
         context['default_torrent_id'] = default.torrent_id if default else None
+        context['selected_torrent_id'] = self.selected.id if self.selected else None
         return context
 
 
@@ -174,11 +190,15 @@ class MediaDefaultTorrentApiView(generics.GenericAPIView):
         if torrent is None:
             raise NotFound(TORRENT_NOT_FOUND)
         DefaultTorrent.objects.update_or_create(**target, defaults={'torrent': torrent})
-        return Response({'torrent_id': torrent.id})
+        return Response({'torrent_id': torrent.id, 'selected_id': torrent.id})
 
     def delete(self, request, *args, **kwargs):
-        DefaultTorrent.objects.filter(**self.get_target()).delete()
-        return Response({'torrent_id': None})
+        target = self.get_target()
+        DefaultTorrent.objects.filter(**target).delete()
+        torrents = get_or_fetch_torrent(request, **self.kwargs, season_number=target['season_number'], episode_number=target['episode_number'])
+        # the automatic choice is back
+        selected = get_best_torrent(torrents, **target)
+        return Response({'torrent_id': None, 'selected_id': selected.id if selected else None})
 
 
 class MediaTorrentRequestApiView(generics.GenericAPIView):

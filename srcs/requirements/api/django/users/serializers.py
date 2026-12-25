@@ -1,11 +1,11 @@
 from django.core.validators import RegexValidator
 from rest_framework import serializers
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from config.errors import PICTURE_ONLY_UPLOAD, USERNAME_CONTAINS, USER_ALREADY_TAKEN
 from users.models import User
 from users.pictures import delete_profile_picture
 from users.last_login import set_last_login
+from users.authentication import get_tokens, open_session
 
 
 class UsernameField(serializers.CharField):
@@ -108,10 +108,5 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         user = User.objects.create_user(**validated_data)
-        refresh = RefreshToken.for_user(user)
         set_last_login(user.id)
-
-        return {
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-        }
+        return get_tokens(open_session(user))

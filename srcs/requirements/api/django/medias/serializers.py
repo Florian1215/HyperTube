@@ -316,7 +316,10 @@ class MediaTorrentSerializer(serializers.ModelSerializer):
     # a whole series pack is streamed like a season pack: one episode at a time
     is_season_pack = serializers.SerializerMethodField()
     is_complete_pack = serializers.BooleanField(read_only=True)
+    # chosen by an admin
     is_default = serializers.SerializerMethodField()
+    # the one to play unless the user picks another one: the choice of the admin, or the automatic one
+    is_selected = serializers.SerializerMethodField()
 
     class Meta:
         model = Torrent
@@ -333,10 +336,14 @@ class MediaTorrentSerializer(serializers.ModelSerializer):
             'is_season_pack',
             'is_complete_pack',
             'is_default',
+            'is_selected',
         ]
 
     def get_is_default(self, obj):
         return obj.id == self.context.get('default_torrent_id')
+
+    def get_is_selected(self, obj):
+        return obj.id == self.context.get('selected_torrent_id')
 
     def get_is_season_pack(self, obj):
         return obj.is_season_pack or obj.is_complete_pack

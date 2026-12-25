@@ -931,19 +931,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3. Bestätige, um diesen Fernseher zu verbinden"
+            "value" : "3. Prüfe, ob das Telefon diesen Code anzeigt, und bestätige"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3. Confirm to connect this TV"
+            "value" : "3. Check that the phone shows this code, then confirm"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3. Confirme pour connecter cette TV"
+            "value" : "3. Vérifie que le téléphone affiche ce code, puis confirme"
           }
         }
       }

@@ -2,7 +2,6 @@ package com.hypertube.tv.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -20,7 +19,6 @@ import okhttp3.Request
 import okhttp3.ResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
-import kotlin.coroutines.coroutineContext
 
 // Special search queries, same values as the website (medias.service.ts)
 const val SEARCH_UPCOMING = "upcoming"
@@ -125,8 +123,11 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
     }
 
     /* ---------------------------------------------- TORRENTS ---------------------------------------------- */
-    suspend fun torrents(media: MediaDetails, season: Int, episode: Int): List<Torrent> =
-        if (media.isSeries) api.torrents(media.type, media.id, season, episode).results else api.torrents(media.type, media.id).results
+    // excluded: the torrents that failed to start, not selected by the API while another one is left
+    suspend fun torrents(media: MediaDetails, season: Int, episode: Int, excluded: Set<String> = emptySet()): List<Torrent> {
+        val exclude = excluded.joinToString(",").ifEmpty { null }
+        return api.torrents(media.type, media.id, season.takeIf { media.isSeries }, episode.takeIf { media.isSeries }, exclude).results
+    }
 
     suspend fun torrentRequest(media: MediaDetails, season: Int): TorrentRequestState =
         if (media.isSeries) api.torrentRequest(media.type, media.id, season) else api.torrentRequest(media.type, media.id)
@@ -139,29 +140,30 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         return api.cancelTorrentRequest(media.type, media.id, seasonNumber).decode() ?: TorrentRequestState(false)
     }
 
-    // Starts the download and waits until the HLS playlist answers, returns its full URL
-    suspend fun startStream(torrentId: String, episode: Int?): String {
-        var stream = api.startTorrent(torrentId, buildJsonObject { episode?.let { put("episode_number", it) } })
+    // An episode needs its season too: a torrent can hold the whole series
+    private fun episodeBody(season: Int?, episode: Int?) = buildJsonObject {
+        season?.let { put("season_number", it) }
+        episode?.let { put("episode_number", it) }
+    }
 
-        while (true) {
-            coroutineContext.ensureActive()
-            val url = ServerConfig.API_URL + stream.stream
-            if (stream.stream.isNotBlank() && isAvailable(url))
-                return url
-            if (stream.status == "error")
+    // Starts the download and waits until the video can be played, returns the full URL of its HLS playlist.
+    // The API ends by itself the downloads that don't advance anymore, with an error
+    suspend fun startStream(torrentId: String, season: Int?, episode: Int?): String {
+        var stream = api.startTorrent(torrentId, episodeBody(season, episode))
+
+        while (!stream.ready) {
+            // not-downloaded: it was deleted meanwhile
+            if (stream.status == "error" || stream.status == "not-downloaded")
                 throw StreamException(stream.error.orEmpty(), stream.errorCode)
             delay(2000)
-            stream = api.torrentStatus(torrentId, episode)
+            stream = api.torrentStatus(torrentId, season, episode)
         }
+        return ServerConfig.API_URL + stream.stream
     }
 
     // Fire and forget: prepares the next episode while the current one is playing
-    suspend fun preloadStream(torrentId: String, episode: Int?) {
-        runCatching { api.startTorrent(torrentId, buildJsonObject { episode?.let { put("episode_number", it) } }) }
-    }
-
-    private suspend fun isAvailable(url: String) = withContext(Dispatchers.IO) {
-        runCatching { http.newCall(Request.Builder().url(url).build()).execute().use { it.isSuccessful } }.getOrDefault(false)
+    suspend fun preloadStream(torrentId: String, season: Int, episode: Int) {
+        runCatching { api.startTorrent(torrentId, episodeBody(season, episode)) }
     }
 
     suspend fun streamTracks(streamDir: String): StreamTracks? = withContext(Dispatchers.IO) {
@@ -195,6 +197,11 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
     suspend fun startTvLogin() = api.startTvLogin()
 
     suspend fun tvLoginStatus(code: String) = api.tvLoginStatus(code)
+
+    // Closes the session on the server: its tokens would still work otherwise
+    suspend fun logout(refresh: String) {
+        runCatching { api.logout(buildJsonObject { put("refresh", refresh) }) }
+    }
 
     suspend fun tvPoll(device: String) = api.tvPoll(device)
 

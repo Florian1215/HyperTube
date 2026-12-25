@@ -29,7 +29,7 @@ export default function useApiMutation(setErrorsAction?: (errors: Record<string,
                 if (formType && fields !== undefined) {
                     fields.forEach((field, idx)=> {
                         if (error.data && error.data[field]) {
-                            newErrors[`${field}-${formType}`] = error.data[field][0];
+                            newErrors[`${field}-${formType}`] = field === "current-password" ? tValidationError("wrongPassword") : error.data[field][0];
                             if (!setNewFocus && setFocusedIndex) {
                                 setNewFocus = true;
                                 setFocusedIndex(idx);
@@ -44,6 +44,9 @@ export default function useApiMutation(setErrorsAction?: (errors: Record<string,
                 else if (error.status === 401 && setErrorsAction && setFocusedIndex && formType === "signin") {
                     setErrorsAction({"username-signin": tValidationError("invalidCredentials")});
                     setFocusedIndex(0);
+                    return null;
+                } else if (error.status === 429 && setErrorsAction && formType === "auth") {
+                    setErrorsAction({"current-password-auth": tValidationError("tooManyAttempts")});
                     return null;
                 } else if (error.status === 429 && setErrorsAction && formType === "signin") {
                     // without the focus: the message must stay, trying again now is useless

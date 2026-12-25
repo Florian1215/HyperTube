@@ -16,6 +16,8 @@ private const val POLL_DELAY_MS = 3000L
 data class LoginState(
     // Page opened on the phone by the QR code
     val url: String? = null,
+    // Displayed under the QR code, to compare it with the one of the phone
+    val code: String? = null,
     val success: Boolean = false,
 )
 
@@ -34,7 +36,7 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
                     delay(POLL_DELAY_MS)
                     continue
                 }
-                _state.update { it.copy(url = session.url) }
+                _state.update { it.copy(url = session.url, code = session.code) }
                 if (waitForApproval(session.code))
                     return@launch
             }
