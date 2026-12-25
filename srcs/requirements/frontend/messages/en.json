@@ -248,6 +248,7 @@
     },
     "remove": "Remove",
     "deleteAccount": "Delete account",
+    "deleteAccountWarning": "Are you sure you want to delete your account? This action cannot be undone.",
     "uploadPicture": "Change picture",
     "follow": "Follow",
     "unfollow": "Unfollow",

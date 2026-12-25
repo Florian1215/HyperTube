@@ -25,6 +25,7 @@ import HorizontalScroll from "@/components/ui/HorizontalScroll";
 import {useUsersSearch} from "@/services/users.service";
 import {usePeopleSearch} from "@/services/people.service";
 import PeopleCard from "@/components/PeopleCard";
+import {RetryError} from "@/components/LoadError";
 import Pagination from "@/components/ui/Pagination";
 import InfiniteScroll from "@/components/ui/InfiniteScroll";
 import LoadingText from "@/components/LoadingText";
@@ -67,7 +68,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const isPeopleSearch = typeSearch === "people";
     const [page, setPage] = useState(1);
     const hasResults = !modal || searchValue.trim().length > 0;
-    const {data: mediasPages, isError, hasNextPage, isFetchingNextPage, fetchNextPage} = useInfiniteItems(typeSearch, searchValue.trim(), hasResults && !isUsersSearch && !isPeopleSearch);
+    const {data: mediasPages, error: mediasError, isError, isFetchNextPageError, refetch: refetchMedias, hasNextPage, isFetchingNextPage, fetchNextPage} = useInfiniteItems(typeSearch, searchValue.trim(), hasResults && !isUsersSearch && !isPeopleSearch);
     const medias = useMemo(() => {
         if (!mediasPages)
             return undefined;
@@ -81,9 +82,10 @@ export default function Search({modal = false}: {modal?: boolean}) {
     // the genre filter of the list matches nothing: nothing more is loaded, only "no results" is shown
     const [filterEmpty, setFilterEmpty] = useState(false);
     const hasMoreMedias = !isError && !!hasNextPage && !filterEmpty;
-    const {data: people, isError: isPeopleError} = usePeopleSearch(searchValue.trim(), hasResults && isPeopleSearch, page);
-    const {data: users, isError: isUsersError} = useUsersSearch(searchValue.trim(), hasResults && isUsersSearch, authUser?.id, page);
+    const {data: people, error: peopleError, refetch: refetchPeople} = usePeopleSearch(searchValue.trim(), hasResults && isPeopleSearch, page);
+    const {data: users, error: usersError, refetch: refetchUsers} = useUsersSearch(searchValue.trim(), hasResults && isUsersSearch, authUser?.id, page);
     const found = isUsersSearch ? users : people;
+    const foundError = isUsersSearch ? usersError : peopleError;
     const [debouncedSearch] = useDebounce(searchValue.trim(), 200);
     const showResults = !modal || (hasResults && debouncedSearch.length > 0);
     const t = useTranslations("search");
@@ -217,16 +219,19 @@ export default function Search({modal = false}: {modal?: boolean}) {
 
         {showResults && (isUsersSearch || isPeopleSearch) && <Pagination currentIndex={page} onClick={setPage} totalPage={computeTotalPage(found)} variableMT={true}>
             <div ref={resultsRef} data-search-results>
-            {isUsersSearch ?
-                <UsersResults t={t} users={isUsersError ? [] : users?.results}/> :
-                <PeopleResults t={t} people={isPeopleError ? [] : people?.results}/>
+            {foundError && !found ? <RetryError error={foundError} retryAction={() => void (isUsersSearch ? refetchUsers() : refetchPeople())}/> :
+                isUsersSearch ?
+                <UsersResults t={t} users={users?.results}/> :
+                <PeopleResults t={t} people={people?.results}/>
             }
             </div>
         </Pagination>}
         {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={hasMoreMedias} loading={isFetchingNextPage && !filterEmpty} onLoadMore={loadMore}
                 loader={viewType === "grid" && debouncedSearch !== SEARCH_FRIENDS ? <MediasGrid className="mt-4 xl:mt-6"/> : <LoadingText/>}>
             <div ref={resultsRef} data-search-results>
-                <div key={viewType} data-view={viewName}><Results t={t} medias={isError ? [] : medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/></div>
+                {/* the medias already loaded stay when the next section fails */}
+                {(medias || !mediasError) && <div key={viewType} data-view={viewName}><Results t={t} medias={medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/></div>}
+                {mediasError && !isFetchingNextPage && <RetryError error={mediasError} retryAction={() => isFetchNextPageError ? loadMore() : void refetchMedias()}/>}
             </div>
         </InfiniteScroll>}
     </>);

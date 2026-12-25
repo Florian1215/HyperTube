@@ -170,7 +170,7 @@ function AccountSection() {
     const handleDeleteAccount = () => {
         if (!user)
             return;
-        openModal({type: "delete-confirmation", deleteObjId: user.id, deleteFunc: async () => {
+        openModal({type: "delete-confirmation", deleteObjId: user.id, deleteMessage: tProfile("deleteAccountWarning"), deleteFunc: async () => {
             await deleteUser(locale, user.id);
             logout();
         }});

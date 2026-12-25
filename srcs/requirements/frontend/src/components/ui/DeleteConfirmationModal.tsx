@@ -16,6 +16,7 @@ export default function DeleteConfirmationModal() {
         return null;
 
     return (<ModalLayout onCloseAction={closeModal} title={t("title")}>
+        {activeModal.deleteMessage && <p className="max-w-80 mb-6">{activeModal.deleteMessage}</p>}
         <div className="flex gap-2 w-full">
             <Button className="w-full" onClick={async () => {
                 if (activeModal.deleteFunc && activeModal.deleteObjId)

@@ -1,7 +1,6 @@
 import React, {Dispatch, ReactNode, SetStateAction, useEffect, useState} from "react";
 import useModal from "@/contexts/ModalContext";
 import {iGenre} from "@/types/genre";
-import useResponsiveSize from "@/hooks/useResponsiveSize";
 import {useTranslations} from "next-intl";
 import FilterTag from "@/components/ui/FilterTag";
 import IconButton from "@/components/ui/Button/IconButton";
@@ -39,7 +38,6 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
     const [localGenres, setLocalGenres] = useState<iGenre[]>(genre === undefined ? [] : [genre])
     const filterGenre = apiFilter?.genres ?? localGenres;
     const setFilterGenre = apiFilter?.setGenres ?? setLocalGenres;
-    const size = useResponsiveSize();
     const t = useTranslations("search");
 
     const sortOptions: {type: tSort, label: string}[] = [
@@ -61,7 +59,7 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
         if (sort.type && sort.side)
             sortedMedias.reverse();
 
-        if (filterGenre.length > 0 && size === "xl")
+        if (filterGenre.length > 0)
             sortedMedias = sortedMedias.filter(m => {
                 for (let i = 0; i < filterGenre.length; i++) {
                     if (m.genres && !m.genres.includes(filterGenre[i].id))
@@ -73,7 +71,7 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
 
 
     // the genres are filtered on the loaded pages only: the search stops loading more when none match
-    const filterEmpty = !apiFilter && filterGenre.length > 0 && size === "xl" && !!sortedMedias && sortedMedias.length === 0;
+    const filterEmpty = !apiFilter && filterGenre.length > 0 && !!sortedMedias && sortedMedias.length === 0;
     useEffect(() => {
         onFilterEmptyChange?.(filterEmpty);
     }, [filterEmpty, onFilterEmptyChange]);
@@ -101,6 +99,8 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
     const classNames = ["sm:pl-3", "", "*:hidden lg:*:flex", "*:hidden sm:*:flex"]
 
     return (<div>
+        {/* the column of the genres is hidden on the small screens: the active filter stays visible, and can be removed */}
+        {!apiFilter && filterGenre.length > 0 && <div className="lg:hidden mb-3"><SelectedGenre genres={filterGenre} deleteGenre={deleteGenre} openGenreModal={openGenreModal}/></div>}
         <table className="table-fixed w-full overflow-hidden">
             <colgroup>
                 <col className="w-30 sm:w-55 xl:w-80" />

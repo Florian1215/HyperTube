@@ -43,8 +43,15 @@ export default function LoadError({error, translation, retryAction}: {error: Err
         </button>);
     if (status === 404)
         return (<SmallText>{tError("notFound" + translation)}</SmallText>);
+    return (<RetryError error={error} retryAction={retryAction}/>);
+}
+
+/** An error that can be temporary, with a button to load the content again. */
+export function RetryError({error, retryAction}: {error: Error, retryAction: () => void}) {
+    const tError = useTranslations("notifications.error");
+
     return (<div role="alert" className="flex flex-col items-center gap-2 px-4 py-10">
-        <SmallText>{tError(status === undefined ? "network" : "unknown")}</SmallText>
+        <SmallText>{tError(error instanceof ApiError ? "unknown" : "network")}</SmallText>
         <TextButton className="hover:text-accent" onClick={retryAction}>{tError("retry")}</TextButton>
     </div>);
 }

@@ -15,6 +15,8 @@ export interface ModalState {
     filterGenre?: [filterGenre: iGenre[], handleFilterGenre: (newGenres: iGenre[]) => void];
     setFilterGenre?: Dispatch<SetStateAction<iGenre[]>>
     deleteObjId?: number | string
+    // under the title, to warn about what will be lost
+    deleteMessage?: string
     deleteFunc?: (objId: number | string) => Promise<void>;
     token?: string
     torrents?: iTorrent[]

@@ -248,6 +248,7 @@
     },
     "remove": "Supprimer",
     "deleteAccount": "Supprimer le compte",
+    "deleteAccountWarning": "Êtes-vous sûr de vouloir supprimer votre compte ? Cette action est irréversible.",
     "uploadPicture": "Changer la photo",
     "follow": "Suivre",
     "unfollow": "Ne plus suivre",

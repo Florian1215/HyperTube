@@ -22,6 +22,7 @@ import {getMediaPath} from "@/utils/clickedMedia";
 import formatURL from "@/utils/formatURL";
 import {TitleMedia} from "@/components/Title";
 import PageMeta from "@/components/PageMeta";
+import {RetryError} from "@/components/LoadError";
 
 const LOGO_HEIGHTS = {xs: 100, md: 200, lg: 250, xl: 300};
 /** The same heights, for the server that doesn't know the size of the screen. */
@@ -45,8 +46,8 @@ export default function HomePage() {
     const {data: continueWatchingData, isLoading: continueLoading} = useContinueWatching(user?.id);
     const {data: comingSoon} = useComingSoon(user?.id);
     const locale = useLocale();
-    const {data: movies, isLoading: moviesLoading} = useItems("movies");
-    const {data: series, isLoading: seriesLoading} = useItems("series");
+    const {data: movies, isLoading: moviesLoading, error: moviesError, refetch: refetchMovies} = useItems("movies");
+    const {data: series, isLoading: seriesLoading, error: seriesError, refetch: refetchSeries} = useItems("series");
     const shuffledPopular = useMemo(() => {
         const popular = [
             ...filterAlreadyWatch(movies?.results),
@@ -97,6 +98,11 @@ export default function HomePage() {
         </div>
 
         <div className={`flex flex-col ${GAP} ${PAGE_PX}`}>
+            {/* without the popular medias, the page would be empty and say nothing about the error */}
+            {moviesError && seriesError && !movies && !series && <RetryError error={moviesError} retryAction={() => {
+                void refetchMovies();
+                void refetchSeries();
+            }}/>}
             {(activities.length > 0 || activityLoading && !!user?.following_count) && <Section title={t("friendsActivity")} href={`/search?type=${activities[0]?.type ?? "movies"}&q=${encodeURIComponent(SEARCH_FRIENDS)}`}>
                 <div className={`flex ${GAP} overflow-x-auto scrollbar-hide p-3 -m-3`}>
                     {activityLoading && [...Array(4)].map((_, i) => <div key={i} className="shrink-0 w-[78vw] sm:w-80 xl:w-96 aspect-3/2 overflow-hidden border rounded-media"><div className="custom-loading"/></div>)}
