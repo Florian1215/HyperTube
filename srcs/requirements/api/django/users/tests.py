@@ -18,7 +18,8 @@ from rest_framework.test import APIClient
 from config.exceptions import ServiceUnavailable
 from medias.models import Genre, Media
 from series.models import Episode, Season
-from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, sync_feed
+from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, sync_feed, \
+    sync_watchlist
 from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
 from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export
@@ -596,6 +597,51 @@ class LetterboxdTests(TestCase):
         self.import_export()
         self.assertEqual(self.differences(), ([], [348]))
         self.import_export(files=('diary',))
+        self.assertEqual(self.differences(), ([], [348]))
+
+    def sync_watchlist(self, *pages):
+        """The numbers of the pages read."""
+        def get(url, **_):
+            return Mock(text=pages[int(url.split('/')[-2]) - 1])
+
+        self.account.refresh_from_db()
+        with patch('users.letterboxd.requests.get', side_effect=get) as request:
+            sync_watchlist(self.account)
+        return [call.args[0].split('/user/')[-1] for call in request.call_args_list]
+
+    def test_film_added_to_the_watchlist_of_letterboxd(self):
+        alien = '<div data-item-name="Alien (1979)" data-item-slug="alien">'
+        UserWatchlist.objects.create(user=self.user, media=create_movie(348, 'Alien', '1979'))
+        # nothing is known of the watchlist before an import
+        self.assertEqual(self.sync_watchlist(), [])
+        self.import_export()
+        self.assertEqual(self.differences(), ([], [348]))
+        # another film with the same title
+        self.assertEqual(len(self.sync_watchlist('<div data-item-name="Alien (2003)">')), 1)
+        self.assertEqual(self.differences(), ([], [348]))
+        self.assertEqual(len(self.sync_watchlist(alien)), 1)
+        self.assertEqual(self.differences(), ([], []))
+        # nothing missing: nothing read
+        self.assertEqual(self.sync_watchlist(), [])
+
+    def test_films_added_on_several_pages_with_their_english_title(self):
+        UserWatchlist.objects.create(user=self.user, media=create_movie(348, 'Alien', '1979'))
+        amelie = create_movie(194, "Le Fabuleux Destin d'Amélie Poulain", '2001')
+        amelie.languages.all().delete()
+        UserWatchlist.objects.create(user=self.user, media=amelie)
+        self.import_export()
+        with patch('medias.fetch.TMDBService') as tmdb:
+            tmdb.return_value.get_media.return_value = {'title': "Amélie & Co", 'overview': ''}
+            self.assertEqual(len(self.sync_watchlist('<div data-item-name="Alien (1979)">', '<div data-item-name="Am&eacute;lie &amp; Co (2001)">')), 2)
+        self.assertEqual(self.differences(), ([], []))
+
+    def test_watchlist_of_letterboxd_not_read(self):
+        UserWatchlist.objects.create(user=self.user, media=create_movie(348, 'Alien', '1979'))
+        self.import_export()
+        self.account.refresh_from_db()
+        with patch('users.letterboxd.requests.get', side_effect=requests.ConnectionError):
+            self.sync([])
+        self.assertIsNotNone(self.account.synced_at)
         self.assertEqual(self.differences(), ([], [348]))
 
     def import_as_watched(self, media):

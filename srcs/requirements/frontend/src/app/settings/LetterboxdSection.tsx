@@ -9,7 +9,7 @@ import Button from "@/components/ui/Button/Button";
 import TextButton from "@/components/ui/Button/TextButton";
 import SmallText from "@/components/ui/SmallText";
 import Input from "@/components/ui/Input";
-import {LetterboxdIcon, UpRightArrowIcon, WarningIcon} from "@/components/Icons";
+import {LetterboxdIcon, WarningIcon} from "@/components/Icons";
 import {iUser} from "@/types/user";
 import LetterboxdDifferencesModal from "@/app/settings/LetterboxdDifferencesModal";
 import LetterboxdMatchModal from "@/app/settings/LetterboxdMatchModal";
@@ -196,7 +196,6 @@ function PopupLink({children, onClick}: {children: string, onClick: () => void})
     return (<button type="button" className="flex items-center gap-2 mt-2 text-sm font-semibold hover:text-accent" onClick={onClick}>
         <WarningIcon/>
         {children}
-        <UpRightArrowIcon size={11} color="current"/>
     </button>);
 }
 

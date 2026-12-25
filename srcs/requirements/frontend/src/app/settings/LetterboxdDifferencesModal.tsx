@@ -12,6 +12,9 @@ import {iUser} from "@/types/user";
 import {Backdrop, LIST_CLASS} from "@/app/settings/LetterboxdFilm";
 import {getLetterboxdFilmUrl, iLetterboxdDifferences, iLetterboxdFilm, LETTERBOXD_DIFFERENCES_KEY, removeLetterboxdDifference, tLetterboxdDifference} from "@/services/letterboxd.service";
 
+// the one of the animation of BookmarkIcon
+const EMPTY_ICON_DURATION = 300;
+
 /** The movies watched or in the watchlist here, but not on Letterboxd, with a link that opens their page there.
  * Their icon removes them from HyperTube. */
 export default function LetterboxdDifferencesModal({user, differences, closeAction}: {user: iUser, differences: iLetterboxdDifferences, closeAction: () => void}) {
@@ -31,7 +34,8 @@ export default function LetterboxdDifferencesModal({user, differences, closeActi
 
         setRemoving((prev) => [...prev, key]);
         const removed = await execute(async (locale) => {
-            await removeLetterboxdDifference(locale, film.id, type);
+            // the icon empties before the film leaves the list
+            await Promise.all([removeLetterboxdDifference(locale, film.id, type), new Promise((resolve) => setTimeout(resolve, EMPTY_ICON_DURATION))]);
             return true;
         });
         if (removed) {
@@ -57,7 +61,7 @@ export default function LetterboxdDifferencesModal({user, differences, closeActi
                         </div>
                         <IconButton color="gray" hoverColor="red" disabled={removing.includes(`${type}-${film.id}`)} onClick={() => void remove(film, type)}
                                     title={type === "watchlist" ? tMedia("removeFromWatchlist") : film.watched_at ? tMedia("deleteLog", {type: "movie"}) : tMedia("setAsNotWatched")}>
-                            {type === "watchlist" ? <BookmarkIcon size={18} color="current"/> : <EyeIcon size={18} color="current"/>}
+                            {type === "watchlist" ? <BookmarkIcon size={18} color="current" filled={!removing.includes(`${type}-${film.id}`)}/> : <EyeIcon size={18} color="current"/>}
                         </IconButton>
                         <a href={getLetterboxdFilmUrl(film.id)} target="_blank" rel="noopener noreferrer"
                            className="flex items-center gap-1 sm:gap-2 col-span-2 sm:col-span-1 w-fit sm:w-full max-w-full text-[0.6875rem] sm:text-sm font-semibold hover:text-accent">

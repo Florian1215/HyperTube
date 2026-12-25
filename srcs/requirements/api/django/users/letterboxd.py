@@ -1,11 +1,13 @@
 """Letterboxd: its API is closed to personal projects, so the data comes from what each member can share.
 
 - the public RSS feed of a member: their last logs with their TMDB id, read every 15 minutes
+- their public watchlist, read at the same time but only when a film of HyperTube is missing there: it isn't in the feed
 - the files exported from their settings: the whole diary, the films watched without a date and the watchlist
 
 A log is never imported next to the same view on HyperTube: both are linked (letterboxd_date), see match_views().
 """
 import csv
+import html
 import io
 import logging
 import re
@@ -30,7 +32,7 @@ from config.cache import is_released
 from config.errors import LETTERBOXD_FILE_INVALID, LETTERBOXD_FILE_TOO_LARGE, LETTERBOXD_USER_NOT_FOUND, MEDIA_NOT_FOUND
 from config.exceptions import ServiceUnavailable, external_service
 from config.tmdb_media import format_tmdb_image
-from medias.fetch import fetch_new_media
+from medias.fetch import fetch_new_media, get_or_fetch_media_lang
 from medias.models import Media
 from medias.progress import get_serie_progress
 from medias.services.tmdb import TMDBService
@@ -52,6 +54,8 @@ FILES = ('diary', 'watched', 'watchlist')
 IGNORED_DIRS = {'deleted', 'orphaned', '__macosx'}
 
 NAMESPACES = {'letterboxd': 'https://letterboxd.com', 'tmdb': 'https://themoviedb.org'}
+# the films of a page of the watchlist: 'Fight Club (1999)'
+WATCHLIST_FILM = re.compile(r'data-item-name="([^"]+) \((\d{4})\)"')
 MATCH_LIFETIME = 30 * 24 * 3600
 # one request for each
 MAX_TITLES_READ = 3
@@ -133,6 +137,48 @@ def sync_feed(account, language='en'):
     account.seen_ids = [log.id for _, log in feed if log.id not in waiting]
     account.synced_at = timezone.now()
     account.save(update_fields=['seen_ids', 'synced_at', 'updated_at'])
+    sync_watchlist(account)
+
+
+def fetch_watchlist_page(username, page):
+    """[(name, year)], the last films added first."""
+    response = requests.get(f'{settings.LETTERBOXD_URL}/{username}/watchlist/page/{page}/', timeout=15)
+    response.raise_for_status()
+    return [(html.unescape(name), int(year)) for name, year in WATCHLIST_FILM.findall(response.text)]
+
+
+def is_in_films(media, films):
+    """The year can change by one from a site to the other."""
+    names = {normalize(name) for name, year in films if media.year.isdigit() and abs(int(media.year) - year) <= 1}
+    if not names:
+        return False
+    if names & {normalize(title) for title in (media.original_title, *(language.title for language in media.languages.all()))}:
+        return True
+    try:
+        # the titles of Letterboxd are in English
+        return normalize(get_or_fetch_media_lang(media, 'en').title) in names
+    except APIException:
+        return False
+
+
+def sync_watchlist(account):
+    """The films added to the watchlist of Letterboxd since the import aren't missing there anymore.
+    Letterboxd blocks the programs that read many pages: the next one is only read when films were found on this one."""
+    missing, page = get_differences(account)[1], 1
+    while missing:
+        try:
+            films = fetch_watchlist_page(account.username, page)
+        except requests.RequestException as exc:
+            # private, or blocked for now: tried again at the next sync
+            logger.warning('Letterboxd watchlist of %s not read: %s', account.user, exc)
+            return
+        found = [media for media in missing if is_in_films(media, films)]
+        if not found:
+            return
+        for media in found:
+            save_film(account, media, in_watchlist=True)
+        missing = [media for media in missing if media not in found]
+        page += 1
 
 
 # ---------------------------------------------------- EXPORTED FILES --------------------------------------------------
