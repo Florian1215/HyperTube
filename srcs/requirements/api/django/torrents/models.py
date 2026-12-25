@@ -1,3 +1,4 @@
+import re
 import shutil
 
 from django.conf import settings
@@ -8,6 +9,10 @@ from django.utils import timezone
 
 from config.cache import is_released
 from medias.models import Media
+
+
+# the episode of a pack, at the end of the id of its stream (Torrent.get_stream_id)
+STREAM_EPISODE_RE = re.compile(r'/(?:s(\d+))?e(\d+)$')
 
 
 class FileDeletionError(Exception):
@@ -96,6 +101,13 @@ class DownloadMedia(models.Model):
 
     def __str__(self):
         return self.torrent.title
+
+    def get_episode_numbers(self):
+        """The (season, episode) of the stream, (None, None) for a movie."""
+        match = STREAM_EPISODE_RE.search(self.id)
+        if match is None:
+            return self.torrent.season_number, self.torrent.episode_number
+        return int(match.group(1)) if match.group(1) else self.torrent.season_number, int(match.group(2))
 
     def compute_size(self):
         stream_dir = settings.STREAM_DIR / self.id

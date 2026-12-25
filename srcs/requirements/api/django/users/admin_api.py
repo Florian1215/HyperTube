@@ -19,13 +19,11 @@ from config.exceptions import external_service
 from medias.models import Media
 from medias.services.tmdb import TMDBService
 from torrents.imports import import_torrent
-from torrents.models import DownloadMedia, FileDeletionError, StreamSubtitle, TorrentRequest
+from torrents.models import STREAM_EPISODE_RE, DownloadMedia, FileDeletionError, StreamSubtitle, TorrentRequest
 from torrents.subtitles import convert_to_vtt, get_subtitles
 from users.models import User, UserHistory
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
-
-STREAM_EPISODE_RE = re.compile(r'/(?:s(\d+))?e(\d+)$')
 
 
 def media_title(media, lang):

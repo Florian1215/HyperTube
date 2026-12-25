@@ -2,20 +2,29 @@ import logging
 import shutil
 from datetime import timedelta
 
+from django.db import transaction
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from config.errors import NOT_ENOUGH_DISK_SPACE
 from config.exceptions import InsufficientStorage
 from config.notify import notify
 from config.settings import DATA_DIR
+from medias.progress import get_serie_progress
 from torrents.models import DownloadMedia, FileDeletionError
+from users.models import UserHistory
 
 logger = logging.getLogger(__name__)
 
 GB = 1024 ** 3
 SIZE_FACTOR = 2
 FREE_MARGIN = 5 * GB
+# always free before a download, whatever its size, and after the check of the night
+MIN_FREE_SPACE = 15 * GB
 WATCHING_DELAY = timedelta(hours=4)
+
+# the order of the deletions
+WATCHED_SERIE, WATCHED_EPISODE, WATCHED_MOVIE, NOT_WATCHED = range(4)
 
 
 def get_download_size(torrent, episode_number=None):
@@ -36,23 +45,68 @@ def get_free_space():
     return shutil.disk_usage(DATA_DIR).free
 
 
-def ensure_disk_space(torrent, episode_number=None):
-    needed = get_download_size(torrent, episode_number) * SIZE_FACTOR + FREE_MARGIN
+def get_deletion_priority(download):
+    """What is deleted first: the watched episodes (the ones of a series watched to its end before the others),
+    then the watched movies, then what isn't watched yet or only partially."""
+    media = download.torrent.media
+    # the day before: a view linked to a Letterboxd log is saved at noon, maybe before the download of the same evening
+    since = download.created_at - timedelta(days=1)
+    # an older view says nothing about this download: it was started to watch the media again
+    views = UserHistory.objects.annotate(seen_at=Coalesce('watched_at', 'updated_at')).filter(media=media, seen_at__gte=since)
+    if media.type == 'series':
+        season_number, episode_number = download.get_episode_numbers()
+        views = views.filter(episode__season__season_number=season_number, episode__episode_number=episode_number)
+    watched = views.filter(complete=True)
+    if download.requested_by_id is not None:
+        watched = watched.filter(user=download.requested_by_id)
+    watchers = [view.user for view in watched.select_related('user')]
+    if not watchers or views.filter(complete=False, progress__gt=0).exists():
+        return NOT_WATCHED
+    if media.type != 'series':
+        return WATCHED_MOVIE
+    if any(get_serie_progress(media, user)['complete'] for user in watchers):
+        return WATCHED_SERIE
+    return WATCHED_EPISODE
+
+
+def make_room(needed):
+    """Deletes downloads until this space is free: False when it's still not enough.
+    One whose files can't be deleted (permissions) is kept, and the next ones are tried."""
     if get_free_space() >= needed:
-        return
-    deletable = DownloadMedia.objects.filter(
+        return True
+    downloads = DownloadMedia.objects.filter(
         status='completed', last_watched_at__lt=timezone.now() - WATCHING_DELAY
-    ).order_by('last_watched_at')
-    for download in deletable:
+    ).select_related('torrent__media').defer('torrent__file')
+    errors = []
+    enough = False
+    for download in sorted(downloads, key=lambda d: (get_deletion_priority(d), d.last_watched_at)):
+        download_id = download.id
         try:
-            download.delete()
+            # a savepoint: a refused deletion doesn't break the transaction of the caller, if any
+            with transaction.atomic():
+                download.delete()
         except FileDeletionError as exc:
-            logger.error('Download %s: %s', download.id, exc)
-            notify('Files not deleted: making room', f'{download} ({download.id})\n{exc}')
+            logger.error('Download %s: %s', download_id, exc)
+            errors.append(f'{download} ({download_id})\n{exc}')
             continue
-        logger.warning('Download %s: deleted to make room', download.id)
+        logger.warning('Download %s: deleted to make room', download_id)
         if get_free_space() >= needed:
-            return
-    notify('Not enough disk space', f'{torrent.title} ({torrent.id})\n'
-           f'needed {needed / GB:.1f} GB, free {get_free_space() / GB:.1f} GB', throttle_key='disk-space', priority=5)
+            enough = True
+            break
+    if errors:
+        # a single alert: every download can have the same problem
+        notify('Files not deleted: making room', '\n\n'.join(errors), throttle_key='making-room')
+    return enough
+
+
+def ensure_disk_space(torrent, episode_number=None):
+    needed = max(MIN_FREE_SPACE, get_download_size(torrent, episode_number) * SIZE_FACTOR + FREE_MARGIN)
+    if make_room(needed):
+        return
+    notify_not_enough_space(f'{torrent.title} ({torrent.id})', needed)
     raise InsufficientStorage(NOT_ENOUGH_DISK_SPACE)
+
+
+def notify_not_enough_space(reason, needed):
+    notify('Not enough disk space', f'{reason}\nneeded {needed / GB:.1f} GB, free {get_free_space() / GB:.1f} GB',
+           throttle_key='disk-space', priority=5)

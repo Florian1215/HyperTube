@@ -26,10 +26,17 @@ C411_BASE_URL = 'https://c411.org/api'
 C411_API_KEY = environ['C411_API_KEY']
 CELERY_BROKER_URL = environ.get('CELERY_BROKER_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = environ.get('CELERY_RESULT_BACKEND', 'redis://localhost:6379/1')
+# the hours below are the ones of the host, whose cron fixes the permissions of the medias at 2:00
+CELERY_TIMEZONE = environ.get('TZ', 'Europe/Paris')
 CELERY_BEAT_SCHEDULE = {
     'delete-expired-downloads': {
         'task': 'torrents.tasks.delete_expired_downloads',
-        'schedule': crontab(hour=4, minute=0),
+        'schedule': crontab(hour=3, minute=0),
+    },
+    # after the expired ones: nothing else is deleted when they were enough
+    'free-disk-space': {
+        'task': 'torrents.tasks.free_disk_space',
+        'schedule': crontab(hour=3, minute=15),
     },
     'check-requested-torrents': {
         'task': 'torrents.tasks.check_requested_torrents',

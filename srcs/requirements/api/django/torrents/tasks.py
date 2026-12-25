@@ -18,7 +18,7 @@ from config.settings import DOWNLOAD_RETENTION, STREAM_DIR, TORRENT_DIR, TRANSCO
 from torrents.fetch import fetch_torrents, get_or_fetch_torrent
 from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentReplacement, TorrentRequest
 from torrents.selection import get_best_torrent
-from torrents.storage import ensure_disk_space
+from torrents.storage import MIN_FREE_SPACE, ensure_disk_space, make_room, notify_not_enough_space
 
 
 def set_status(torrent, stream_id, status, error=None):
@@ -399,6 +399,13 @@ def delete_expired_downloads():
             notify('Files not deleted: expired download', f'{download} ({download.id})\n{exc}')
             continue
         print(f'Download {download.id}: expired, deleted', flush=True)
+
+
+@shared_task
+def free_disk_space():
+    """Every night, once the permissions of the files are fixed by the cron of the host: the next download starts right away."""
+    if not make_room(MIN_FREE_SPACE):
+        notify_not_enough_space('Check of the night', MIN_FREE_SPACE)
 
 
 def is_usable(torrent):
