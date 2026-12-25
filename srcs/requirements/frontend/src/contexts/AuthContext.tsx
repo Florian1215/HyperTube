@@ -45,17 +45,24 @@ export function AuthProvider({children}: {children: ReactNode}) {
                 return;
             }
 
+            let data: iUser | undefined;
             try {
-                const data = await getUser(locale, 'me')
-                if (!cancelled)
-                    setUser(data);
+                data = await getUser(locale, 'me');
             } catch (error) {
-                // the API can't be reached: the session may still be valid, it's checked again later
-                if (!cancelled && !(error instanceof ApiError && error.status < 500 && error.status !== 429))
-                    timeout = setTimeout(restoreSession, RESTORE_RETRY_DELAY);
-            } finally {
-                setLoading(false);
+                // the API can't be reached: the session may still be valid, it's checked again later.
+                // Still loading: the pages that need an account would go back to the home page
+                if (!(error instanceof ApiError && error.status < 500 && error.status !== 429)) {
+                    if (!cancelled)
+                        timeout = setTimeout(restoreSession, RESTORE_RETRY_DELAY);
+                    return;
+                }
             }
+            // in development, the effect runs twice: the first answer is ignored, the loading isn't over
+            if (cancelled)
+                return;
+            if (data)
+                setUser(data);
+            setLoading(false);
         };
 
         void restoreSession();
