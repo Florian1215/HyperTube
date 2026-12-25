@@ -8,7 +8,9 @@ import requests
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.test import APIClient
@@ -894,3 +896,36 @@ class LibraryTests(TestCase):
         self.assertEqual(len(self.library()), 4)
         self.client.force_authenticate(User.objects.create_user('other', password='x'))
         self.assertEqual((self.library(), self.library('history')), ([], []))
+
+
+@override_settings(NTFY_TOPIC='')
+class AdminUsersTests(TestCase):
+    def test_counts(self):
+        admin = User.objects.create_superuser('admin', password='x')
+        friends = [User.objects.create_user(f'friend{i}') for i in range(3)]
+        fields = {'year': '2025', 'release_date': '2025-01-01', 'rating': 8, 'vote_count': 8, 'status': 'Released', 'original_language': 'en',
+                  'original_title': 'Media'}
+        movies = [Media.objects.create(type='movies', tmdb_id=i, **fields) for i in range(4)]
+        serie = Media.objects.create(type='series', tmdb_id=1, **fields)
+        season = serie.seasons.create(season_number=1, rating=8, release_date='2025-01-01')
+        episodes = [season.episodes.create(serie=serie, episode_number=n, episode_type='standard', runtime=50, rating=8) for n in (1, 2)]
+        for movie in movies[:3]:
+            UserHistory.objects.create(user=admin, media=movie, complete=True)
+        UserHistory.objects.create(user=admin, media=movies[3], progress=10)
+        for episode in episodes:
+            UserHistory.objects.create(user=admin, media=serie, episode=episode, complete=True)
+        for movie in movies:
+            admin.watchlist.create(media=movie)
+        for friend in friends:
+            admin.following.create(followed=friend)
+        admin.followers.create(follower=friends[0])
+        client = APIClient()
+        client.force_authenticate(admin)
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get('/api/v1/admin-panel/users/')
+        users = {user['username']: user for user in response.data['results']}
+        names = ('movies_watched', 'episodes_watched', 'watchlist_count', 'following_count', 'followers_count', 'downloads_count')
+        self.assertEqual([users['admin'][name] for name in names], [3, 2, 4, 3, 1, 0])
+        self.assertEqual([users['friend0'][name] for name in names], [0, 0, 0, 1, 1, 0])
+        # the lists joined together multiply each other: the page never loaded with a long history
+        self.assertFalse([q['sql'] for q in queries if 'JOIN "users_userwatchlist"' in q['sql']])

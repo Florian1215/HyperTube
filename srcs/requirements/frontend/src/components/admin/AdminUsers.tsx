@@ -5,6 +5,7 @@ import {getLetterboxdProfileUrl} from "@/services/letterboxd.service";
 import {iAdminUser} from "@/types/admin";
 import computeTotalPage from "@/utils/computeTotalPage";
 import formatRelativeDate from "@/utils/formatRelativeDate";
+import {RetryError} from "@/components/LoadError";
 import Pagination from "@/components/ui/Pagination";
 import {AdminCell, AdminRow, AdminTable, episodeCode, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
 
@@ -12,7 +13,10 @@ import {AdminCell, AdminRow, AdminTable, episodeCode, MediaThumbnail, UserCell} 
 export default function AdminUsers() {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");
-    const {data: users} = useAdminUsers(index);
+    const {data: users, error, refetch} = useAdminUsers(index);
+
+    if (error && !users)
+        return (<RetryError error={error} retryAction={() => void refetch()}/>);
 
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(users)} variableMT={true}>
         <AdminTable loading={!users} headers={[t("user"), t("joined"), t("watched"), t("social"), t("downloads"), t("lastActivity")]}>

@@ -6,6 +6,7 @@ import uuid
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils.translation import get_language_from_request
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -21,7 +22,7 @@ from medias.services.tmdb import TMDBService
 from torrents.imports import import_torrent
 from torrents.models import STREAM_EPISODE_RE, DownloadMedia, FileDeletionError, StreamSubtitle, TorrentRequest
 from torrents.subtitles import convert_to_vtt, get_subtitles
-from users.models import User, UserHistory
+from users.models import User, UserFollow, UserHistory, UserWatchlist
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
 
@@ -364,9 +365,11 @@ class AdminUserSerializer(UserSerializer):
         }
 
 
-def count(relation, **filters):
-    return Count(relation, filter=Q(**{f'{relation}__{key}': value for key, value in filters.items()}) if filters else None,
-                 distinct=True)
+def count(model, user_field, **filters):
+    """The rows of each user, counted apart: joined in a single query, the lists multiply each other,
+    millions of rows for a user with a long history."""
+    rows = model.objects.filter(**{user_field: OuterRef('pk')}, **filters).order_by().values(user_field)
+    return Coalesce(Subquery(rows.annotate(total=Count('pk')).values('total')), 0)
 
 
 class AdminUsersApiView(generics.ListAPIView):
@@ -378,12 +381,12 @@ class AdminUsersApiView(generics.ListAPIView):
         last_activity = UserHistory.objects.filter(user=OuterRef('pk')).order_by('-updated_at')
         search = self.request.query_params.get('search', '').strip()
         return User.objects.filter(username__icontains=search).annotate(
-            movies_watched=count('history', complete=True, episode__isnull=True),
-            episodes_watched=count('history', complete=True, episode__isnull=False),
-            watchlist_count=count('watchlist'),
-            following_count=count('following'),
-            followers_count=count('followers'),
-            downloads_count=count('downloads'),
+            movies_watched=count(UserHistory, 'user', complete=True, episode__isnull=True),
+            episodes_watched=count(UserHistory, 'user', complete=True, episode__isnull=False),
+            watchlist_count=count(UserWatchlist, 'user'),
+            following_count=count(UserFollow, 'follower'),
+            followers_count=count(UserFollow, 'followed'),
+            downloads_count=count(DownloadMedia, 'requested_by'),
             last_activity_id=Subquery(last_activity.values('id')[:1]),
             last_activity_at=Subquery(last_activity.values('updated_at')[:1]),
         ).order_by('-is_active', '-last_activity_at', '-created_at').select_related('letterboxd').prefetch_related('user_permissions', 'groups')
