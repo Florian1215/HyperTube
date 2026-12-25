@@ -45,8 +45,7 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
                     <MediaWatchProgress user={user} media={media}/>
                     <LoadingImage key={media.backdrop_url}
                         placeholderSrc={previousImage} className="size-full object-cover"
-                        width={600} height={400} src={media.backdrop_url} alt={t("posterAlt", {title: media.title})}
-                        loading="eager"
+                        width={320} height={214} src={media.backdrop_url} alt={t("posterAlt", {title: media.title})}
                     />
                     <WatchedOverlay key={getMediaPath(media)} complete={media.complete}/>
                 </Link>}

@@ -1,23 +1,18 @@
 import useAuth from "@/contexts/AuthContext";
-import useResponsiveSize from "@/hooks/useResponsiveSize";
 import {iMedia} from "@/types/media";
 import MediaCard from "@/components/MediaCard";
 import {GAP} from "@/utils/spacing";
 
+/** The cards displayed with a limit: 2 in one column, 4 in two, 3 in three. In CSS, to have the right height from the first display. */
+const LIMIT_CLASSES = ["", "", "max-md:hidden", "max-md:hidden xl:hidden"];
+
 export default function MediasGrid({mediaSets, setLimit, className, inHistory=false, showEpisode=false, showProgress=true, getLabel} : {mediaSets?: iMedia[], setLimit?: boolean, className?: string, inHistory?: boolean, showEpisode?: boolean, showProgress?: boolean, getLabel?: (media: iMedia) => string | undefined}) {
     const {user} = useAuth();
-    const size = useResponsiveSize();
-
-    let mediasCount = 4;
-    if (size === "xl")
-        mediasCount = 3;
-    else if (size === "xs")
-        mediasCount = 2;
+    const cards: (iMedia | undefined)[] = mediaSets ?? Array(LIMIT_CLASSES.length).fill(undefined);
+    const limited = setLimit || !mediaSets;
 
     return (<div className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 ${GAP} ${className ?? ""}`}>
-        {mediaSets ?
-            (setLimit ? mediaSets.slice(0, mediasCount) : mediaSets).map((media, i) => (<MediaCard key={i} media={media} user={user} inHistory={inHistory} showEpisode={showEpisode} showProgress={showProgress} label={getLabel?.(media)}/>)) :
-            [...Array(mediasCount)].map((_, i) => (<MediaCard key={i} user={user}/>))
-        }
+        {(limited ? cards.slice(0, LIMIT_CLASSES.length) : cards).map((media, i) =>
+            <MediaCard key={i} media={media} user={user} className={limited ? LIMIT_CLASSES[i] : ""} inHistory={inHistory} showEpisode={showEpisode} showProgress={showProgress} label={media && getLabel?.(media)}/>)}
     </div>);
 }

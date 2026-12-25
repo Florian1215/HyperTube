@@ -4,8 +4,7 @@ import React, {useEffect, useState} from "react";
 import {useParams} from "next/navigation";
 import {useTranslations} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
-import useHandleError from "@/hooks/useHandleError";
-import {ApiError} from "@/services/apiClient";
+import LoadError, {isPageError} from "@/components/LoadError";
 import {usePerson, usePersonMedias} from "@/services/people.service";
 import {iPerson, PERSON_DEPARTMENT_ROLES, PERSON_ROLES, tPersonRole} from "@/types/media";
 import computeTotalPage from "@/utils/computeTotalPage";
@@ -31,11 +30,9 @@ export default function Page() {
     const id = params.id as string;
     const {user} = useAuth();
     const t = useTranslations("people");
-    const {data: person, error} = usePerson(id);
+    const {data: person, error, refetch} = usePerson(id);
     const tMeta = useTranslations("meta");
     const meta = <PageMeta title={person?.name ?? tMeta("person")} description={person ? (person.biography || tMeta("personDescription", {name: person.name})) : undefined}/>;
-    const [errorNode, setErrorNode] = useState<React.ReactNode>(null);
-    const handleError = useHandleError();
     const [selectedRole, setSelectedRole] = useState<tPersonRole>();
     const [index, setIndex] = useState(1);
     const [counts, setCounts] = useState<Record<tPersonRole, number>>();
@@ -50,17 +47,8 @@ export default function Page() {
             setCounts(medias.counts);
     }, [medias]);
 
-    useEffect(() => {
-        if (error) {
-            const node = handleError(error as ApiError, "People");
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setErrorNode(node);
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [error]);
-
-    if (errorNode)
-        return (<>{meta}{errorNode}</>);
+    if (isPageError(error, person))
+        return (<>{meta}<LoadError error={error} translation="People" retryAction={() => void refetch()}/></>);
 
     const switchTab = (tab: number) => {
         setSelectedRole(roles[tab]);

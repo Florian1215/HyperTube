@@ -57,7 +57,7 @@ export function useItems(type: tSearch, search_title?: string, page?: number, en
 
     return useApiQuery(
         ["medias", type, debouncedQuery, page ?? 1],
-        (locale, signal) => apiClient<tListResponse<iMedia>>(itemsEndpoint(type, search_title ?? "", page ?? 1), locale, {signal}),
+        (locale, signal) => apiClient<tListResponse<iMedia>>(itemsEndpoint(type, debouncedQuery, page ?? 1), locale, {signal}),
         enabled
     );
 }
@@ -67,7 +67,7 @@ export function useInfiniteItems(type: tSearch, search_title?: string, enabled =
 
     return useApiInfiniteQuery(
         ["medias", type, debouncedQuery, "infinite"],
-        (locale, page, signal) => apiClient<tListResponse<iMedia>>(itemsEndpoint(type, search_title ?? "", page), locale, {signal}),
+        (locale, page, signal) => apiClient<tListResponse<iMedia>>(itemsEndpoint(type, debouncedQuery, page), locale, {signal}),
         enabled
     );
 }

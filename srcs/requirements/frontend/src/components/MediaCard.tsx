@@ -34,22 +34,21 @@ export default function MediaCard({media, user, className, showTitle=true, inHis
     };
 
     if (!media) {
-        return (<div className={containerClass}>
+        return (<div className={`${containerClass} ${className ?? ""}`}>
             <div className="custom-loading"/>
         </div>);
     }
 
     const episode = (inHistory || showEpisode) ? media.episode : undefined;
 
-    return (<Link href={formatURL(media, episode)} data-media={getMediaPath(media)} className={`block relative w-full aspect-10/7 group hover:z-10 ${className}`}
+    return (<Link href={formatURL(media, episode)} data-media={getMediaPath(media)} className={`block relative w-full aspect-10/7 group hover:z-10 ${className ?? ""}`}
                   onContextMenu={handleContextMenu}>
         {user && media && <MediaRightClick user={user} media={media} contextMenu={contextMenu} setContextMenu={setContextMenu}
             seasonNumber={episode?.season_number}
             episodeNumber={episode?.episode_number}/>}
         <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media" disabled={!!contextMenu}>
             <LoadingImage key={episode?.poster_url || media.backdrop_url} placeholderSrc={previousImage} className="size-full object-cover transition-transform duration-200"
-                   width={1000} height={1000} src={episode?.poster_url || media.backdrop_url} alt={t("posterAlt", {title: media.title})} loading="eager"
-            />
+                   width={400} height={280} src={episode?.poster_url || media.backdrop_url} alt={t("posterAlt", {title: media.title})}/>
             {showProgress && <MediaWatchProgress user={user} media={media} />}
             <div className="absolute inset-0 p-4 flex items-end">
                 <div className="custom-noise" />

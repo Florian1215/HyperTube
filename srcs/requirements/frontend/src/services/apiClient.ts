@@ -8,7 +8,13 @@ export function getApiFileUrl(path: string) {
     return /^(https?:)?\/\//.test(path) || path.startsWith("/") ? path : `${API_URL}${path}`;
 }
 
-export default async function apiClient<T>(endpoint: string, locale?: string, options?: ApiOptions): Promise<T> {
+/** The refresh token itself is refused. Any other failure (network, API down, too many requests) says nothing about the session. */
+function isSessionOver(error: unknown) {
+    return error instanceof ApiError ? error.status === 400 || error.status === 401 : localStorage.getItem("refresh") === null;
+}
+
+/** retried: the request was already sent again after a refresh, it's not done twice. */
+export default async function apiClient<T>(endpoint: string, locale?: string, options?: ApiOptions, retried = false): Promise<T> {
     const token = localStorage.getItem("access");
     if (!locale)
         locale = "en";
@@ -31,19 +37,19 @@ export default async function apiClient<T>(endpoint: string, locale?: string, op
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-        if (data?.code === "token_not_valid" && endpoint !== 'auth/refresh/') {
+        if (data?.code === "token_not_valid" && endpoint !== 'auth/refresh/' && !retried) {
             try {
                 await refreshAccessToken(locale);
             } catch (error) {
-                if (!(error instanceof ApiError) && localStorage.getItem("refresh"))
-                    throw new ApiError(response.status, data);
+                if (!isSessionOver(error))
+                    throw error;
                 const notify = localStorage.getItem("access") !== null;
                 localStorage.removeItem("access");
                 localStorage.removeItem("refresh");
                 if (notify)
                     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
             }
-            return apiClient<T>(endpoint, locale, options);
+            return apiClient<T>(endpoint, locale, options, true);
         }
         throw new ApiError(response.status, data);
     } else

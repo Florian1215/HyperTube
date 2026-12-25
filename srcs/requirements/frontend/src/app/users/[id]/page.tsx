@@ -1,14 +1,13 @@
 "use client";
 
-import React, {useEffect, useState} from "react";
+import React, {useState} from "react";
 import {PAGE_PX} from "@/utils/spacing";
-import useHandleError from "@/hooks/useHandleError";
+import LoadError, {isPageError} from "@/components/LoadError";
 import {useUser, useUserHistory, useUserWatchlist} from "@/services/users.service";
 import {useProfileComments} from "@/services/comments.service";
 import {useParams, useSearchParams} from "next/navigation";
 import {useLocale, useTranslations} from "next-intl";
 import {usePathname, useRouter} from "@/i18n/navigation";
-import {ApiError} from "@/services/apiClient";
 import {tTab} from "@/types/utils";
 import useAuth from "@/contexts/AuthContext";
 import {TabMovies, TabSeries, TabWatchlist} from "@/app/users/[id]/TabMedia";
@@ -31,16 +30,14 @@ export default function Page() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
-    const [errorNode, setErrorNode] = useState<React.ReactNode>(null);
     const [activeTab, setActiveTab] = useState<number>(Math.max(tabs.findIndex((tab) => tab.name === searchParams.get("tab")), 0));
-    const handleError = useHandleError();
     const t = useTranslations("profile.tabs");
     const tProfile = useTranslations("profile");
     const tMeta = useTranslations("meta");
     const locale = useLocale();
     const {user: authUser, loading} = useAuth();
     const {openModal} = useModal();
-    const {data: user, error} = useUser(userId, !loading, authUser?.id);
+    const {data: user, error, refetch} = useUser(userId, !loading, authUser?.id);
     const meta = <PageMeta title={user?.username ?? tMeta("user")} description={user ? tMeta("userDescription", {username: user.username}) : undefined}/>;
     const {data: movies} = useUserHistory(user?.id, "movies");
     const {data: series} = useUserHistory(user?.id, "series");
@@ -48,16 +45,8 @@ export default function Page() {
     const {data: comments} = useProfileComments(user?.id, 1);
     const counts: Record<string, number | undefined> = {movies: movies?.count, series: series?.count, watchlist: watchlist?.count, comments: comments?.count};
 
-    useEffect(() => {
-        if (error) {
-            const node = handleError(error as ApiError, "User");
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setErrorNode(node);
-        }
-    }, [error, handleError]);
-
-    if (errorNode)
-        return (<>{meta}{errorNode}</>);
+    if (isPageError(error, user))
+        return (<>{meta}<LoadError error={error} translation="User" retryAction={() => void refetch()}/></>);
     if (!user)
         return (<>{meta}<UserPageLoading isSelf={String(authUser?.id) === userId} tabNames={tabs.map((tab) => t(tab.name))} activeTab={activeTab}/></>);
 

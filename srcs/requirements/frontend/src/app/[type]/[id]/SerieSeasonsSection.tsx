@@ -58,7 +58,7 @@ export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEp
             <div>
                 <div className={`relative border ${POSTER_HEIGHT} rounded-media overflow-hidden`} onContextMenu={handleContextMenu}>
                     {user && <MediaRightClick user={user} media={serie} progress={season} seasonNumber={season.season_number} contextMenu={contextMenu} setContextMenu={setContextMenu}/>}
-                    <LoadingImage key={season.poster_url} width={2000} height={200} className="size-full object-cover" src={season.poster_url} alt={t("altSeason", {season: season.season_number, title: serie.title})}/>
+                    <LoadingImage key={season.poster_url} width={672} height={200} className="size-full object-cover" src={season.poster_url} alt={t("altSeason", {season: season.season_number, title: serie.title})}/>
                     <MediaWatchProgress user={user} media={season}/>
                     <div className="custom-noise"/>
                     <WatchedOverlay key={season.id} complete={season.complete}/>
@@ -112,7 +112,7 @@ function Episode({order, episode, serie, seasonNumber, user, altPoster, showDate
     };
 
     return (<MediaRow mediaKey={getEpisodeKey(serie.id, seasonNumber, episode.episode_number)} order={order} number={episode.episode_number} title={episode.name} overview={episode.overview} image={episode.poster_url} alt={altPoster}
-                      subtitle={t("minutes", {runtime: episode.runtime}) + (showDate ? ` - ${formattedReleaseDate}` : "")}
+                      subtitle={t("minutes", {runtime: episode.runtime}) + (showDate && formattedReleaseDate ? ` - ${formattedReleaseDate}` : "")}
                       progress={episode} user={user} isSelected={episode.episode_number === watchedEpisode.episode && seasonNumber === watchedEpisode.season}
                       onClick={() => handleClick(currentEpisode)} onContextMenu={handleContextMenu}
                       menu={user && <MediaRightClick user={user} media={serie} progress={episode} seasonNumber={seasonNumber} episodeNumber={episode.episode_number} contextMenu={contextMenu} setContextMenu={setContextMenu}/>}/>);

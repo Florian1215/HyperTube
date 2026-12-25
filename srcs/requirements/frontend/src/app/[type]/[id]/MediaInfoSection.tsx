@@ -29,7 +29,7 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
         if (media && "runtime" in media) {
             const hours = Math.floor(media.runtime / 60);
             const minutes = media.runtime % 60;
-            return (`${hours}h${minutes > 10 ? "" : "0"}${minutes}`);
+            return (`${hours}h${String(minutes).padStart(2, "0")}`);
         }
         return "0h";
     }

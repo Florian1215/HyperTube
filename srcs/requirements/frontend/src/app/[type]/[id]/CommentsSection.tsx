@@ -71,7 +71,12 @@ function NewComment({user, media}: {user: iUser, media: iMedia}) {
             setComment(e.target.value);
     }
 
+    const [sending, setSending] = useState(false);
+
     const handlePostComment = () => {
+        if (sending)
+            return;
+        setSending(true);
         const makePostRequest = async () => {
             return await execute((locale) => postComment(locale, media.type, media.id, comment.trim()));
         };
@@ -81,9 +86,10 @@ function NewComment({user, media}: {user: iUser, media: iMedia}) {
                 data.user = user;
                 const newComment = data as iCommentDetails;
                 addCommentCache(queryClient, newComment, media, newComment.user.id);
+                // the text is kept when it couldn't be sent
+                reset();
             }
-            reset();
-        })
+        }).finally(() => setSending(false));
     }
 
     return (<div className="flex flex-col items-center w-full gap-2">
@@ -101,7 +107,7 @@ function NewComment({user, media}: {user: iUser, media: iMedia}) {
                   onChange={handleComment} value={comment}>
         </textarea>
         {errors["content"] && <span className="text-red text-xs">{errors["content"]}</span>}
-        {expendComment && <Button onClick={handlePostComment} disabled={comment.trim().length <= 0} className="w-full">{t("publishComment")}</Button>}
+        {expendComment && <Button onClick={handlePostComment} disabled={sending || comment.trim().length <= 0} className="w-full">{t("publishComment")}</Button>}
         {expendComment && <TextButton onClick={reset}>{t("cancel")}</TextButton>}
     </div>);
 }

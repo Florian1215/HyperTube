@@ -3,7 +3,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import {useParams, useSearchParams} from "next/navigation";
 import {tTorrentStream, torrentStreaming, torrentStreamStatus, updateDefaultTorrent, updateTorrentRequest, useMedia, useTorrentRequest, useTorrents} from "@/services/medias.service";
-import useHandleError from "@/hooks/useHandleError";
+import LoadError, {isPageError} from "@/components/LoadError";
 import MediaHero from "@/components/MediaHero";
 import getBestTorrent from "@/utils/getBestTorrent";
 import hasPerm from "@/utils/hasPerm";
@@ -28,9 +28,15 @@ import LetterboxdButton from "@/components/LetterboxdButton";
 import useWatchlist from "@/hooks/useWatchlist";
 import {BookmarkIcon, PlayPauseIcon, StarIcon, TorrentListIcon, TvIcon} from "@/components/Icons";
 import {useQueryClient} from "@tanstack/react-query";
+import retry, {isConnectionError} from "@/utils/retry";
 import {getClickedImage, getEpisodeKey} from "@/utils/clickedMedia";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
+
+// the same request is sent again after a network or server error, before giving up
+const START_ATTEMPTS = 2;
+// the download goes on during a cut: it's waited for longer once started
+const STATUS_ATTEMPTS = 5;
 
 /** The download failed: its detail, and its code when it's the same with every torrent. */
 class StreamError extends Error {
@@ -40,11 +46,6 @@ class StreamError extends Error {
         super(res.error ?? "");
         this.code = res.error_code;
     }
-}
-
-/** Episode images are stored small (w500): the hero takes the original size from TMDB. */
-function getFullSizeImage(url: string) {
-    return url.replace(/(image\.tmdb\.org\/t\/p\/)w\d+\//, "$1original/");
 }
 
 function useUrlEpisode(type: tMedia) {
@@ -62,16 +63,14 @@ export default function MediaPage() {
     const id = params.id as string;
     const type = params.type as tMedia;
     const {user} = useAuth();
-    const {data: media, error} = useMedia(type, id);
-    const [errorNode, setErrorNode] = useState<React.ReactNode>(null);
-    const handleError = useHandleError();
+    const {data: media, error, refetch} = useMedia(type, id);
     const [torrentId, setTorrentId] = useState<string | undefined>();
     const [startVideo, setStartVideo] = useState(false);
     const [streamPath, setStreamPath] = useState<string | undefined>();
     const {addNotification} = useNotification();
     const [errorStr, setError] = useState<undefined | string>();
     // the stream could not be started: shown above the buttons, a click opens the torrent selection
-    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"] | "download_limit"} | undefined>();
+    const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"] | "download_limit" | "connection"} | undefined>();
     const tError = useTranslations("notifications.error");
     const tSuccess = useTranslations("notifications.success");
     const locale = useLocale();
@@ -98,7 +97,7 @@ export default function MediaPage() {
     const episodeDetails = season?.episodes.find((e) => e.episode_number === watchedEpisode.episode);
     const episodeBackdrop = type === "series" && (episodeChosen || !!urlEpisode) ? episodeDetails?.poster_url : undefined;
     // the image of the serie is not displayed while waiting for the one of the episode
-    const heroMedia = urlEpisode && seasonLoading ? undefined : media && episodeBackdrop ? {...media, backdrop_url: getFullSizeImage(episodeBackdrop)} : media;
+    const heroMedia = urlEpisode && seasonLoading ? undefined : media && episodeBackdrop ? {...media, backdrop_url: episodeBackdrop} : media;
     const mediaKey = `${type}/${id}`;
     const [cardImage, setCardImage] = useState(() => getClickedImage(mediaKey));
     const launching = !!torrentId && !errorStr;
@@ -125,7 +124,9 @@ export default function MediaPage() {
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
     // C411 is down or refuses our requests (too many of them): nothing says that the torrent doesn't exist
     const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
-    const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, !!user && unavailable && !c411Down);
+    // the search failed: same thing
+    const torrentsDown = unavailable && !!torrentsError && !(torrentsError instanceof ApiError && torrentsError.status === 404);
+    const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, !!user && unavailable && !torrentsDown);
     const {data: tvStatus} = useTvStatus(!!user);
 
     const getFollowingEpisode = (): iWatchEpisode | undefined => {
@@ -174,27 +175,20 @@ export default function MediaPage() {
     }, [autoPlay, torrentsLoading, bestTorrent]);
 
     useEffect(() => {
-        if (error) {
-            const node = handleError(error as ApiError, type === "series" ? "Serie" : "Film");
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setErrorNode(node);
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [error]);
-
-    useEffect(() => {
         let cancelled = false;
         const startDownloading = async () => {
             if (torrentId) {
                 try {
                     const episode = media?.type === "series" ? watchedEpisode.episode : undefined;
                     const seasonNumber = media?.type === "series" ? watchedEpisode.season : undefined;
-                    let res = await torrentStreaming(torrentId, episode, seasonNumber);
-                    while (!cancelled && !(await fetch(`${API_URL}${res.stream}`)).ok) {
+                    const isCancelled = () => cancelled;
+                    const isReady = (stream: string) => retry(async () => (await fetch(`${API_URL}${stream}`)).ok, STATUS_ATTEMPTS, isCancelled);
+                    let res = await retry(() => torrentStreaming(torrentId, episode, seasonNumber), START_ATTEMPTS, isCancelled);
+                    while (!cancelled && !(await isReady(res.stream))) {
                         if (res.status === "error")
                             throw new StreamError(res);
                         await new Promise((resolve) => setTimeout(resolve, 2000));
-                        res = await torrentStreamStatus(torrentId, episode, seasonNumber);
+                        res = await retry(() => torrentStreamStatus(torrentId, episode, seasonNumber), STATUS_ATTEMPTS, isCancelled);
                     }
                     if (cancelled)
                         return;
@@ -203,6 +197,12 @@ export default function MediaPage() {
                 } catch (error) {
                     if (cancelled)
                         return;
+                    // the server can't be reached: the torrent isn't the cause, the same one can be tried again
+                    if (isConnectionError(error)) {
+                        setStartError({message: tError("network"), code: "connection"});
+                        setTorrentId(undefined);
+                        return;
+                    }
                     // the detail of the error (API, download or transcode server), an empty one shows "unknown error"
                     setStartError({message: error instanceof Error ? error.message : "", code: error instanceof StreamError ? error.code : error instanceof ApiError && error.status === 429 ? "download_limit" : null});
                     // the transcode server is down, or too many downloads without an account: not the torrent's fault, it can be retried later
@@ -223,8 +223,8 @@ export default function MediaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [torrentId]);
 
-    if (errorNode)
-        return (<>{meta}{errorNode}</>);
+    if (isPageError(error, media))
+        return (<>{meta}<LoadError error={error} translation={type === "series" ? "Serie" : "Film"} retryAction={() => void refetch()}/></>);
 
     const closePlayer = () => {
         setStartVideo(false);
@@ -357,7 +357,7 @@ export default function MediaPage() {
                                 className={`flex-1 min-w-0 ${errorButtonClass} whitespace-normal! normal-case! font-medium flex flex-col items-center text-center text-xs! sm:text-sm! xl:text-base!`}>
                             {noRetry ? <span>{t(downloadLimit ? "downloadLimit" : "transcodeUnreachable")}</span> : <>
                                 <span>{t("startError", {error: startError.message || t("startErrorUnknown")})}</span>
-                                <span>{t("retryOtherTorrent")}</span>
+                                <span>{t(startError.code === "connection" ? "retryLaunch" : "retryOtherTorrent")}</span>
                             </>}
                         </Button>
                     </div>
@@ -381,11 +381,11 @@ export default function MediaPage() {
                     {media?.to_log_on_letterboxd && <LetterboxdButton movieId={media.id} label={t("logOnLetterboxd")} darkMode={false} className={classNameFlex}/>}
                 </div>
                 </div>
-                {c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
-                    {t("c411Down")}
+                {torrentsDown && <SmallText italic={false} className="custom-caps-trim text-white">
+                    {t(c411Down ? "c411Down" : "torrentsDown")}
                     <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void refetchTorrents()}>{t("retryTorrents")}</TextButton>
                 </SmallText>}
-                {unavailable && !c411Down && <SmallText italic={false} className="custom-caps-trim text-white">
+                {unavailable && !torrentsDown && <SmallText italic={false} className="custom-caps-trim text-white">
                     {t(torrentRequest?.requested ? "torrentRequested" : "torrentUnavailable", {type})}
                     {torrentRequest && <TextButton className="ml-2 text-white italic hover:text-accent" onClick={() => void toggleTorrentRequest()}>{t(torrentRequest.requested ? "cancelTorrentRequest" : "requestTorrent", {type})}</TextButton>}
                 </SmallText>}

@@ -8,7 +8,7 @@ import {iGenre} from "@/types/genre";
 import {Dispatch, SetStateAction, useEffect, useState} from "react";
 import GenreTag from "@/components/GenreTag";
 
-export default function GenreTags({genreIds, genreCount, className="", limit, setFilterGenreAction}: {genreIds?: number[], genreCount?: number, className?: string, limit?: number, setFilterGenreAction?: Dispatch<SetStateAction<iGenre[]>>}) {
+export default function GenreTags({genreIds, genreCount, className="", tagClassName, limit, setFilterGenreAction}: {genreIds?: number[], genreCount?: number, className?: string, tagClassName?: (index: number) => string, limit?: number, setFilterGenreAction?: Dispatch<SetStateAction<iGenre[]>>}) {
     let addLimit = false;
     const {openModal, closeModal} = useModal();
 
@@ -33,7 +33,7 @@ export default function GenreTags({genreIds, genreCount, className="", limit, se
         showGenres = randomGenres;
 
     return (<div className={`flex gap-2 sm:gap-4 flex-wrap ${className}`}>
-        {showGenres.map((genre) => (<GenreTag key={genre.id} closeModal={closeModal} setFilterGenre={setFilterGenreAction}>{genre}</GenreTag>))}
+        {showGenres.map((genre, i) => (<GenreTag key={genre.id} className={tagClassName?.(i)} closeModal={closeModal} setFilterGenre={setFilterGenreAction}>{genre}</GenreTag>))}
         {addLimit && <button className="relative font-8xl hover:text-accent" onClick={() => {
             openModal({type: "genre", genres: genreIds, setFilterGenre: setFilterGenreAction});
         }}>...</button>}

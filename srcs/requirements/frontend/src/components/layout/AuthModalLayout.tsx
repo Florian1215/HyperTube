@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, {useEffect} from "react";
 import {iToken, iUser} from "@/types/user";
 import {useRouter} from "@/i18n/navigation";
 import {useTranslations} from "next-intl";
@@ -21,15 +21,30 @@ export default function AuthModalLayout({type}: {type: AuthModalType}) {
     const otherType: AuthModalType = isReg ? "signin" : "register";
     const {addNotification} = useNotification();
     const router = useRouter();
-    const {login, callbackUrl, setCallbackUrl} = useAuth();
+    const {user, login, callbackUrl, setCallbackUrl} = useAuth();
     const tSuccess = useTranslations("notifications.success");
+    const tError = useTranslations("notifications.error");
 
-    if (activeModal.type !== type)
+    const open = activeModal.type === type;
+
+    // the session came back in the meantime, when the API was only down for a moment
+    useEffect(() => {
+        if (open && user)
+            closeModal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, user]);
+
+    if (!open)
         return null;
 
-    const handleLoginRegister = (data: iToken | iUser) => {
+    const handleLoginRegister = async (data: iToken | iUser) => {
         if ("access" in data) {
-            login(data.access, data.refresh);
+            try {
+                await login(data.access, data.refresh);
+            } catch {
+                addNotification(tError("network"), "error");
+                return;
+            }
             closeModal();
             if (callbackUrl) {
                 router.push(callbackUrl);

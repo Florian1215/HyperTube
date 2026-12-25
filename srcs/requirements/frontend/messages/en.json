@@ -90,6 +90,7 @@
     "castToTv": "Watch on TV",
     "torrentUnavailable": "This {type, select, series {episode} other {movie}} is not available yet.",
     "c411Down": "C411 is unavailable for now. Please try again in a few minutes.",
+    "torrentsDown": "The torrent search is unavailable for now.",
     "retryTorrents": "Try again",
     "torrentRequested": "This {type, select, series {season} other {movie}} will show up in “Continue watching” as soon as it is available.",
     "requestTorrent": "{type, select, series {Request the season} other {Request}}",
@@ -125,6 +126,7 @@
     "startError": "Error: {error}",
     "startErrorUnknown": "An unknown error occurred.",
     "retryOtherTorrent": "Try again with another torrent.",
+    "retryLaunch": "Check your connection, then try again.",
     "transcodeUnreachable": "The transcode server is down, please try again later.",
     "downloadLimit": "Without an account, the number of downloads per hour is limited: sign in, or try again later.",
     "logOnLetterboxd": "Log on Letterboxd"
@@ -401,6 +403,7 @@
     "error": {
       "unknown": "An error occurred. Please try again later.",
       "network": "Unable to contact the server. Please check your internet connection.",
+      "retry": "Try again",
       "pictureTooLarge": "The image is too large ({max} MB maximum).",
       "pictureInvalid": "The file must be a JPEG, PNG or WebP image.",
       "loginRequired": "You must be signed in to access this page.",

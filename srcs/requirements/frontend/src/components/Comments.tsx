@@ -4,11 +4,10 @@ import {deleteComment, patchComment} from "@/services/comments.service";
 import Pagination from "@/components/ui/Pagination";
 import {iUser} from "@/types/user";
 import {iComment, iCommentDetails} from "@/types/comment";
-import dayjs from "dayjs";
 import SmallText from "@/components/ui/SmallText";
 import {useQueryClient} from "@tanstack/react-query";
 import {removeCommentCache, updateCommentCache} from "@/services/comments.service";
-import relativeTime from "dayjs/plugin/relativeTime";
+import formatRelativeDate from "@/utils/formatRelativeDate";
 import {useEffect, useRef, useState} from "react";
 import useModal from "@/contexts/ModalContext";
 import MediaCard from "@/components/MediaCard";
@@ -27,7 +26,6 @@ export default function Comments({currentUser, comments, index, setIndex, totalP
     const queryClient = useQueryClient();
     const changeIndex = (newIndex: number) => {setIndex(newIndex);}
     const tSuccess = useTranslations("notifications.success");
-    dayjs.locale(locale);
 
     const updateComment = (comment: iComment, newContent: string) => {
         patchComment(locale, comment.id, newContent.replace("\n\n", "\n")).then((saved) => {
@@ -37,10 +35,9 @@ export default function Comments({currentUser, comments, index, setIndex, totalP
     }
 
     const deleteDisplayComment = async (commentId: number) => {
-        deleteComment(locale, commentId).then(() => {
-            if (currentUser)
-                removeCommentCache(queryClient, commentId, currentUser.id);
-        });
+        await deleteComment(locale, commentId);
+        if (currentUser)
+            removeCommentCache(queryClient, commentId, currentUser.id);
     };
 
     if (!comments || comments.length === 0)
@@ -57,14 +54,13 @@ export default function Comments({currentUser, comments, index, setIndex, totalP
     </Pagination>);
 }
 
-dayjs.extend(relativeTime);
-
 function Comment({comment, currentUser, updateComment, deleteComment, previousCommentMovieId}: {comment: iComment | iCommentDetails, currentUser?: iUser, updateComment: (comment: iComment, newContent: string) => void, deleteComment: (commentId: number, movieId?: string) => Promise<void>, previousCommentMovieId?: string}) {
     let user: iUser;
     const [showSettingBtn, setShowSettingBtn] = useState(false);
     const [editMode, setEditMode] = useState(false);
     const {openModal} = useModal();
     const t = useTranslations("comments");
+    const locale = useLocale();
     const displayMovie = "media" in comment;
 
     if (currentUser && currentUser.id === comment.user.id)
@@ -83,7 +79,7 @@ function Comment({comment, currentUser, updateComment, deleteComment, previousCo
                 <div className="flex justify-between w-full">
                     <div>
                         <UserContextMenu user={user}><Link href={`/users/${user.id}`} className="text-bold hover:text-dblack-light">{user.username}</Link></UserContextMenu>
-                        <p className="text-sm font-normal text-gray leading-4 mb-2">{dayjs(comment.updated_at).fromNow()} {comment.edited && ` • ${t("edited")}`}</p>
+                        <p className="text-sm font-normal text-gray leading-4 mb-2">{formatRelativeDate(comment.updated_at, locale, true)} {comment.edited && ` • ${t("edited")}`}</p>
                     </div>
                     {
                         (currentUser && comment.user.id === currentUser.id && showSettingBtn) &&

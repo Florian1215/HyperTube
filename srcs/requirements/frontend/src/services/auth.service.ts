@@ -23,8 +23,13 @@ export function refreshAccessToken(locale: string) {
     if (refreshToken) {
         refreshPromise = apiClient<iToken>("auth/refresh/", locale, {method: "POST", body: JSON.stringify({refresh: refreshToken})})
             .then((res) => {
-                if (res)
-                    localStorage.setItem("access", res.access);
+                // signed out, or in with another account, during the request
+                if (!res || localStorage.getItem("refresh") !== refreshToken)
+                    return;
+                localStorage.setItem("access", res.access);
+                // the API gives a new one at each refresh
+                if (res.refresh)
+                    localStorage.setItem("refresh", res.refresh);
             }).finally(() => {
                 refreshPromise = null;
             });

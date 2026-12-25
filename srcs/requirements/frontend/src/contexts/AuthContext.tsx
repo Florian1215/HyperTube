@@ -1,21 +1,26 @@
 "use client";
 
-import {createContext, useContext, useEffect, useState, ReactNode} from "react";
+import {createContext, useContext, useEffect, useRef, useState, ReactNode} from "react";
+import {useQueryClient} from "@tanstack/react-query";
 import {iUser} from "@/types/user";
 import {usePathname, useRouter} from "@/i18n/navigation";
 import {getUser} from "@/services/users.service";
+import {ApiError} from "@/services/apiClient";
 import {useLocale} from "next-intl";
 import {tLocale} from "@/i18n/routing";
 
 interface AuthContextType {
     user?: iUser;
     loading?: boolean;
-    login: (token: string, refresh: string) => void;
+    login: (token: string, refresh: string) => Promise<void>;
     logout: () => void;
     updateUser: (patch: Partial<iUser>) => void;
     callbackUrl?: string
     setCallbackUrl: (callbackUrl?: string) => void;
 }
+
+/** How long (ms) before checking the session again when the API can't be reached. */
+const RESTORE_RETRY_DELAY = 5000;
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -26,8 +31,12 @@ export function AuthProvider({children}: {children: ReactNode}) {
     const pathname = usePathname();
     const locale = useLocale() as tLocale;
     const [loading, setLoading] = useState(true);
+    const queryClient = useQueryClient();
 
     useEffect(() => {
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        let cancelled = false;
+
         const restoreSession = async () => {
             const access = localStorage.getItem("access");
 
@@ -38,17 +47,38 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
             try {
                 const data = await getUser(locale, 'me')
-                setUser(data);
-            } catch {
-
+                if (!cancelled)
+                    setUser(data);
+            } catch (error) {
+                // the API can't be reached: the session may still be valid, it's checked again later
+                if (!cancelled && !(error instanceof ApiError && error.status < 500 && error.status !== 429))
+                    timeout = setTimeout(restoreSession, RESTORE_RETRY_DELAY);
             } finally {
                 setLoading(false);
             }
         };
 
-        restoreSession().then(() => {});
+        void restoreSession();
+        return () => {
+            cancelled = true;
+            clearTimeout(timeout);
+        };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // the medias hold the progress and the watchlist of the user: they are loaded again when the user changes.
+    // An effect: the queries of the new user are already known, and those of the previous one disabled.
+    const loadedFor = useRef<number | "nobody" | undefined>(undefined);
+    useEffect(() => {
+        if (loading)
+            return;
+        const current = user?.id ?? "nobody";
+        if (loadedFor.current !== undefined && loadedFor.current !== current) {
+            queryClient.removeQueries({type: "inactive"});
+            void queryClient.invalidateQueries(undefined, {cancelRefetch: false});
+        }
+        loadedFor.current = current;
+    }, [loading, user?.id, queryClient]);
 
     useEffect(() => {
         if (!user?.color)
@@ -61,8 +91,13 @@ export function AuthProvider({children}: {children: ReactNode}) {
     const login = async (access: string, refresh: string) => {
         localStorage.setItem("access", access);
         localStorage.setItem("refresh", refresh);
-        const data = await getUser(locale, 'me')
-        setUser(data);
+        try {
+            setUser(await getUser(locale, 'me'));
+        } catch (error) {
+            localStorage.removeItem("access");
+            localStorage.removeItem("refresh");
+            throw error;
+        }
     };
 
     const logout = () => {

@@ -23,19 +23,30 @@ import formatURL from "@/utils/formatURL";
 import {TitleMedia} from "@/components/Title";
 import PageMeta from "@/components/PageMeta";
 
+const LOGO_HEIGHTS = {xs: 100, md: 200, lg: 250, xl: 300};
+/** The same heights, for the server that doesn't know the size of the screen. */
+const LOGO_PLACE = "h-25 md:h-50 lg:h-62.5 xl:h-75";
+
+const GENRE_COUNT = 8;
+/** 3 genres on the small screens, then 4, 6 and 8. In CSS: they would move the page if their number changed once displayed. */
+function getGenreClass(index: number) {
+    if (index < 3)
+        return "";
+    return index < 4 ? "max-md:hidden" : index < 6 ? "max-lg:hidden" : "max-xl:hidden";
+}
+
 export default function HomePage() {
-    const {user} = useAuth();
+    const {user, loading: userLoading} = useAuth();
     const t = useTranslations("home");
     const tMeta = useTranslations("meta");
     const size = useResponsiveSize();
-    const genreCount = {xs: 3, md: 4, lg: 6, xl: 8}[size];
-    const heightAnimationLogo = {xs: 100, md: 200, lg: 250, xl: 300}[size];
+    const heightAnimationLogo = LOGO_HEIGHTS[size];
 
-    const {data: continueWatchingData} = useContinueWatching(user?.id);
+    const {data: continueWatchingData, isLoading: continueLoading} = useContinueWatching(user?.id);
     const {data: comingSoon} = useComingSoon(user?.id);
     const locale = useLocale();
-    const {data: movies} = useItems("movies");
-    const {data: series} = useItems("series");
+    const {data: movies, isLoading: moviesLoading} = useItems("movies");
+    const {data: series, isLoading: seriesLoading} = useItems("series");
     const shuffledPopular = useMemo(() => {
         const popular = [
             ...filterAlreadyWatch(movies?.results),
@@ -44,8 +55,8 @@ export default function HomePage() {
         return shuffleArray(popular);
     }, [movies?.results, series?.results]);
 
-    const {data: featuredMovies} = useItems("movies", "featured");
-    const {data: featuredSeries} = useItems("series", "featured");
+    const {data: featuredMovies, isLoading: featuredMoviesLoading} = useItems("movies", "featured");
+    const {data: featuredSeries, isLoading: featuredSeriesLoading} = useItems("series", "featured");
     const sortedFeatured = useMemo(() => {
         const featured = [
             ...filterAlreadyWatch(featuredMovies?.results),
@@ -54,9 +65,8 @@ export default function HomePage() {
         return featured.sort((a, b) => (b.feature_at ?? "").localeCompare(a.feature_at ?? ""));
     }, [featuredMovies?.results, featuredSeries?.results]);
 
-    const {data: mostRatedMovies} = useItems("movies", "top-rated");
-    const mostRated = filterAlreadyWatch(mostRatedMovies?.results);
-    const shuffledMostRated = useMemo(() => shuffleArray(mostRated), [mostRated])
+    const {data: mostRatedMovies, isLoading: mostRatedMoviesLoading} = useItems("movies", "top-rated");
+    const mostRated = useMemo(() => shuffleArray(filterAlreadyWatch(mostRatedMovies?.results)), [mostRatedMovies?.results]);
 
     const continueWatching = continueWatchingData?.results ?? [];
 
@@ -67,43 +77,54 @@ export default function HomePage() {
         ...filterAlreadyWatch(directStreamSeries?.results),
     ].sort((a, b) => (b.last_watched_at ?? "").localeCompare(a.last_watched_at ?? "")), [directStreamMovies?.results, directStreamSeries?.results]);
 
-    const {data: friendAct} = useFollowingActivity(user?.id);
+    const {data: friendAct, isLoading: activityLoading} = useFollowingActivity(user?.id);
     const activities = (friendAct?.results ?? []).filter((activity) => activity.backdrop_url);
+
+    // The placeholders keep the place of the sections until it's known which ones are above them: nothing moves while the page loads.
+    const featuredLoading = featuredMoviesLoading || featuredSeriesLoading;
+    const layoutLoading = userLoading || featuredLoading;
+    const layoutKey = `${userLoading}-${featuredLoading}`;
+    const popularLoading = layoutLoading || moviesLoading || seriesLoading;
+    const mostRatedLoading = layoutLoading || mostRatedMoviesLoading;
 
     return (<div>
         <PageMeta title={tMeta("home")} description={tMeta("homeDescription")}/>
         <AnimateLogo maxHeight={heightAnimationLogo} />
-        <SliderHero medias={sortedFeatured.slice(0, 5)}/>
-        <GenreTags genreCount={genreCount} className="justify-center w-full my-6 md:my-8"/>
+        {(featuredLoading || sortedFeatured.length > 0) && <SliderHero medias={featuredLoading ? [] : sortedFeatured.slice(0, 5)}/>}
+        {/* the genres are chosen in the browser: their line is kept for them */}
+        <div className="my-6 md:my-8 min-h-8.5">
+            <GenreTags genreCount={GENRE_COUNT} tagClassName={getGenreClass} className="justify-center w-full max-md:flex-nowrap"/>
+        </div>
 
         <div className={`flex flex-col ${GAP} ${PAGE_PX}`}>
-            {activities.length > 0 && <Section title={t("friendsActivity")} href={`/search?type=${activities[0].type}&q=${encodeURIComponent(SEARCH_FRIENDS)}`}>
+            {(activities.length > 0 || activityLoading && !!user?.following_count) && <Section title={t("friendsActivity")} href={`/search?type=${activities[0]?.type ?? "movies"}&q=${encodeURIComponent(SEARCH_FRIENDS)}`}>
                 <div className={`flex ${GAP} overflow-x-auto scrollbar-hide p-3 -m-3`}>
+                    {activityLoading && [...Array(4)].map((_, i) => <div key={i} className="shrink-0 w-[78vw] sm:w-80 xl:w-96 aspect-3/2 overflow-hidden border rounded-media"><div className="custom-loading"/></div>)}
                     {groupActivities(activities).map((group) => <FriendActivityCard key={getActivityKey(group[0])} activities={group}/>)}
                 </div>
             </Section>}
-            {(continueWatching.length > 0) &&
-            <Section title={t("continueWatching")} href={`/search?type=${continueWatching[0].type}&q=${encodeURIComponent(SEARCH_CONTINUE)}`}>
-                <MediasGrid mediaSets={continueWatching} setLimit={true} showEpisode={true}/>
+            {(continueWatching.length > 0 || continueLoading) &&
+            <Section title={t("continueWatching")} href={`/search?type=${continueWatching[0]?.type ?? "movies"}&q=${encodeURIComponent(SEARCH_CONTINUE)}`}>
+                <MediasGrid mediaSets={continueLoading ? undefined : continueWatching} setLimit={true} showEpisode={true}/>
             </Section>}
 
             {
-                (sortedFeatured === undefined || sortedFeatured.length > 5) &&
+                !featuredLoading && sortedFeatured.length > 5 &&
                 <Section title={t("featured")} href="/search?type=movies&q=featured">
-                    <MediasGrid mediaSets={sortedFeatured.slice(5, 10) ?? undefined} setLimit={true}/>
+                    <MediasGrid mediaSets={sortedFeatured.slice(5, 10)} setLimit={true}/>
                 </Section>
             }
 
             {
-                (shuffledPopular === undefined || shuffledPopular.length > 0) &&
-                <Section title={t("popular")} href={`/search?type=${shuffledPopular[0].type}&q=popular`}>
-                    <MediasGrid mediaSets={shuffledPopular} setLimit={true}/>
+                (popularLoading || shuffledPopular.length > 0) &&
+                <Section key={`popular-${layoutKey}`} title={t("popular")} href={`/search?type=${shuffledPopular[0]?.type ?? "movies"}&q=popular`}>
+                    <MediasGrid mediaSets={popularLoading ? undefined : shuffledPopular} setLimit={true}/>
                 </Section>
             }
 
-            <Section title={t("mostRated")} href="/search?type=movies&q=top-rated">
-                <MediasGrid mediaSets={shuffledMostRated.length > 0 ? shuffledMostRated : undefined} setLimit={true}/>
-            </Section>
+            {(mostRatedLoading || mostRated.length > 0) && <Section key={`most-rated-${layoutKey}`} title={t("mostRated")} href="/search?type=movies&q=top-rated">
+                <MediasGrid mediaSets={mostRatedLoading ? undefined : mostRated} setLimit={true}/>
+            </Section>}
 
             {comingSoon && comingSoon.results.length > 0 &&
                 <Section title={t("comingSoon")} href={`/search?type=${comingSoon.results[0].type}&q=${encodeURIComponent(SEARCH_UPCOMING)}`}>
@@ -129,7 +150,8 @@ function Section({children, title, href}: {children: React.ReactNode, title: str
 function AnimateLogo({maxHeight}: {maxHeight: number}) {
     const {activeModal, searchOpen} = useModal();
     const minHeight = maxHeight / 5;
-    const [logoHeight, setLogoHeight] = useState(maxHeight);
+    const [reduced, setReduced] = useState(0);
+    const logoHeight = Math.max(minHeight, maxHeight - reduced);
     const [logoWidth, setLogoWidth] = useState(0);
 
     useEffect(() => {
@@ -145,18 +167,13 @@ function AnimateLogo({maxHeight}: {maxHeight: number}) {
                 e.preventDefault();
 
                 virtualScroll += e.deltaY;
-                virtualScroll = Math.max(0, Math.min(virtualScroll, maxHeight));
-                setLogoHeight(maxHeight - virtualScroll);
+                virtualScroll = Math.max(0, Math.min(virtualScroll, maxHeight - minHeight));
+                setReduced(virtualScroll);
             }
         };
         window.addEventListener("wheel", handleWheel, {passive: false});
         return () => {window.removeEventListener("wheel", handleWheel);};
     }, [activeModal, searchOpen, maxHeight, minHeight]);
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setLogoHeight(maxHeight);
-    }, [maxHeight]);
 
     useEffect(() => {
         function handleResize() {
@@ -168,7 +185,7 @@ function AnimateLogo({maxHeight}: {maxHeight: number}) {
     }, []);
 
     if (logoWidth === 0)
-        return null;
+        return (<div className={`w-full mb-4 ${LOGO_PLACE}`}/>);
 
     return (<div className="overflow-hidden w-full mb-4">
         <div className="flex gap-8">
@@ -262,7 +279,7 @@ function SliderHero({medias}: {medias: iMedia[]}) {
         <div className={`flex ${dragX === undefined ? "transition-transform duration-600 ease-out" : ""}`}
              style={{transform: `translateX(calc(-${100 * index}% + ${dragX ?? 0}px))`}}>
             {medias.length > 0 ?
-                medias.map((media, index) => (<MediaHero key={index} media={media} mediaKey={getMediaPath(media)} onHoverChange={setPaused} actionButton={
+                medias.map((media, i) => (<MediaHero key={i} media={media} eager={i === index || i === (index + 1) % medias.length} mediaKey={getMediaPath(media)} onHoverChange={setPaused} actionButton={
                                                                                        () => <Link href={formatURL(media)}>
                                                                                            <TitleMedia media={media} clickable={true} white={true}/>
                                                                                        </Link>}>

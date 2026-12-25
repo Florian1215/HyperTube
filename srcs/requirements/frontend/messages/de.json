@@ -90,6 +90,7 @@
     "castToTv": "Auf dem TV ansehen",
     "torrentUnavailable": "{type, select, series {Diese Episode} other {Dieser Film}} ist noch nicht verfügbar.",
     "c411Down": "C411 ist momentan nicht verfügbar. Bitte versuchen Sie es in einigen Minuten erneut.",
+    "torrentsDown": "Die Torrent-Suche ist momentan nicht verfügbar.",
     "retryTorrents": "Erneut versuchen",
     "torrentRequested": "{type, select, series {Diese Staffel} other {Dieser Film}} erscheint unter „Weiter ansehen“, sobald {type, select, series {sie} other {er}} verfügbar ist.",
     "requestTorrent": "{type, select, series {Staffel anfragen} other {Anfragen}}",
@@ -125,6 +126,7 @@
     "startError": "Fehler: {error}",
     "startErrorUnknown": "Ein unbekannter Fehler ist aufgetreten.",
     "retryOtherTorrent": "Versuchen Sie es mit einem anderen Torrent erneut.",
+    "retryLaunch": "Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "transcodeUnreachable": "Der Transcode-Server ist nicht verfügbar, bitte versuchen Sie es später erneut.",
     "downloadLimit": "Ohne Konto ist die Anzahl der Downloads pro Stunde begrenzt: Melden Sie sich an oder versuchen Sie es später erneut.",
     "logOnLetterboxd": "Auf Letterboxd loggen"
@@ -401,6 +403,7 @@
     "error": {
       "unknown": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
       "network": "Der Server konnte nicht erreicht werden. Bitte überprüfen Sie Ihre Internetverbindung.",
+      "retry": "Erneut versuchen",
       "pictureTooLarge": "Das Bild ist zu groß (maximal {max} MB).",
       "pictureInvalid": "Die Datei muss ein JPEG-, PNG- oder WebP-Bild sein.",
       "loginRequired": "Sie müssen angemeldet sein, um fortzufahren.",

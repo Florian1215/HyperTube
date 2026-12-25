@@ -3,7 +3,7 @@ import {iGenre} from "@/types/genre";
 import {Dispatch, SetStateAction} from "react";
 import TagButton from "@/components/ui/Button/TagButton";
 
-export default function GenreTag({children, closeModal, setFilterGenre, selected}: {children: iGenre, closeModal?: () => void, setFilterGenre?: Dispatch<SetStateAction<iGenre[]>>, selected?: boolean}) {
+export default function GenreTag({children, closeModal, setFilterGenre, selected, className}: {children: iGenre, closeModal?: () => void, setFilterGenre?: Dispatch<SetStateAction<iGenre[]>>, selected?: boolean, className?: string}) {
     const router = useRouter();
 
     const handleClick = () => {
@@ -20,7 +20,7 @@ export default function GenreTag({children, closeModal, setFilterGenre, selected
         if (closeModal)
             closeModal();
     }
-    return (<TagButton onClick={handleClick} selected={selected}>
+    return (<TagButton onClick={handleClick} selected={selected} className={className}>
         {children.name}
     </TagButton>);
 }
