@@ -14,7 +14,7 @@ import {iUser} from "@/types/user";
 import LetterboxdDifferencesModal from "@/app/settings/LetterboxdDifferencesModal";
 import LetterboxdMatchModal from "@/app/settings/LetterboxdMatchModal";
 import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, iLetterboxdAccepted, iLetterboxdNotFound, ignoreLetterboxdFilm,
-    getLetterboxdProfileUrl, iLetterboxd, importLetterboxd,
+    getLetterboxdProfileUrl, getNotFoundStatus, iLetterboxd, importLetterboxd,
     LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY,
     useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
@@ -23,10 +23,12 @@ const IMPORT_REFRESH_DELAY = 2000;
 const SYNC_REFRESH_DELAY = 5000;
 // each film is several requests to TMDB
 const PARALLEL_IMPORTS = 3;
+// the first films say too little about the speed
+const MIN_ESTIMATE_FILMS = 10;
 const TEXT_CLASS = "text-[0.6875rem]! sm:text-xs!";
 
 export default function LetterboxdSection({user}: {user: iUser}) {
-    const {data: account, refetch} = useLetterboxd(user.id);
+    const {data: account, refetch, dataUpdatedAt} = useLetterboxd(user.id);
     const {execute} = useApiMutation();
     const queryClient = useQueryClient();
     const locale = useLocale();
@@ -67,7 +69,7 @@ export default function LetterboxdSection({user}: {user: iUser}) {
     return (<div className="flex flex-col gap-3 items-center w-full">
         <p className="flex items-center gap-2 uppercase font-bold"><LetterboxdIcon/>Letterboxd</p>
         {account.username ?
-            <Connected user={user} account={account} saving={saving} runAction={run}/> :
+            <Connected user={user} account={account} updatedAt={dataUpdatedAt} saving={saving} runAction={run}/> :
             <Connect saving={saving} connectAction={(username) => void run((locale) => connectLetterboxd(locale, username))}/>}
     </div>);
 }
@@ -95,7 +97,7 @@ function Connect({saving, connectAction}: {saving: boolean, connectAction: (user
     </div>);
 }
 
-function Connected({user, account, saving, runAction}: {user: iUser, account: iLetterboxd, saving: boolean, runAction: (request: (locale: string) => Promise<iLetterboxd>) => Promise<void>}) {
+function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, account: iLetterboxd, updatedAt: number, saving: boolean, runAction: (request: (locale: string) => Promise<iLetterboxd>) => Promise<void>}) {
     const t = useTranslations("settings.letterboxd");
     const {addNotification} = useNotification();
     const fileRef = useRef<HTMLInputElement>(null);
@@ -103,6 +105,7 @@ function Connected({user, account, saving, runAction}: {user: iUser, account: iL
     const {done = 0, total = 0, not_found: notFound = [], watched_count: watchedCount = 0, series_count: seriesCount = 0,
         watchlist_count: watchlistCount = 0} = account;
     const imported = account.imported && !importing;
+    const importAgain = account.status === "error" || notFound.some((film) => !getNotFoundStatus(film));
     const openFiles = () => !saving && fileRef.current?.click();
 
     const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,27 +126,45 @@ function Connected({user, account, saving, runAction}: {user: iUser, account: iL
         })}</p>
         <input ref={fileRef} type="file" accept=".zip,.csv" multiple className="hidden" onChange={upload}/>
         {/* the margins make the space under the username look the same as the one above it */}
-        {imported ? <div className="flex justify-center gap-8 w-full -mt-1">
+        {imported && <div className="flex justify-center gap-8 w-full -mt-1">
             <Count label={t("watchedCount", {count: watchedCount})} count={watchedCount}/>
             {seriesCount > 0 && <Count label={t("seriesCount", {count: seriesCount})} count={seriesCount}/>}
             <Count label={t("watchlistCount")} count={watchlistCount}/>
-        </div> : <Button className="w-full mt-1" onClick={importing ? undefined : openFiles}>
-            {importing ? t("importing", {done, total}) : t("import")}
-        </Button>}
-        {importing && <div className="w-full h-1 bg-gray/30 rounded-full overflow-hidden">
-            <div className="h-full bg-accent transition-[width] duration-500" style={{width: `${total ? (done / total) * 100 : 0}%`}}/>
         </div>}
+        {/* after the import, only when it has to be done again */}
+        {(!imported || importAgain) && <>
+            {/* on one line, wider than the column: it only wraps on mobile */}
+            {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
+                link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,
+            })}</SmallText>}
+            <Button className="w-full mt-1" onClick={importing ? undefined : openFiles}>
+                {importing ? t("importing", {done, total}) : t("import")}
+            </Button>
+        </>}
+        {importing && <ImportProgress done={done} total={total} updatedAt={updatedAt}/>}
         {account.status === "error" && <SmallText className={`${TEXT_CLASS} text-red!`}>{t("importError")}</SmallText>}
         {account.status === "idle" && account.imported_at && !imported && <SmallText className={TEXT_CLASS}>{t("imported", {count: total - notFound.length})}</SmallText>}
-        {/* on one line, wider than the column: it only wraps on mobile */}
-        {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
-            link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,
-            // the button is hidden after the import: a new export is sent from here
-            import: (chunks) => imported ? <button type="button" className="italic hover:text-dblack" onClick={openFiles}>{chunks}</button> : chunks,
-        })}</SmallText>}
         {!importing && <NotFound user={user} films={notFound}/>}
         {!importing && <Differences user={user}/>}
         <TextButton className="mt-2 text-red hover:text-red-hover" onClick={() => void runAction(disconnectLetterboxd)}>{t("disconnect")}</TextButton>
+    </>);
+}
+
+/** The time left is estimated from the speed since the page was opened. updatedAt: when done was read. */
+function ImportProgress({done, total, updatedAt}: {done: number, total: number, updatedAt: number}) {
+    const t = useTranslations("settings.letterboxd");
+    const [start] = useState({done, updatedAt});
+    const imported = done - start.done;
+    const minutes = Math.max(1, Math.ceil((updatedAt - start.updatedAt) / imported * (total - done) / 60000));
+
+    return (<>
+        <div className="w-full h-1 bg-gray/30 rounded-full overflow-hidden">
+            <div className="h-full bg-accent transition-[width] duration-500" style={{width: `${total ? (done / total) * 100 : 0}%`}}/>
+        </div>
+        <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>
+            {imported >= MIN_ESTIMATE_FILMS && <span className="block">{t("timeLeft", {minutes})}</span>}
+            {t("importInBackground")}
+        </SmallText>
     </>);
 }
 
@@ -166,7 +187,7 @@ function Differences({user}: {user: iUser}) {
         return null;
     return (<>
         <PopupLink onClick={() => setOpen(true)}>{t("differencesWarning", {count})}</PopupLink>
-        {open && <LetterboxdDifferencesModal differences={differences} closeAction={() => setOpen(false)}/>}
+        {open && <LetterboxdDifferencesModal user={user} differences={differences} closeAction={() => setOpen(false)}/>}
     </>);
 }
 

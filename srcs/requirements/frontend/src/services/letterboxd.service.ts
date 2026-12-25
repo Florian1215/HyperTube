@@ -48,6 +48,8 @@ export interface iLetterboxd {
     watchlist_count?: number
 }
 
+export type tLetterboxdDifference = "log" | "watchlist";
+
 export interface iLetterboxdFilm {
     id: number
     title: string
@@ -115,6 +117,11 @@ export function useLetterboxdDifferences(userId: number) {
         // always outdated: read again when the user comes back from Letterboxd
         0
     );
+}
+
+/** Removes a film from HyperTube: its views missing on Letterboxd, or its place in the watchlist. */
+export function removeLetterboxdDifference(locale: string, id: number, type: tLetterboxdDifference) {
+    return apiClient<null>("users/letterboxd/differences/", locale, {method: "DELETE", body: JSON.stringify({id, type})});
 }
 
 export function getNotFoundKey({name, year}: iLetterboxdNotFound) {

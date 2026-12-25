@@ -4,7 +4,7 @@ from datetime import timedelta
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import get_language_from_request
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -15,9 +15,9 @@ from rest_framework.views import APIView
 from config.errors import LETTERBOXD_DATE_INVALID, LETTERBOXD_FILE_INVALID, LETTERBOXD_IMPORTING, LETTERBOXD_NOT_CONNECTED, \
     LETTERBOXD_USERNAME_INVALID, MEDIA_NOT_FOUND
 from medias.models import Media
-from users.letterboxd import fetch_feed, get_differences, get_film_key, get_media, get_suggestions, import_chosen_media, parse_export, \
-    read_not_found, remove_not_found, save_film
-from users.models import LetterboxdAccount
+from users.letterboxd import fetch_feed, get_differences, get_film_key, get_media, get_suggestions, get_views_to_log, import_chosen_media, \
+    parse_export, read_not_found, remove_not_found, save_film
+from users.models import LetterboxdAccount, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export, sync_letterboxd_account
 
 # without any film imported for this long, the worker was restarted: the import can be started again
@@ -242,3 +242,19 @@ class LetterboxdDifferencesApiView(APIView):
         else:
             save_film(account, media, in_watchlist=True)
         return Response(get_differences_data(account, get_language_from_request(request)))
+
+    def delete(self, request):
+        """Removes a film from HyperTube instead: its views missing on Letterboxd, or its place in the watchlist."""
+        account = self.get_account()
+        if account is None:
+            raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
+        serializer = LetterboxdDoneSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        media = get_object_or_404(Media, type='movies', tmdb_id=serializer.validated_data['id'])
+        if serializer.validated_data['type'] == 'log':
+            # the views that are on Letterboxd are kept
+            views = [view.id for view in get_views_to_log(account) if view.media_id == media.id]
+            UserHistory.objects.filter(id__in=views).delete()
+        else:
+            UserWatchlist.objects.filter(user=request.user, media=media).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

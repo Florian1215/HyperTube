@@ -649,23 +649,31 @@ def finish_import(account, files, watchlist):
                                                            watchlist_known_at=account.watchlist_known_at)
 
 
-def get_differences(account):
-    """The movies of HyperTube missing on Letterboxd: (the views to log, the medias to add to the watchlist)."""
+def get_views_to_log(account):
+    """The views of HyperTube missing on Letterboxd, the last ones first."""
     films = {film.media_id: film for film in account.films.all()}
     views = UserHistory.objects.filter(user=account.user, media__type='movies', complete=True, letterboxd_date__isnull=True)
     if account.watched_known_at is None:
         # only the new logs are known, from the feed
         views = views.filter(watched_at__gte=account.created_at)
-    to_log = {}
+    res = []
     for view in views.select_related('media').prefetch_related('media__languages').order_by('-updated_at'):
         film = films.get(view.media_id)
         if film and (film.watched and view.watched_at is None or film.log_done_at and view.updated_at <= film.log_done_at):
             continue
+        res.append(view)
+    return res
+
+
+def get_differences(account):
+    """The movies of HyperTube missing on Letterboxd: (the views to log, one per movie, the medias to add to the watchlist)."""
+    to_log = {}
+    for view in get_views_to_log(account):
         to_log.setdefault(view.media_id, view)
     to_watchlist = []
     if account.watchlist_known_at:
         items = UserWatchlist.objects.filter(user=account.user, media__type='movies').order_by('-created_at')
-        in_watchlist = {media_id for media_id, film in films.items() if film.in_watchlist}
+        in_watchlist = set(account.films.filter(in_watchlist=True).values_list('media_id', flat=True))
         to_watchlist = [item.media for item in items.select_related('media').prefetch_related('media__languages')
                         if item.media_id not in in_watchlist]
     return list(to_log.values()), to_watchlist

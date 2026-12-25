@@ -1328,7 +1328,8 @@ They all need to be authenticated, and return the connected account: `{"username
 - `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
 - `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`, with their title, year, backdrop and, for
   the ones to log, `watched_at`. Before the import of the
-  whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done
+  whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done,
+  `DELETE` with the same body removes it from HyperTube: its views missing on Letterboxd, or its place in the watchlist
 - `POST /users/letterboxd/not-found/` `{"name", "year", "type", "id", "status", "dates"}`: imports the media chosen for a film not found, `status` is
   `log`, `watched` or `watchlist`. `DELETE` `{"name", "year", "ignore"}` ignores it, or only removes it from the list when `ignore` is
   false: the next import searches it again. Both are kept for the next imports

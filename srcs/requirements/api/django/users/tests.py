@@ -668,6 +668,29 @@ class LetterboxdTests(TestCase):
         self.assertEqual(self.differences(), ([550], []))
         self.assertEqual(self.client.post('/api/v1/users/letterboxd/differences/', {'id': 1, 'type': 'log'}, format='json').status_code, 404)
 
+    def test_differences_removed(self):
+        def remove(**data):
+            return self.client.delete('/api/v1/users/letterboxd/differences/', data, format='json').status_code
+
+        media, alien = Media.objects.get(tmdb_id=550), create_movie(348, 'Alien', '1979')
+        other = User.objects.create(username='other')
+        for user in (self.user, other):
+            UserWatchlist.objects.create(user=user, media=alien)
+        other_view = UserHistory.objects.create(user=other, media=media, complete=True, watched_at=at(1))
+        self.import_export()
+        # the view that is on Letterboxd is kept, even when it's the last one
+        for day in (at(1), at(5)):
+            self.watch(day)
+        self.log(Log(at(20).date()))
+        self.assertEqual(self.differences(), ([550], [348]))
+        self.assertEqual(remove(id=550, type='log'), 204)
+        self.assertEqual([view.letterboxd_date for view in self.views()], [at(20).date()])
+        self.assertEqual(remove(id=348, type='watchlist'), 204)
+        self.assertEqual(self.differences(), ([], []))
+        self.assertTrue(UserHistory.objects.filter(id=other_view.id).exists())
+        self.assertEqual(UserWatchlist.objects.get().user, other)
+        self.assertEqual((remove(id=1, type='log'), remove(id=550, type='x')), (404, 400))
+
     # account
 
     def test_connect(self):
