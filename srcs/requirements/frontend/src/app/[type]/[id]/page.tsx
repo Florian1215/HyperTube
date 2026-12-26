@@ -328,8 +328,7 @@ export default function MediaPage() {
 
     return (<div className="flex flex-col gap-6 xl:gap-10">
         {meta}
-        <MediaHero media={heroMedia} placeholderSrc={cardImage}
-                   imageClassName={`transition-transform motion-reduce:transition-none ${launching ? "scale-120 duration-[30s] ease-out" : "duration-700"}`} childrenAction={() => {
+        <MediaHero media={heroMedia} placeholderSrc={cardImage} childrenAction={() => {
             if (errorStr || !media)
                 return undefined;
             if (startVideo && streamPath && runtime !== undefined) {
