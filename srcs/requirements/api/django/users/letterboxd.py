@@ -57,6 +57,8 @@ NAMESPACES = {'letterboxd': 'https://letterboxd.com', 'tmdb': 'https://themovied
 # the films of a page of the watchlist: 'Fight Club (1999)'
 WATCHLIST_FILM = re.compile(r'data-item-name="([^"]+) \((\d{4})\)"')
 MATCH_LIFETIME = 30 * 24 * 3600
+# the next page of the watchlist to read
+WATCHLIST_PAGE_LIFETIME = 24 * 3600
 # one request for each
 MAX_TITLES_READ = 3
 # with the same title, the year alone can be this wrong
@@ -143,6 +145,9 @@ def sync_feed(account, language='en'):
 def fetch_watchlist_page(username, page):
     """[(name, year)], the last films added first."""
     response = requests.get(f'{settings.LETTERBOXD_URL}/{username}/watchlist/page/{page}/', timeout=15)
+    if page > 1 and response.status_code == 404:
+        # after the last page
+        return []
     response.raise_for_status()
     return [(html.unescape(name), int(year)) for name, year in WATCHLIST_FILM.findall(response.text)]
 
@@ -163,9 +168,13 @@ def is_in_films(media, films):
 
 def sync_watchlist(account):
     """The films added to the watchlist of Letterboxd since the import aren't missing there anymore.
-    Letterboxd blocks the programs that read many pages: the next one is only read when films were found on this one."""
-    missing, page = get_differences(account)[1], 1
-    while missing:
+    Letterboxd blocks the programs that read many pages: each sync reads the last films added, then only one of the next pages,
+    the following one at the next sync."""
+    missing = get_differences(account)[1]
+    key = f'letterboxd:watchlist-page:{account.id}'
+    for page in (1, cache.get(key, 2)):
+        if not missing:
+            return
         try:
             films = fetch_watchlist_page(account.username, page)
         except requests.RequestException as exc:
@@ -173,12 +182,14 @@ def sync_watchlist(account):
             logger.warning('Letterboxd watchlist of %s not read: %s', account.user, exc)
             return
         found = [media for media in missing if is_in_films(media, films)]
-        if not found:
-            return
         for media in found:
             save_film(account, media, in_watchlist=True)
         missing = [media for media in missing if media not in found]
-        page += 1
+        if page > 1:
+            # after the last page, back to the first ones
+            cache.set(key, page + 1 if films else 2, WATCHLIST_PAGE_LIFETIME)
+        elif not films:
+            return
 
 
 # ---------------------------------------------------- EXPORTED FILES --------------------------------------------------

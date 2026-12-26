@@ -602,7 +602,8 @@ class LetterboxdTests(TestCase):
     def sync_watchlist(self, *pages):
         """The numbers of the pages read."""
         def get(url, **_):
-            return Mock(text=pages[int(url.split('/')[-2]) - 1])
+            page = int(url.split('/')[-2])
+            return Mock(text=pages[page - 1] if page <= len(pages) else '')
 
         self.account.refresh_from_db()
         with patch('users.letterboxd.requests.get', side_effect=get) as request:
@@ -617,7 +618,7 @@ class LetterboxdTests(TestCase):
         self.import_export()
         self.assertEqual(self.differences(), ([], [348]))
         # another film with the same title
-        self.assertEqual(len(self.sync_watchlist('<div data-item-name="Alien (2003)">')), 1)
+        self.assertEqual(len(self.sync_watchlist('<div data-item-name="Alien (2003)">')), 2)
         self.assertEqual(self.differences(), ([], [348]))
         self.assertEqual(len(self.sync_watchlist(alien)), 1)
         self.assertEqual(self.differences(), ([], []))
@@ -633,6 +634,18 @@ class LetterboxdTests(TestCase):
         with patch('medias.fetch.TMDBService') as tmdb:
             tmdb.return_value.get_media.return_value = {'title': "Amélie & Co", 'overview': ''}
             self.assertEqual(len(self.sync_watchlist('<div data-item-name="Alien (1979)">', '<div data-item-name="Am&eacute;lie &amp; Co (2001)">')), 2)
+        self.assertEqual(self.differences(), ([], []))
+
+    def test_film_added_long_ago_to_the_watchlist_of_letterboxd(self):
+        cache.clear()
+        UserWatchlist.objects.create(user=self.user, media=create_movie(348, 'Alien', '1979'))
+        self.import_export()
+        other, alien = '<div data-item-name="Heat (1995)">', '<div data-item-name="Alien (1979)">'
+        # two pages for each sync, from the start again after the last one
+        for page in (2, 3, 4, 2):
+            self.assertEqual([url.split('/')[-2] for url in self.sync_watchlist(other, other, other)], ['1', str(page)])
+        self.assertEqual(self.differences(), ([], [348]))
+        self.assertEqual(len(self.sync_watchlist(other, other, alien)), 2)
         self.assertEqual(self.differences(), ([], []))
 
     def test_watchlist_of_letterboxd_not_read(self):

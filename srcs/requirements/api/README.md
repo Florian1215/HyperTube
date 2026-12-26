@@ -1325,7 +1325,7 @@ They all need to be authenticated, and return the connected account: `{"username
 
 - `GET /users/letterboxd/`: the account and the progress of the import (`status`: `idle`, `importing` or `error`, `done`, `total`, `not_found`)
 - `PUT /users/letterboxd/` `{"username"}`: connects a Letterboxd account. Its public RSS feed (the last logs) is read now, then every 15 minutes,
-  with the first page of its public watchlist when a film of the watchlist of HyperTube is missing there
+  with the first page of its public watchlist and one of the next pages, in turn, when a film of the watchlist of HyperTube is missing there
 - `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
 - `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`, with their title, year, backdrop and, for
   the ones to log, `watched_at`. Before the import of the
