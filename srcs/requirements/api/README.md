@@ -1352,6 +1352,19 @@ A log watched within 3 days of a view of HyperTube is linked to it instead of be
 The titles not found of the first imports were added as watched, even the ones of the watchlist. Importing a complete export again (diary, watched
 and watchlist) corrects them: the view is removed and the film goes back to the watchlist (`correct_watched`). A view marked on HyperTube is kept.
 
+## Next episode of a series
+
+`next_episode` (`GET /series/{id}/`) and `continue-watching` follow the same rule (`medias/next_episode.py`), the site and the apps only display it:
+
+1. the episode in progress, unless another one was finished since
+2. else the first episode not watched after the last one watched: the one with the latest `watched_at`, or the furthest one when no view has a date.
+   The time a view without a date was saved is never used as the order of the views. When this last view is a rewatch, the episodes watched before it are offered again
+3. else, an episode skipped before, then the first one of the series: only on its page, not in `continue-watching`
+
+An episode not released yet is only offered on the page. The specials (season 0) are only offered when they are in progress.
+
+---
+
 ## Stream endpoints *(temporarily public — will move behind auth)*
 
 ### GET /stream/{id}

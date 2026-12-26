@@ -6,7 +6,6 @@ from rest_framework import serializers
 
 from comments.models import Comment
 from medias.models import Media
-from series.models import Episode
 from users.models import LetterboxdAccount, User, UserFollow, UserHistory, UserWatchlist
 from users.serializers import UserSerializer
 from users.visibility import history_visible
@@ -89,33 +88,6 @@ def get_serie_progress(serie, user):
     res['progress'] = last.progress
     res['watched_at'] = last.watched_at
     res.update(get_progress_ratio(count_watched_serie_episodes(serie, user), serie.number_of_episodes))
-    return res
-
-
-def get_next_episode(serie, user):
-    res = {'season_number': 1, 'episode_number': 1, 'progress': 0}
-    if not user:
-        return res
-    history = UserHistory.objects.filter(user=user, media=serie, episode__isnull=False)
-    last = history.order_by('-updated_at', '-episode__season__season_number', '-episode__episode_number').first()
-    if last is None:
-        return res
-
-    season_number = last.episode.season.season_number
-    episode_number = last.episode.episode_number
-    if last.complete:
-        if Episode.objects.filter(season=last.episode.season, episode_number__gt=episode_number).exists():
-            episode_number += 1
-        elif season_number < (serie.number_of_seasons or 0):
-            season_number, episode_number = season_number + 1, 1
-        else:
-            return res
-    res['season_number'] = season_number
-    res['episode_number'] = episode_number
-    current = history.filter(episode__season__season_number=season_number, episode__episode_number=episode_number
-                             ).order_by('-updated_at').first()
-    if current and not current.complete:
-        res['progress'] = current.progress
     return res
 
 

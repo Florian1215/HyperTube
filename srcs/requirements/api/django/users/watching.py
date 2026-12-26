@@ -7,44 +7,56 @@ from rest_framework.exceptions import APIException
 from config.cache import is_released
 from medias.fetch import get_or_fetch_media
 from medias.models import Media
+from medias.next_episode import FOLLOWING, find_next_episode, get_last_dated_view, get_started_view
 from series.models import Episode
 from series.fetch import get_or_fetch_season
 from torrents.models import TorrentRequest
 from users.models import UserHistory
 
 
-def get_next_released_episode(request, serie, episode):
+def get_next_released_episode(request, serie, views):
+    """The rule of the page of the series (medias/next_episode.py), once its seasons are up to date."""
     try:
         serie = get_or_fetch_media(request, serie.tmdb_id, 'series')
-        season_number = episode.season.season_number
-        season = get_or_fetch_season(request, serie, season_number)
-        following = season.episodes.filter(episode_number__gt=episode.episode_number).order_by('episode_number').first()
-        if following is None and season_number < (serie.number_of_seasons or 0):
-            following = get_or_fetch_season(request, serie, season_number + 1).episodes.order_by('episode_number').first()
+        # the episodes released since are in the season of the last one watched, or in the next one
+        last = get_last_dated_view(views) or max(
+            (view for view in views if view.complete), default=None,
+            key=lambda view: (view.episode.season.season_number, view.episode.episode_number))
+        if last is None:
+            return None
+        fetched = {last.episode.season.season_number}
+        get_or_fetch_season(request, serie, last.episode.season.season_number)
+        while (following := find_next_episode(serie, views)).reason == FOLLOWING and following.season_number not in fetched:
+            fetched.add(following.season_number)
+            get_or_fetch_season(request, serie, following.season_number)
     except APIException:
         return None
-    if following is None or not following.release_date or not is_released(following.release_date):
+    if following.reason != FOLLOWING or following.episode is None or not is_released(following.episode.release_date):
         return None
     return following
 
 
 def get_continue_watching(request, user_id):
-    last_watched = UserHistory.objects.filter(user=user_id).select_related('media', 'episode__season').order_by(
-        'media', '-updated_at', '-episode__season__season_number', '-episode__episode_number'
-    ).distinct('media')
+    histories = {}
+    for history in UserHistory.objects.filter(user=user_id).select_related(
+            'media', 'episode__season').order_by('-updated_at'):
+        histories.setdefault(history.media_id, []).append(history)
     items = []
-    for history in last_watched:
+    for views in histories.values():
+        history = views[0]
         date = history.updated_at
-        if history.complete:
-            if history.episode is None:
-                continue
-            following = get_next_released_episode(request, history.media, history.episode)
-            if following is None:
-                continue
-            released_at = datetime.fromisoformat(following.release_date[:10]).replace(tzinfo=timezone.utc)
-            date = max(date, released_at)
-            history = UserHistory(user_id=user_id, media=history.media, episode=following)
-        elif history.progress <= 0:
+        if history.media.type == 'series':
+            serie = history.media
+            views = [view for view in views if view.episode_id]
+            history = get_started_view(views, get_last_dated_view(views))
+            if history is None:
+                following = get_next_released_episode(request, serie, views)
+                if following is None:
+                    continue
+                released_at = datetime.fromisoformat(following.episode.release_date[:10]).replace(tzinfo=timezone.utc)
+                date = max(date, released_at)
+                history = following.view or UserHistory(user_id=user_id, media=serie, episode=following.episode)
+        elif history.complete or history.progress <= 0:
             continue
         history.rewatch = False
         history.requested = False

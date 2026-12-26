@@ -6,7 +6,8 @@ from series.serializers import SmallEpisodeSerializer
 from torrents.models import DownloadMedia, Torrent
 from medias.fetch import get_or_fetch_media_lang
 from medias.models import Media, Cast, Crew
-from medias.progress import count_watched_serie_episodes, get_views, get_watched_by, MediaProgressMixin, MediaWatchlistMixin, get_next_episode, \
+from medias.next_episode import get_next_episode
+from medias.progress import count_watched_serie_episodes, get_views, get_watched_by, MediaProgressMixin, MediaWatchlistMixin, \
     is_to_log_on_letterboxd, remove_watched_from_watchlist
 from users.models import UserHistory
 from users.serializers import UserSerializer
