@@ -9,7 +9,7 @@ import {getNativeAudio, getNativeSubtitle, iNativeVideo, setNativeAudio, setNati
 import {useLocale} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {patchUser} from "@/services/users.service";
-import {syncMediaProgress, updateMediaProgress} from "@/services/medias.service";
+import {syncMediaProgress, updateMediaProgress, updateVisitorProgress} from "@/services/medias.service";
 import {openLetterboxd, useLetterboxd} from "@/services/letterboxd.service";
 import {iMediaDetails} from "@/types/media";
 import IconButton from "@/components/ui/Button/IconButton";
@@ -65,7 +65,7 @@ function getSavedSubtitle(tracks: iSubtitleTrack[]) {
     return (sameLanguage.find(({track}) => !track.forced) ?? sameLanguage[0])?.index;
 }
 
-export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumber, episodeNumber, episodeName, user, setErrorAction, tAction, nextEpisodeAction, nextEpisodeShownAction, endedAction}: {media: iMediaDetails, src: string, runtime: number, startAt?: number, seasonNumber?: number, episodeNumber?: number, episodeName?: string, user?: iUser, setErrorAction: (e: string) => void, tAction: tT, nextEpisodeAction?: () => void, nextEpisodeShownAction?: () => void, endedAction?: () => void}) {
+export default function VideoPlayer({media, src, streamId, runtime, startAt=0, seasonNumber, episodeNumber, episodeName, user, setErrorAction, tAction, nextEpisodeAction, nextEpisodeShownAction, endedAction}: {media: iMediaDetails, src: string, streamId: string, runtime: number, startAt?: number, seasonNumber?: number, episodeNumber?: number, episodeName?: string, user?: iUser, setErrorAction: (e: string) => void, tAction: tT, nextEpisodeAction?: () => void, nextEpisodeShownAction?: () => void, endedAction?: () => void}) {
     const videoRef = useRef<iNativeVideo>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const pauseCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -395,16 +395,24 @@ export default function VideoPlayer({media, src, runtime, startAt=0, seasonNumbe
         if (!isSeeking)
             setSeekTime(video.currentTime);
 
-        if (user && !setComplete.current && fullDuration > 0) {
+        if (!setComplete.current && fullDuration > 0) {
             const progress = Math.floor(video.currentTime);
             if (video.currentTime + completeBefore > fullDuration) {
                 setComplete.current = true;
+                if (!user) {
+                    updateVisitorProgress(streamId, 100).catch(() => {setComplete.current = false;});
+                    return;
+                }
                 updateMediaProgress(media.id, media.type, progress, 100, true, true, seasonNumber, episodeNumber).then((data) => {
                     syncMediaProgress(queryClient, user.id, media, data, episodeNumber);
                 }).catch(() => {setComplete.current = false;});
             } else if (progress > min5 && Math.abs(progress - lastSent.current) >= 15) {
                 lastSent.current = progress;
                 const pourcent = Math.min(100, Math.ceil((video.currentTime / fullDuration) * 100));
+                if (!user) {
+                    updateVisitorProgress(streamId, pourcent).catch(() => {});
+                    return;
+                }
                 updateMediaProgress(media.id, media.type, progress, pourcent, false, true, seasonNumber, episodeNumber).then((data) => {
                     syncMediaProgress(queryClient, user.id, media, data, episodeNumber);
                 }).catch(() => {});

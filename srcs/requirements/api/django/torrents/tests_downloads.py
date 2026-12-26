@@ -1,4 +1,5 @@
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -14,7 +15,7 @@ from config.exceptions import InsufficientStorage, external_service
 from medias.models import Media
 from torrents.models import DownloadMedia, Torrent
 from torrents.tasks import TorrentFileError, download_and_transcode
-from users.models import User
+from users.models import User, UserHistory
 
 LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
 KEY = 'C411-KEY'
@@ -63,6 +64,61 @@ class AnonymousDownloadTests(TestCase):
         self.assertEqual([self.start(0).status_code for _ in range(4)], [507] * 4)
         self.disk_space.side_effect = None
         self.assertEqual([self.start(i).status_code for i in range(4)], [201] * 3 + [429])
+
+
+@override_settings(NTFY_TOPIC='')
+class WatchedPourcentTests(TestCase):
+    def setUp(self):
+        self.torrents = create_torrents(3)
+        self.user = User.objects.create_user('user')
+        self.admin = User.objects.create_superuser('admin', password='x')
+
+    def download(self, number, user=None, stream_id=None):
+        return DownloadMedia.objects.create(id=stream_id or f't{number}', torrent=self.torrents[number], requested_by=user, status='completed', size=1)
+
+    def watch(self, stream_id, pourcent, user=None):
+        client = APIClient()
+        client.force_authenticate(user)
+        return client.patch(f'/api/v1/downloads/{stream_id}/progress/', {'pourcent': pourcent}, format='json').status_code
+
+    def get_pourcents(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        return {d['id']: d['watched_pourcent'] for d in client.get('/api/v1/admin-panel/downloads/').data['results']}
+
+    def test_visitor(self):
+        self.download(0)
+        self.download(1, self.user)
+        self.assertEqual([self.watch('t0', 42), self.watch('t1', 42), self.watch('t0', 80, self.user)], [204] * 3)
+        self.assertEqual([self.watch('t0', 101), self.watch('t0', 'a')], [400] * 2)
+        self.assertEqual(self.get_pourcents(), {'t0': 42, 't1': 0})
+
+    def test_user(self):
+        media = self.torrents[0].media
+        self.download(0, self.user)
+        self.download(1, self.admin)
+        view = UserHistory.objects.create(user=self.user, media=media, pourcent=100, complete=True,
+                                          watched_at=timezone.now() - timedelta(days=30))
+        # finished long before this download, that is to watch it again
+        self.assertEqual(self.get_pourcents(), {'t0': 0, 't1': 0})
+        UserHistory.objects.create(user=self.user, media=media, pourcent=30)
+        self.assertEqual(self.get_pourcents(), {'t0': 30, 't1': 0})
+        view.watched_at = timezone.now()
+        view.save()
+        self.assertEqual(self.get_pourcents(), {'t0': 100, 't1': 0})
+
+    def test_episode_of_a_pack(self):
+        media = self.torrents[0].media
+        media.type = 'series'
+        media.save()
+        season = media.seasons.create(season_number=2, rating=8, release_date='2025-01-01')
+        episodes = [season.episodes.create(serie=media, episode_number=n, episode_type='standard', runtime=50, rating=8) for n in (1, 2)]
+        self.download(0, self.user, 't0/s2e1')
+        self.download(0, self.user, 't0/s2e2')
+        self.download(1, None, 't1/s2e1')
+        UserHistory.objects.create(user=self.user, media=media, episode=episodes[1], pourcent=60)
+        self.assertEqual(self.watch('t1/s2e1', 15), 204)
+        self.assertEqual(self.get_pourcents(), {'t0/s2e1': 0, 't0/s2e2': 60, 't1/s2e1': 15})
 
 
 @override_settings(NTFY_TOPIC='topic', C411_API_KEY=KEY, CACHES={'default': {**LOCAL, 'LOCATION': 'errors'}, 'local': LOCAL})

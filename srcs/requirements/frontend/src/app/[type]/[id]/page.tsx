@@ -334,7 +334,7 @@ export default function MediaPage() {
                 return undefined;
             if (startVideo && streamPath && runtime !== undefined) {
                 const isSerie = media.type === "series";
-                return <VideoPlayer key={streamPath} media={media} user={user} src={`${API_URL}${streamPath}`} runtime={runtime ?? 0}
+                return <VideoPlayer key={streamPath} media={media} user={user} src={`${API_URL}${streamPath}`} streamId={streamPath.replace(/^stream\/|\/stream\.m3u8$/g, "")} runtime={runtime ?? 0}
                                     startAt={resumeAt}
                                     seasonNumber={isSerie ? watchedEpisode.season : undefined} episodeNumber={isSerie ? watchedEpisode.episode : undefined} episodeName={isSerie ? episodeDetails?.name : undefined}
                                     setErrorAction={setError} tAction={t} nextEpisodeAction={followingEpisode ? showFollowingEpisode : undefined} nextEpisodeShownAction={() => setPreloadFollowing(true)} endedAction={isSerie ? showFollowingEpisode : undefined}/>;

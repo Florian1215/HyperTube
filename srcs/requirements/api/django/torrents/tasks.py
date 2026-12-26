@@ -260,7 +260,8 @@ def start_download(torrent, lang, user=None, episode_number=None, season_number=
         id=stream_id, defaults={'torrent': torrent, 'language': lang, 'requested_by': user, 'job': job})
     if not start:
         start = DownloadMedia.objects.filter(id=stream_id, status='error').update(
-            status='downloading', language=lang, error=None, requested_by=user, job=job, progress=0, active_at=timezone.now()) == 1
+            status='downloading', language=lang, error=None, requested_by=user, job=job, progress=0, visitor_pourcent=0,
+            active_at=timezone.now()) == 1
     if not start:
         return download, False
     try:

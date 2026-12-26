@@ -1,9 +1,10 @@
 from django.urls import path
 
-from torrents.views import TorrentsApiView, TorrentFileApiView, TorrentHLSApiView
+from torrents.views import DownloadProgressApiView, TorrentsApiView, TorrentFileApiView, TorrentHLSApiView
 
 urlpatterns = [
     path('torrents/<str:torrent_id>/', TorrentsApiView.as_view(), name='torrent'),
     path('torrents/<str:torrent_id>/file/', TorrentFileApiView.as_view(), name='torrent-file'),
+    path('downloads/<path:stream_id>/progress/', DownloadProgressApiView.as_view(), name='download-progress'),
     path('stream/<str:torrent_id>/<path:filename>', TorrentHLSApiView.as_view(), name='torrent-hls')
 ]

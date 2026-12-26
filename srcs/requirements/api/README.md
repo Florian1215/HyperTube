@@ -1401,12 +1401,18 @@ every player has the same ones. `?raw` on a `.vtt` gives it without its delay. F
 - `GET /admin-panel/downloads/{id}/subtitles/`: `[{"file", "language", "title", "forced", "is_added", "offset"}]`, also returned by the next ones
 - `POST /admin-panel/downloads/{id}/subtitles/`: adds a `file` (.srt or .vtt, 5 MB maximum) in a `language` (`fr`)
 - `PATCH /admin-panel/downloads/{id}/subtitles/{file}/`: `{"offset"}` in seconds, displayed later when it's positive
+### PATCH /downloads/{id}/progress/
+
+`{"pourcent"}` watched by a visitor without an account, `{id}` being the one of the stream (`{torrent}`, `{torrent}/e3`, `{torrent}/s1e3`).
+Always `204`: ignored with an account (the history is used), and on a download started by a user.
+
 - `DELETE /admin-panel/downloads/{id}/subtitles/{file}/`: removes an added subtitle
 
 They are kept when the download expires, with its torrent.
 
 ### GET /stream/{id}/{segment}
 
+- `watched_pourcent` in this list: % watched by the user who started the download, or by the last visitor without an account when it was one
 Serves a single `.ts` segment (e.g. `stream0.ts`). The player fetches these automatically from the playlist.
 
 **Response:** `200 OK` — `Content-Type: video/mp2t`

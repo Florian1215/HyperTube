@@ -1,4 +1,5 @@
 import React from "react";
+import {useTranslations} from "next-intl";
 import {Link} from "@/i18n/navigation";
 import LoadingImage from "@/components/ui/LoadingImage";
 import HoverEffect from "@/components/ui/HoverEffect";
@@ -35,13 +36,19 @@ export function AdminCell({children, className = ""}: {children?: React.ReactNod
     return (<td className={`px-3 py-2 align-middle text-sm ${className}`}>{children}</td>);
 }
 
-/** Same hover effect as the media cards: the image follows the cursor. */
-export function MediaThumbnail({media, href}: {media: iAdminMedia, href: string}) {
+/** Same hover effect as the media cards: the image follows the cursor. `pourcent` is what was watched. */
+export function MediaThumbnail({media, href, pourcent = 0}: {media: iAdminMedia, href: string, pourcent?: number}) {
+    const t = useTranslations("adminPanel");
+
     return (<Link href={href} className="block relative w-24 sm:w-32 aspect-video shrink-0 group hover:z-10">
         <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media">
             {media.backdrop_url ?
                 <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
                 <div className="size-full bg-gray"/>}
+            {pourcent > 0 && <>
+                <span title={t("watchedPourcent", {pourcent})} className="absolute bottom-2 right-1 px-1 rounded bg-black/70 text-white text-xs font-semibold z-10">{pourcent}%</span>
+                <div className="absolute bottom-0 left-0 h-1.5 rounded-full bg-accent z-10" style={{width: `${pourcent}%`}}/>
+            </>}
         </HoverEffect>
     </Link>);
 }

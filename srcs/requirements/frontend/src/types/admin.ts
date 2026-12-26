@@ -28,6 +28,8 @@ export interface iAdminDownload {
     last_watched_at: string
     /** from a .torrent given to a request, else found automatically */
     is_imported: boolean
+    /** by the user who started it, or by the last visitor without an account when it was one */
+    watched_pourcent: number
 }
 
 /** A subtitle of a download; `offset` is in seconds, later when it's positive. */

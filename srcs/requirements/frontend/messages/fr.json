@@ -464,6 +464,7 @@
     },
     "deleteDownload": "Supprimer le téléchargement",
     "deleteAll": "Tout supprimer",
+    "watchedPourcent": "Visionné à {pourcent} %",
     "deleteAllTitle": "Supprimer les téléchargements de cette page",
     "noDownloads": "Aucun téléchargement.",
     "noRequests": "Aucune demande.",

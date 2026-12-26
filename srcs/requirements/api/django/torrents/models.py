@@ -104,6 +104,8 @@ class DownloadMedia(models.Model):
     size = models.BigIntegerField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_watched_at = models.DateTimeField(default=timezone.now)
+    # % watched by the last visitor without an account, when it was started by one: they have no UserHistory
+    visitor_pourcent = models.IntegerField(default=0)
 
     def __str__(self):
         return self.torrent.title

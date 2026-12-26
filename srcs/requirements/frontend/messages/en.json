@@ -464,6 +464,7 @@
     },
     "deleteDownload": "Delete the download",
     "deleteAll": "Delete all",
+    "watchedPourcent": "{pourcent}% watched",
     "deleteAllTitle": "Delete the downloads of this page",
     "noDownloads": "No download.",
     "noRequests": "No request.",

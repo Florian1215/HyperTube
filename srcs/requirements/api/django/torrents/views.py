@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, Throttled
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import serializers, status
 
 from config import settings
 from config.errors import ANONYMOUS_DOWNLOAD_LIMIT, TORRENT_NOT_FOUND, TRANSCODE_SERVER_UNREACHABLE
@@ -123,6 +123,23 @@ class TorrentsApiView(APIView):
         if not started:
             return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error, download.progress)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)
+
+
+class DownloadProgressSerializer(serializers.Serializer):
+    pourcent = serializers.IntegerField(min_value=0, max_value=100)
+
+
+class DownloadProgressApiView(APIView):
+    """What a visitor without an account watched of a video, for the downloads page of the admins.
+    Only kept on a download started by a visitor: the ones of the users have their history."""
+
+    @staticmethod
+    def patch(request, stream_id):
+        serializer = DownloadProgressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not request.user.is_authenticated:
+            DownloadMedia.objects.filter(id=stream_id, requested_by__isnull=True).update(visitor_pourcent=serializer.validated_data['pourcent'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def download_torrent_file(url):

@@ -101,7 +101,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
     const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
 
     return (<AdminRow>
-        <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href}/></AdminCell>
+        <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={download.watched_pourcent}/></AdminCell>
         <AdminCell className="max-w-80">
             <p className="font-semibold uppercase truncate">{media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
             <p className="text-xs text-gray truncate" title={download.torrent_title}>{download.torrent_title}</p>

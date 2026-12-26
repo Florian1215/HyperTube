@@ -2,6 +2,7 @@
 import math
 import re
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -46,6 +47,29 @@ class AdminMediaSerializer(serializers.Serializer):
         }
 
 
+def get_watched_pourcents(downloads):
+    """{download id: % watched by who started it}, in one query for the whole page."""
+    downloads = list(downloads)
+    views = {}
+    for view in UserHistory.objects.filter(user__in={d.requested_by_id for d in downloads if d.requested_by_id},
+                                           media__in={d.torrent.media_id for d in downloads}) \
+            .order_by('updated_at').values_list('user_id', 'media_id', 'episode__season__season_number', 'episode__episode_number',
+                                                'complete', 'pourcent', Coalesce('watched_at', 'updated_at')):
+        views.setdefault(view[:4], []).append(view[4:])
+    pourcents = {}
+    for download in downloads:
+        if download.requested_by_id is None:
+            pourcents[download.id] = download.visitor_pourcent
+            continue
+        season_number, episode_number = download.get_episode_numbers() if download.torrent.media.type == 'series' else (None, None)
+        # like torrents/storage.py: a media finished before was downloaded to be watched again
+        since = download.created_at - timedelta(days=1)
+        key = (download.requested_by_id, download.torrent.media_id, season_number, episode_number)
+        watched = [100 if complete else pourcent for complete, pourcent, seen_at in views.get(key, []) if not complete or seen_at >= since]
+        pourcents[download.id] = watched[-1] if watched else 0
+    return pourcents
+
+
 class AdminDownloadSerializer(serializers.ModelSerializer):
     media = AdminMediaSerializer(source='torrent.media')
     torrent_title = serializers.CharField(source='torrent.title')
@@ -57,11 +81,15 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     size = serializers.SerializerMethodField()
     # annotated: reading the .torrent of every row would be slow
     is_imported = serializers.BooleanField()
+    watched_pourcent = serializers.SerializerMethodField()
 
     class Meta:
         model = DownloadMedia
         fields = ['id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
-                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported']
+                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent']
+
+    def get_watched_pourcent(self, obj):
+        return self.context['watched'][obj.id]
 
     @staticmethod
     def get_episode_match(obj):
@@ -107,6 +135,11 @@ class AdminDownloadsApiView(generics.ListAPIView):
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2]}
+
+    def get_serializer(self, *args, **kwargs):
+        if args:
+            kwargs['context'] = {**self.get_serializer_context(), 'watched': get_watched_pourcents(args[0])}
+        return super().get_serializer(*args, **kwargs)
 
 
 class AdminDownloadDeleteApiView(generics.DestroyAPIView):
@@ -281,7 +314,8 @@ class AdminRequestImportApiView(APIView):
         download = import_torrent(torrent_request, file.read())
         download.refresh_from_db()
         download.is_imported = True
-        context = {'request': request, 'lang': get_language_from_request(request)[:2]}
+        context = {'request': request, 'lang': get_language_from_request(request)[:2],
+                   'watched': get_watched_pourcents([download])}
         return Response(AdminDownloadSerializer(download, context=context).data, status=status.HTTP_201_CREATED)
 
 
