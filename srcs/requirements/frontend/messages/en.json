@@ -88,6 +88,8 @@
     "rewatch": "Rewatch",
     "addToWatchlist": "Add to watchlist",
     "removeFromWatchlist": "Remove from watchlist",
+    "like": "Like",
+    "unlike": "Unlike",
     "watchlist": "Watchlist",
     "setFeature": "Feature this movie",
     "logMedia": "Log this {type, select, episode {episode} other {movie}}",
@@ -201,9 +203,9 @@
       "private": "Private"
     },
     "visibilityDescription": {
-      "public": "Everyone can see your history, watchlist and comments on your profile.",
-      "friends": "Only people you follow who also follow you can see your history, watchlist and comments on your profile.",
-      "private": "Only you can see your history, watchlist and comments on your profile."
+      "public": "Everyone can see your history, watchlist, likes and comments on your profile.",
+      "friends": "Only people you follow who also follow you can see your history, watchlist, likes and comments on your profile.",
+      "private": "Only you can see your history, watchlist, likes and comments on your profile."
     },
     "letterboxd": {
       "differences": "To add on Letterboxd ({count})",
@@ -217,6 +219,7 @@
       "import": "Import my whole account",
       "importing": "Importing: {done} / {total}",
       "importDescription": "<link>Export</link> your Letterboxd data",
+      "opinionsMissing": "Import your export again to add your likes and reviews. Nothing will be added twice.",
       "timeLeft": "{minutes, plural, one {About 1 minute left} other {About # minutes left}}",
       "importInBackground": "You can leave this page, the import continues in the background.",
       "watchedCount": "{count, plural, one {film imported} other {films imported}}",
@@ -249,6 +252,7 @@
       "movies": "Movies",
       "series": "Series",
       "watchlist": "Watchlist",
+      "likes": "Likes",
       "comments": "Comments"
     },
     "remove": "Remove",
@@ -269,7 +273,8 @@
       "fadeWatched": "Fade the ones I've watched",
       "dateColumn": {
         "history": "Watched",
-        "watchlist": "Added"
+        "watchlist": "Added",
+        "likes": "Liked"
       },
       "viewed": "Watched on {date}",
       "viewedUnknown": "Already watched",
@@ -289,6 +294,8 @@
     },
     "watchlistSearchPlaceholder": "Search the watchlist...",
     "noWatchlistYet": "No movie or series in the watchlist.",
+    "likesSearchPlaceholder": "Search the likes...",
+    "noLikesYet": "No movie or series liked.",
     "fields": {
       "submit": "Save",
       "username": "Username"
@@ -301,6 +308,7 @@
     "noFollowers": "No followers yet.",
     "privateHistory": "This history is private.",
     "privateWatchlist": "This watchlist is private.",
+    "privateLikes": "These likes are private.",
     "privateComments": "These comments are private.",
     "block": "Block {username}",
     "unblock": "Unblock {username}",
@@ -422,7 +430,8 @@
       "notFound": "Page {path} not found.",
       "torrentNotFound": "Torrent not found. This film may not be available for streaming yet. Please try again later.",
       "failedChangeProgression": "Failed to update progression: {error}",
-      "failedChangeWatchlist": "Unable to update the watchlist: {error}"
+      "failedChangeWatchlist": "Unable to update the watchlist: {error}",
+      "failedChangeLike": "Unable to update the like: {error}"
     }
   },
   "meta": {
@@ -439,7 +448,7 @@
     "person": "Person",
     "personDescription": "Movies and series featuring {name}.",
     "user": "Profile",
-    "userDescription": "Movies, series, watchlist and comments of {username}.",
+    "userDescription": "Movies, series, watchlist, likes and comments of {username}.",
     "tv": "TV",
     "tvDescription": "Connect the HyperTube TV app to your account."
   },

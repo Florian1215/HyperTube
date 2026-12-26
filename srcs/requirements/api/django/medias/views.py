@@ -24,7 +24,7 @@ from torrents.models import DefaultTorrent, Torrent, TorrentRequest
 from torrents.pack_seasons import remember_season
 from torrents.selection import get_best_torrent
 from torrents.tasks import expire_inactive_downloads
-from users.models import PausedSerie, UserHistory, UserWatchlist
+from users.models import PausedSerie, UserHistory, UserLike, UserWatchlist
 
 
 class MediaApiView(LangHistoryContext, generics.RetrieveAPIView):
@@ -138,6 +138,19 @@ class MediaWatchlistApiView(generics.GenericAPIView):
         UserWatchlist.objects.filter(user=request.user, media__tmdb_id=kwargs['media_id'],
                                      media__type=kwargs['type']).delete()
         return Response({'in_watchlist': False})
+
+
+class MediaLikeApiView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        media = get_or_fetch_media(request, kwargs['media_id'], kwargs['type'])
+        UserLike.objects.get_or_create(user=request.user, media=media)
+        return Response({'liked': True})
+
+    def delete(self, request, *args, **kwargs):
+        UserLike.objects.filter(user=request.user, media__tmdb_id=kwargs['media_id'], media__type=kwargs['type']).delete()
+        return Response({'liked': False})
 
 
 def get_default_target(media, params):

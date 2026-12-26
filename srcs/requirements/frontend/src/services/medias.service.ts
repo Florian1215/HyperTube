@@ -114,6 +114,10 @@ export function updateMediaWatchlist(mediaId: string, mediaType: tMedia, inWatch
     return apiClient<{in_watchlist: boolean}>(`${mediaType}/${mediaId}/watchlist/`, undefined, {method: inWatchlist ? "POST" : "DELETE"});
 }
 
+export function updateMediaLike(mediaId: string, mediaType: tMedia, liked: boolean) {
+    return apiClient<{liked: boolean}>(`${mediaType}/${mediaId}/like/`, undefined, {method: liked ? "POST" : "DELETE"});
+}
+
 export async function hideRequestedMedia(queryClient: QueryClient, userId: number, media: Pick<iMedia, "id" | "type">) {
     await apiClient<null>(`${media.type}/${media.id}/continue-watching/`, undefined, {method: "DELETE"});
     void queryClient.invalidateQueries({queryKey: ["user-media-history", userId, "continue"]});
@@ -125,22 +129,32 @@ export async function hideRequestedMedia(queryClient: QueryClient, userId: numbe
 export async function updateSeriePause(queryClient: QueryClient, media: Pick<iMedia, "id">, paused: boolean) {
     await apiClient<Pick<iMedia, "watch_state">>(`series/${media.id}/pause/`, undefined, {method: paused ? "POST" : "DELETE"});
     // every list tells whether its series are paused
-    ["medias", "user-media-history", "user-watchlist", "user-library", "person"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
+    ["medias", "user-media-history", "user-watchlist", "user-likes", "user-library", "person"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
     void queryClient.invalidateQueries({queryKey: ["media", "series", String(media.id)]});
 }
 
-export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, inWatchlist: boolean) {
+/** The new state of a media in every list where it's displayed. */
+function syncMediaState(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, state: Pick<iMedia, "in_watchlist" | "liked">) {
     const mediaId = String(media.id);
-    const setWatchlist = <T extends Pick<iMedia, "id" | "type">>(item: T): T =>
-        (String(item.id) === mediaId && item.type === media.type) ? {...item, in_watchlist: inWatchlist} : item;
+    const setState = <T extends Pick<iMedia, "id" | "type">>(item: T): T =>
+        (String(item.id) === mediaId && item.type === media.type) ? {...item, ...state} : item;
 
-    [{queryKey: ["medias", media.type]}, {queryKey: ["user-media-history"]}, {queryKey: ["person"], predicate: (query: Query) => query.queryKey[2] === "medias"}].forEach((filters) => {
-        queryClient.setQueriesData<tListData<iMedia>>(filters, (current) => current && mapListData(current, (list) => list.results ? {...list, results: list.results.map(setWatchlist)} : list));
+    [{queryKey: ["medias", media.type]}, {queryKey: ["user-media-history"]}, {queryKey: ["user-watchlist"]}, {queryKey: ["user-likes"]}, {queryKey: ["person"], predicate: (query: Query) => query.queryKey[2] === "medias"}].forEach((filters) => {
+        queryClient.setQueriesData<tListData<iMedia>>(filters, (current) => current && mapListData(current, (list) => list.results ? {...list, results: list.results.map(setState)} : list));
     });
-    queryClient.setQueriesData<iCollection>({queryKey: ["collection"]}, (current) => current?.parts && {...current, parts: current.parts.map(setWatchlist)});
-    queryClient.setQueriesData<iMediaDetails>({queryKey: ["media", media.type, mediaId]}, (current) => current && {...current, in_watchlist: inWatchlist});
-    void queryClient.invalidateQueries({queryKey: ["user-watchlist"]});
+    queryClient.setQueriesData<iCollection>({queryKey: ["collection"]}, (current) => current?.parts && {...current, parts: current.parts.map(setState)});
+    queryClient.setQueriesData<iMediaDetails>({queryKey: ["media", media.type, mediaId]}, (current) => current && {...current, ...state});
     void queryClient.invalidateQueries({queryKey: ["user-library"]});
+}
+
+export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, inWatchlist: boolean) {
+    syncMediaState(queryClient, media, {in_watchlist: inWatchlist});
+    void queryClient.invalidateQueries({queryKey: ["user-watchlist"]});
+}
+
+export function syncMediaLike(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, liked: boolean) {
+    syncMediaState(queryClient, media, {liked});
+    void queryClient.invalidateQueries({queryKey: ["user-likes"]});
 }
 
 const NO_PROGRESS: iProgress = {progress: 0, complete: false, pourcent: 0, watched_at: ""};

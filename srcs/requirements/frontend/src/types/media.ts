@@ -19,6 +19,7 @@ export interface iMedia {
     progress: number
     watched_at: string
     in_watchlist?: boolean
+    liked?: boolean
     /** null for a movie, or a series that the user doesn't follow */
     watch_state?: "watching" | "paused" | null
     episode?: iSmallEpisode
@@ -35,7 +36,7 @@ export interface iMediaActivity extends iMedia {
     has_comment?: boolean
 }
 
-/** A media of the history or of the watchlist of a user */
+/** A media of the history, of the watchlist or liked by a user */
 export interface iLibraryMedia extends iMedia {
     /** the dates of the views of this user, the last one first: null when it's unknown */
     views: (string | null)[]

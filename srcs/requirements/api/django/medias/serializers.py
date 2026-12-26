@@ -35,6 +35,7 @@ SMALL_MEDIA_FIELDS = [
     'pourcent',
     'watched_at',
     'in_watchlist',
+    'liked',
     'watch_state',
     'type'
 ]
@@ -179,6 +180,7 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
             'watched_by',
             'to_log_on_letterboxd',
             'in_watchlist',
+            'liked',
             'watch_state',
             'type',
 

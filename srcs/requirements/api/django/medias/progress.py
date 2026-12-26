@@ -6,7 +6,7 @@ from rest_framework import serializers
 
 from comments.models import Comment
 from medias.models import Media
-from users.models import LetterboxdAccount, PausedSerie, User, UserFollow, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, PausedSerie, User, UserFollow, UserHistory, UserLike, UserWatchlist
 from users.library import watched_by
 from users.serializers import UserSerializer
 from users.visibility import history_visible
@@ -164,6 +164,7 @@ class MediaProgressMixin(serializers.Serializer):
 
 class MediaWatchlistMixin(serializers.Serializer):
     in_watchlist = serializers.SerializerMethodField()
+    liked = serializers.SerializerMethodField()
     # 'watching' or 'paused', null for a movie or a series that the user doesn't follow
     watch_state = serializers.SerializerMethodField()
 
@@ -178,14 +179,20 @@ class MediaWatchlistMixin(serializers.Serializer):
             self.context['watch_states'] = get_watch_states(request.user)
         return self.context['watch_states'].get(media['id'] if type(media) is dict else media.tmdb_id)
 
-    def get_in_watchlist(self, obj):
+    def is_in_list(self, obj, name, model):
+        """name: the key of the context where the medias of the user are kept, for the other ones to serialize."""
         request = self.context.get('request')
         if request is None or not request.user.is_authenticated:
             return False
-        if 'watchlist' not in self.context:
-            self.context['watchlist'] = set(UserWatchlist.objects.filter(user=request.user)
-                                            .values_list('media__type', 'media__tmdb_id'))
+        if name not in self.context:
+            self.context[name] = set(model.objects.filter(user=request.user).values_list('media__type', 'media__tmdb_id'))
         if type(obj) is dict:
-            return (MediaProgressMixin.get_media_type(obj), obj['id']) in self.context['watchlist']
+            return (MediaProgressMixin.get_media_type(obj), obj['id']) in self.context[name]
         media = getattr(obj, 'media', obj)
-        return (media.type, media.tmdb_id) in self.context['watchlist']
+        return (media.type, media.tmdb_id) in self.context[name]
+
+    def get_in_watchlist(self, obj):
+        return self.is_in_list(obj, 'watchlist', UserWatchlist)
+
+    def get_liked(self, obj):
+        return self.is_in_list(obj, 'likes', UserLike)

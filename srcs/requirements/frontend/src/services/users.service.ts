@@ -91,7 +91,15 @@ export function useUserWatchlist(userId?: number, page = 1) {
     );
 }
 
-export type tLibrary = "history" | "watchlist";
+export function useUserLikes(userId?: number, page = 1) {
+    return useApiQuery(
+        ["user-likes", userId, page],
+        (locale: string) => apiClient<tListResponse<iMedia>>(`users/${userId}/likes/?page=${page}`, locale),
+        !!userId
+    );
+}
+
+export type tLibrary = "history" | "watchlist" | "likes";
 
 /** Empty when it isn't filtered. year: "2024", or "2020s" for the decade; rating: the lowest one; language: the original one;
  * viewed: the year when the user watched it. */

@@ -105,7 +105,7 @@ function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, 
     const {done = 0, total = 0, not_found: notFound = [], watched_count: watchedCount = 0, series_count: seriesCount = 0,
         watchlist_count: watchlistCount = 0} = account;
     const imported = account.imported && !importing;
-    const importAgain = account.status === "error" || notFound.some((film) => !getNotFoundStatus(film));
+    const importAgain = account.status === "error" || account.opinions_missing || notFound.some((film) => !getNotFoundStatus(film));
     const openFiles = () => !saving && fileRef.current?.click();
 
     const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -133,6 +133,7 @@ function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, 
         </div>}
         {/* after the import, only when it has to be done again */}
         {(!imported || importAgain) && <>
+            {imported && account.opinions_missing && <SmallText className={`${TEXT_CLASS} text-center`}>{t("opinionsMissing")}</SmallText>}
             {/* on one line, wider than the column: it only wraps on mobile */}
             {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
                 link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,

@@ -83,7 +83,7 @@ export function updateMediaBackdrop(queryClient: QueryClient, media: Pick<iMedia
     const setBackdrop = <T extends Pick<iMedia, "id" | "type" | "backdrop_url">>(v: T): T =>
         (v.type === media.type && String(v.id) === String(media.id)) ? {...v, backdrop_url: media.backdrop_url} : v;
 
-    ["medias", "user-media-history", "user-watchlist", "user-library"].forEach((key) => {
+    ["medias", "user-media-history", "user-watchlist", "user-likes", "user-library"].forEach((key) => {
         queryClient.getQueriesData<tListData<iMedia>>({queryKey: [key]}).forEach(([queryKey, current]) => {
             if (current)
                 queryClient.setQueryData(queryKey, mapListData(current, (list) => list.results ? {...list, results: list.results.map(setBackdrop)} : list));

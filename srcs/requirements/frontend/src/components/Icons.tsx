@@ -214,9 +214,18 @@ export function EditIcon({color="dblack", size=20}) {
     </svg>);
 }
 
-export function BookmarkIcon({color="dblack", size=20, filled=false}: {color?: string, size?: number, filled?: boolean}) {
+type tFillIcon = {color?: string, size?: number, filled?: boolean};
+
+export function BookmarkIcon(props: tFillIcon) {
+    return <FillIcon path="M6 3h12v18l-6-4.5L6 21V3Z" {...props}/>;
+}
+
+export function HeartIcon(props: tFillIcon) {
+    return <FillIcon path="M12 20.5 3.9 12.4a5.1 5.1 0 0 1 7.2-7.2l.9.9.9-.9a5.1 5.1 0 0 1 7.2 7.2L12 20.5Z" {...props}/>;
+}
+
+function FillIcon({path, color="dblack", size=20, filled=false}: tFillIcon & {path: string}) {
     const fullColor = `var(--color-${color})`;
-    const path = "M6 3h12v18l-6-4.5L6 21V3Z";
     // it only bounces when it gets filled, not when it's displayed already filled
     const [wasFilled, setWasFilled] = useState(filled);
     const [bounces, setBounces] = useState(false);

@@ -207,19 +207,24 @@ class UserComingSoonApiView(UserMediasApiView):
 
 class UserWatchlistApiView(LangHistoryContext, generics.ListAPIView):
     serializer_class = SmallMediaSerializer
+    list_name = 'watchlist'
 
     def get_queryset(self):
         if not can_see_history(self.request.user, self.kwargs['user_id']):
             return Media.objects.none()
-        queryset = Media.objects.filter(watchlist__user=self.kwargs['user_id'])
+        queryset = Media.objects.filter(**{f'{self.list_name}__user': self.kwargs['user_id']})
         media_type = self.request.query_params.get('type')
         if media_type in ('movies', 'series'):
             queryset = queryset.filter(type=media_type)
-        return queryset.order_by('-watchlist__created_at')
+        return queryset.order_by(f'-{self.list_name}__created_at')
+
+
+class UserLikesApiView(UserWatchlistApiView):
+    list_name = 'likes'
 
 
 class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
-    """The medias of the history or of the watchlist, each one once, searched, filtered and sorted."""
+    """The medias of the history, of the watchlist or liked, each one once, searched, filtered and sorted."""
     serializer_class = MediaLibrarySerializer
 
     def get_queryset(self):

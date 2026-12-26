@@ -2,9 +2,10 @@
 
 - the public RSS feed of a member: their last logs with their TMDB id, read every 15 minutes
 - their public watchlist, read at the same time but only when a film of HyperTube is missing there: it isn't in the feed
-- the files exported from their settings: the whole diary, the films watched without a date and the watchlist
+- the files exported from their settings: the whole diary, the films watched without a date, the watchlist, the likes and the reviews
 
 A log is never imported next to the same view on HyperTube: both are linked (letterboxd_date), see match_views().
+The reviews become comments, see import_reviews().
 """
 import csv
 import html
@@ -18,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time as day_time, timedelta, timezone as tz
 from difflib import SequenceMatcher
+from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree
 
 import requests
@@ -28,6 +30,7 @@ from django.db.models import Count, Max
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 
+from comments.models import Comment
 from config.cache import is_released
 from config.errors import LETTERBOXD_FILE_INVALID, LETTERBOXD_FILE_TOO_LARGE, LETTERBOXD_USER_NOT_FOUND, MEDIA_NOT_FOUND
 from config.exceptions import ServiceUnavailable, external_service
@@ -38,7 +41,7 @@ from medias.progress import get_serie_progress
 from medias.services.tmdb import TMDBService
 from series.fetch import get_or_fetch_season_in
 from users.letterboxd_links import find_linked_medias
-from users.models import LetterboxdAccount, LetterboxdFilm, LetterboxdMatch, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdFilm, LetterboxdMatch, UserHistory, UserLike, UserWatchlist
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +52,11 @@ WATCHING_NOW = timedelta(hours=6)
 
 MAX_FILE_MB = 10
 MAX_CSV_SIZE = 50 * 1024 * 1024
-FILES = ('diary', 'watched', 'watchlist')
-# the export also has the logs deleted by the member, in files of the same name
-IGNORED_DIRS = {'deleted', 'orphaned', '__macosx'}
+FILES = ('diary', 'watched', 'watchlist', 'reviews')
+# the export also has the logs deleted by the member, and their lists, in files that can have the same name
+IGNORED_DIRS = {'deleted', 'orphaned', 'lists', '__macosx'}
+# the only tags of the reviews: '<3' is not one
+REVIEW_TAG = re.compile(r'<(/?)(p|br|blockquote|b|strong|i|em|a|img)\b[^>]*>', re.IGNORECASE)
 
 NAMESPACES = {'letterboxd': 'https://letterboxd.com', 'tmdb': 'https://themoviedb.org'}
 # the films of a page of the watchlist: 'Fight Club (1999)'
@@ -72,14 +77,47 @@ SUGGESTIONS_THREADS = 5
 
 
 @dataclass
-class Log:
+class Review:
+    # the day of the log, or the one of the review when the film was reviewed without a log
     date: date
+    text: str
+    published_at: datetime
+    id: str = ''
+
+
+@dataclass
+class Log:
+    # None: a review without a log
+    date: date | None
     rewatch: bool = False
     id: str = ''
     type: str = 'movies'
+    liked: bool = False
+    review: Review | None = None
 
 
 # ------------------------------------------------------ RSS FEED ------------------------------------------------------
+def read_review(content):
+    """The text of a review, without its HTML."""
+    def replace(match):
+        closing, tag = match[1], match[2].lower()
+        return '\n' if tag == 'br' else '\n\n' if closing and tag in ('p', 'blockquote') else ''
+
+    text = html.unescape(REVIEW_TAG.sub(replace, content)).replace('\x00', '').replace('\r\n', '\n')
+    return re.sub(r'\n{3,}', '\n\n', re.sub(r'[ \t]+\n[ \t]*|\n[ \t]+', lambda match: '\n', text)).strip()
+
+
+def read_feed_review(item, watched_date, log_id):
+    # letterboxd-watch-1: its description only tells when the film was watched
+    if '-review-' not in item.findtext('guid', default=''):
+        return None
+    text = read_review(item.findtext('description', default=''))
+    if not text:
+        return None
+    published_at = parsedate_to_datetime(item.findtext('pubDate')) if item.findtext('pubDate') else timezone.now()
+    return Review(watched_date or published_at.date(), text, published_at, log_id)
+
+
 def fetch_feed(username):
     """The last logs of a member: [(tmdb_id, Log)]. Their feed also has their lists."""
     with external_service('Letterboxd', LETTERBOXD_USER_NOT_FOUND):
@@ -94,12 +132,15 @@ def fetch_feed(username):
             movie_id = item.findtext('tmdb:movieId', namespaces=NAMESPACES)
             tmdb_id = movie_id or item.findtext('tmdb:tvId', namespaces=NAMESPACES)
             watched_date = item.findtext('letterboxd:watchedDate', namespaces=NAMESPACES)
-            if not tmdb_id or not watched_date:
+            if not tmdb_id:
                 continue
+            watched_date = date.fromisoformat(watched_date) if watched_date else None
             rewatch = item.findtext('letterboxd:rewatch', namespaces=NAMESPACES) == 'Yes'
             # letterboxd-watch-1 becomes letterboxd-review-1 when a review is added to the log
             log_id = item.findtext('guid', default='').rsplit('-', 1)[-1]
-            logs.append((int(tmdb_id), Log(date.fromisoformat(watched_date), rewatch, log_id, 'movies' if movie_id else 'series')))
+            liked = item.findtext('letterboxd:memberLike', namespaces=NAMESPACES) == 'Yes'
+            logs.append((int(tmdb_id), Log(watched_date, rewatch, log_id, 'movies' if movie_id else 'series', liked,
+                                           read_feed_review(item, watched_date, log_id))))
     return logs
 
 
@@ -108,9 +149,37 @@ def is_being_watched(user, tmdb_id):
                                       updated_at__gte=timezone.now() - WATCHING_NOW).exists()
 
 
+def sync_opinions(account, feed, language):
+    """The likes and the reviews not seen yet: one removed on HyperTube doesn't come back."""
+    seen_likes, seen_reviews, waiting = set(account.seen_likes), set(account.seen_reviews), set()
+    for tmdb_id, log in feed:
+        new_like = log.liked and log.id not in seen_likes
+        new_review = log.review is not None and log.id not in seen_reviews
+        if log.review and not new_review:
+            # changed on Letterboxd since, and never on HyperTube
+            Comment.objects.filter(user=account.user, letterboxd_id=log.id, edited=False).exclude(content=log.review.text).update(
+                content=log.review.text)
+        if not new_like and not new_review:
+            continue
+        try:
+            media = get_media(log.type, tmdb_id, language)
+        except APIException:
+            # tried again at the next sync
+            waiting.add(log.id)
+            continue
+        if new_like:
+            import_like(account.user, media, timezone.now())
+        if new_review:
+            import_reviews(account.user, media, [log.review])
+    account.seen_likes = [log.id for _, log in feed if log.liked and (log.id not in waiting or log.id in seen_likes)]
+    account.seen_reviews = [log.id for _, log in feed if log.review and (log.id not in waiting or log.id in seen_reviews)]
+
+
 def sync_feed(account, language='en'):
     films = {}
     feed = fetch_feed(account.username)
+    sync_opinions(account, feed, language)
+    feed = [(tmdb_id, log) for tmdb_id, log in feed if log.date]
     for tmdb_id, log in feed:
         films.setdefault((log.type, tmdb_id), []).append(log)
     seen, waiting = set(account.seen_ids), set()
@@ -138,7 +207,7 @@ def sync_feed(account, language='en'):
             waiting.update(log.id for log in logs if log.id not in seen)
     account.seen_ids = [log.id for _, log in feed if log.id not in waiting]
     account.synced_at = timezone.now()
-    account.save(update_fields=['seen_ids', 'synced_at', 'updated_at'])
+    account.save(update_fields=['seen_ids', 'seen_likes', 'seen_reviews', 'synced_at', 'updated_at'])
     sync_watchlist(account)
 
 
@@ -210,6 +279,11 @@ def get_csv_name(path):
     """'diary' for diary.csv, whatever the folder the export was unzipped then zipped in."""
     *dirs, name = path.lower().split('/')
     name = name.removesuffix('.csv')
+    # likes/films.csv, next to the reviews of the other members that they liked. Without its folder when it's sent alone
+    if name == 'films' and dirs[-1:] in ([], ['likes']):
+        return 'likes' if path.lower().endswith('.csv') and not IGNORED_DIRS & set(dirs) else None
+    if dirs[-1:] == ['likes']:
+        return None
     return name if path.lower().endswith('.csv') and name in FILES and not IGNORED_DIRS & set(dirs) else None
 
 
@@ -230,6 +304,10 @@ def read_files(files):
                         with archive.open(info) as content:
                             # the announced size can be wrong: never read more than the limit
                             contents[name] = content.read(MAX_CSV_SIZE + 1)
+            if 'watched' in contents:
+                # a whole export: without these files, the member has no like or review
+                contents.setdefault('likes', None)
+                contents.setdefault('reviews', None)
         except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError):
             raise ValidationError({'detail': LETTERBOXD_FILE_INVALID})
     if not contents:
@@ -245,13 +323,14 @@ def parse_date(value):
 
 
 def parse_export(files):
-    """[{name, year, link, logs, watched, watchlist}], one per film, and the names of the files that were sent.
+    """[{name, year, link, logs, watched, watchlist, liked, reviews}], one per film, and the names of the files that were sent.
     The dates are strings: it's sent to the worker."""
     films = {}
 
     def get_film(row):
         key = ((row['Name'] or '').strip(), (row['Year'] or '').strip())
-        film = films.setdefault(key, {'name': key[0], 'year': key[1], 'link': None, 'logs': [], 'watched': None, 'watchlist': None})
+        film = films.setdefault(key, {'name': key[0], 'year': key[1], 'link': None, 'logs': [], 'watched': None, 'watchlist': None,
+                                     'liked': None, 'reviews': []})
         film['link'] = film['link'] or (row.get('Letterboxd URI') or '').strip() or None
         return film
 
@@ -264,6 +343,14 @@ def parse_export(files):
         if name in contents:
             for row in read_csv(contents[name], ('Date', 'Name', 'Year')):
                 get_film(row)[name] = parse_date(row['Date']) or date.today().isoformat()
+    if contents.get('likes'):
+        for row in read_csv(contents['likes'], ('Date', 'Name', 'Year')):
+            get_film(row)['liked'] = parse_date(row['Date']) or date.today().isoformat()
+    if contents.get('reviews'):
+        for row in read_csv(contents['reviews'], ('Date', 'Name', 'Year', 'Review', 'Watched Date')):
+            if text := read_review(row['Review'] or ''):
+                published = parse_date(row['Date']) or date.today().isoformat()
+                get_film(row)['reviews'].append({'date': parse_date(row['Watched Date']) or published, 'published': published, 'text': text})
     return [film for film in films.values() if film['name']], sorted(contents)
 
 
@@ -491,6 +578,12 @@ def import_media(account, media, film, language):
         import_undated(user, media, date.fromisoformat(film['watched']))
     if film['watchlist']:
         import_watchlist(user, media, date.fromisoformat(film['watchlist']))
+    # the films not found by the imports before the likes and the reviews don't have them
+    if film.get('liked'):
+        import_like(user, media, noon(date.fromisoformat(film['liked'])))
+    if film.get('reviews'):
+        import_reviews(user, media, [Review(date.fromisoformat(review['date']), review['text'], noon(date.fromisoformat(review['published'])))
+                                     for review in film['reviews']])
     known = {'watched': bool(film['logs'] or film['watched']), 'in_watchlist': bool(film['watchlist'])}
     save_film(account, media, **{field: True for field, value in known.items() if value})
 
@@ -500,7 +593,8 @@ def import_chosen_media(account, media, film, status, dates, language):
     today = timezone.localdate().isoformat()
     dates = [day.isoformat() for day in dates]
     logs = film['logs'] if status == 'log' else []
-    chosen = {'name': film['name'], 'year': film['year'], 'logs': [], 'watched': None, 'watchlist': None}
+    chosen = {'name': film['name'], 'year': film['year'], 'logs': [], 'watched': None, 'watchlist': None,
+              'liked': film.get('liked'), 'reviews': film.get('reviews')}
     if status == 'watchlist':
         chosen['watchlist'] = dates[0] if dates else today
     elif dates:
@@ -669,6 +763,46 @@ def import_watchlist(user, media, added):
         UserWatchlist.objects.filter(user=user, media=media).update(created_at=noon(added))
 
 
+# ------------------------------------------------- LIKES AND REVIEWS --------------------------------------------------
+def import_like(user, media, liked_at):
+    _, created = UserLike.objects.get_or_create(user=user, media=media)
+    if created:
+        UserLike.objects.filter(user=user, media=media).update(created_at=liked_at)
+
+
+def match_comments(reviews, comments):
+    """The comment that each review already is: [comment or None], from the feed, the export or written twice. A comment is only used once."""
+    def is_same_log(review, comment):
+        # two logs of the same day
+        others = review.id and comment.letterboxd_id and review.id != comment.letterboxd_id
+        return comment.letterboxd_date == review.date and not others
+
+    res, free = [None] * len(reviews), list(comments)
+    for is_same in (lambda review, comment: review.id and comment.letterboxd_id == review.id,
+                    lambda review, comment: normalize(comment.content) == normalize(review.text),
+                    is_same_log):
+        for i, review in enumerate(reviews):
+            if res[i] is None and (comment := next((comment for comment in free if is_same(review, comment)), None)):
+                res[i] = comment
+                free.remove(comment)
+    return res
+
+
+@transaction.atomic
+def import_reviews(user, media, reviews):
+    """The reviews become comments, never added twice. The text of a comment already there is kept."""
+    lock(user)
+    comments = Comment.objects.filter(user=user, media=media)
+    for review, comment in zip(reviews, match_comments(reviews, comments.order_by('id'))):
+        fields = {'letterboxd_date': review.date, 'letterboxd_id': review.id or (comment.letterboxd_id if comment else '')}
+        if comment is None:
+            comment = Comment.objects.create(user=user, media=media, content=review.text)
+            published_at = min(review.published_at, timezone.now())
+            fields.update(created_at=published_at, updated_at=published_at)
+        # not saved: updated_at would be the current date
+        comments.filter(id=comment.id).update(**fields)
+
+
 @transaction.atomic
 def correct_watched(account, watchlist):
     """The titles not found were once imported as watched, even the ones of the watchlist: they go back to it.
@@ -702,8 +836,11 @@ def finish_import(account, files, watchlist):
     if 'watchlist' in files:
         account.films.filter(in_watchlist=True).exclude(media__in=watchlist).update(in_watchlist=False)
         account.watchlist_known_at = now
+    if {'likes', 'reviews'} <= set(files):
+        account.opinions_known_at = now
     LetterboxdAccount.objects.filter(id=account.id).update(watched_known_at=account.watched_known_at,
-                                                           watchlist_known_at=account.watchlist_known_at)
+                                                           watchlist_known_at=account.watchlist_known_at,
+                                                           opinions_known_at=account.opinions_known_at)
 
 
 def get_views_to_log(account):

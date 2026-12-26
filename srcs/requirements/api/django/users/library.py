@@ -8,7 +8,8 @@ from medias.models import Media, MediaLanguage
 from users.models import UserHistory
 
 # the date that puts a media at the top of each list
-LIST_DATES = {'history': Coalesce('history__watched_at', 'history__updated_at'), 'watchlist': F('watchlist__created_at')}
+LIST_DATES = {'history': Coalesce('history__watched_at', 'history__updated_at'), 'watchlist': F('watchlist__created_at'),
+              'likes': F('likes__created_at')}
 SORTS = {'title': 'sort_title', 'year': 'release_date', 'grade': 'rating'}
 
 

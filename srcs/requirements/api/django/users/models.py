@@ -141,6 +141,20 @@ class UserWatchlist(models.Model):
         return f'{self.user} - {self.media}'
 
 
+class UserLike(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='likes')
+    media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='likes')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'media'], name='unique_user_like')
+        ]
+
+    def __str__(self):
+        return f'{self.user} - {self.media}'
+
+
 class PausedSerie(models.Model):
     """A series the user stopped watching for now: hidden from "Continue watching" and "Coming soon" until an episode is watched."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='paused_series')
@@ -166,6 +180,9 @@ class LetterboxdAccount(models.Model):
     username = models.CharField(max_length=32)
     # the logs of the RSS feed already imported: one deleted on HyperTube must not come back at the next sync
     seen_ids = models.JSONField(default=list, blank=True)
+    # the same for its likes and its reviews: they can be added to a log already imported
+    seen_likes = models.JSONField(default=list, blank=True)
+    seen_reviews = models.JSONField(default=list, blank=True)
     synced_at = models.DateTimeField(null=True, blank=True)
     # the import of the exported files
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=IDLE)
@@ -179,6 +196,8 @@ class LetterboxdAccount(models.Model):
     # when every film watched and the whole watchlist of Letterboxd were read: before, a missing film can just be unknown
     watched_known_at = models.DateTimeField(null=True, blank=True)
     watchlist_known_at = models.DateTimeField(null=True, blank=True)
+    # when all the likes and the reviews were read: never for the accounts imported before they were
+    opinions_known_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

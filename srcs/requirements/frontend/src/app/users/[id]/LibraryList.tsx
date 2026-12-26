@@ -58,7 +58,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
         return data && [...byId.values()];
     }, [data]);
     const loadMore = useCallback(() => void fetchNextPage({cancelRefetch: false}), [fetchNextPage]);
-    const placeholder = type ? t(`${type}SearchPlaceholder`) : tProfile("watchlistSearchPlaceholder");
+    const placeholder = type ? t(`${type}SearchPlaceholder`) : tProfile(list === "likes" ? "likesSearchPlaceholder" : "watchlistSearchPlaceholder");
     const isSelf = authUser?.id === user.id;
     // in their own history, they watched everything
     const canFade = !!authUser && !(isSelf && list === "history");

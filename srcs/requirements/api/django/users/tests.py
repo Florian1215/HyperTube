@@ -15,13 +15,14 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.test import APIClient
 
+from comments.models import Comment
 from config.exceptions import ServiceUnavailable
 from medias.models import Genre, Media
 from series.models import Episode, Season
-from users.letterboxd import Log, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, sync_feed, \
+from users.letterboxd import Log, Review, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, sync_feed, \
     sync_watchlist
 from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
-from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserLike, UserWatchlist
 from users.tasks import import_letterboxd_export
 
 FEED = '''<?xml version='1.0' encoding='utf-8'?>
@@ -66,7 +67,7 @@ class LetterboxdTests(TestCase):
         return list(UserHistory.objects.filter(user=self.user).order_by('watched_at', 'id'))
 
     def film(self, **fields):
-        return {'name': 'Fight Club', 'year': '1999', 'logs': [], 'watched': None, 'watchlist': None, **fields}
+        return {'name': 'Fight Club', 'year': '1999', 'logs': [], 'watched': None, 'watchlist': None, 'liked': None, 'reviews': [], **fields}
 
     # views
 
@@ -140,6 +141,131 @@ class LetterboxdTests(TestCase):
         self.assertEqual(self.views(), [])
         self.sync([(550, Log(date(2026, 12, 22), id='2')), *feed])
         self.assertEqual([view.letterboxd_id for view in self.views()], ['2'])
+
+    # likes and reviews
+
+    def review(self, text='Great', day=19, id='1', **fields):
+        return Log(date(2026, 12, day), id=id, review=Review(date(2026, 12, day), text, at(day), id), **fields)
+
+    def comments(self):
+        return list(Comment.objects.filter(user=self.user).order_by('created_at', 'id').values_list('content', flat=True))
+
+    def test_read_opinions_of_the_feed(self):
+        def read(guid, description, *fields):
+            item = f'<item><guid>letterboxd-{guid}</guid><pubDate>Sun, 20 Dec 2026 11:26:08 +1300</pubDate>{"".join(fields)}' \
+                   f'<tmdb:movieId>550</tmdb:movieId><description><![CDATA[{description}]]></description></item>'
+            feed = FEED.split('<item>')[0] + item + '</channel></rss>'
+            with patch('users.letterboxd.requests.get', return_value=Mock(content=feed.encode())):
+                [(_, log)] = fetch_feed('user')
+            return log
+
+        day = '<letterboxd:watchedDate>2026-12-19</letterboxd:watchedDate>'
+        image = ' <p><img src="https://a.ltrbxd.com/a.jpg"/></p> '
+        log = read('watch-1', image + '<p>Watched on Saturday December 19, 2026.</p>', day, '<letterboxd:memberLike>Yes</letterboxd:memberLike>')
+        self.assertEqual((log.liked, log.review), (True, None))
+        log = read('review-1', image + '<p>I &lt;3 <i>this</i> &amp; that<br/>one.</p> <p>Bye</p> ', day, '<letterboxd:memberLike>No</letterboxd:memberLike>')
+        self.assertEqual((log.liked, log.review.text, log.review.date), (False, 'I <3 this & that\none.\n\nBye', date(2026, 12, 19)))
+        self.assertEqual(log.review.published_at, datetime(2026, 12, 19, 22, 26, 8, tzinfo=tz.utc))
+        # reviewed without a log
+        self.assertEqual((read('review-1', '<p>Good</p>').date, read('review-1', '<p>Good</p>').review.text), (None, 'Good'))
+
+    def test_opinions_of_the_feed(self):
+        log = Log(date(2026, 12, 19), id='1')
+        self.sync([(550, log)])
+        self.assertEqual((self.comments(), UserLike.objects.count()), ([], 0))
+        # added later to a log already imported
+        self.sync([(550, self.review(liked=True))])
+        self.assertEqual((self.comments(), UserLike.objects.get().media, len(self.views())), (['Great'], self.media, 1))
+        comment = Comment.objects.get()
+        self.assertEqual((comment.created_at, comment.updated_at, comment.edited), (at(19), at(19), False))
+        # changed on Letterboxd, then on HyperTube
+        self.sync([(550, self.review('Greater', liked=True))])
+        self.assertEqual(self.comments(), ['Greater'])
+        self.client.patch(f'/api/v1/comments/{comment.id}/', {'content': 'Mine'}, format='json')
+        self.sync([(550, self.review('Greatest', liked=True))])
+        self.assertEqual(self.comments(), ['Mine'])
+        # removed on HyperTube
+        Comment.objects.all().delete()
+        UserLike.objects.all().delete()
+        self.sync([(550, self.review(liked=True))])
+        self.assertEqual((self.comments(), UserLike.objects.count()), ([], 0))
+
+    def test_review_without_a_log(self):
+        review = Review(date(2026, 12, 19), 'Great', at(19), '1')
+        self.sync([(550, Log(None, id='1', review=review))])
+        self.assertEqual((self.comments(), self.views(), self.account.seen_ids), (['Great'], [], []))
+        # logged later: not taken for a deleted view
+        self.sync([(550, self.review())])
+        self.assertEqual((self.comments(), len(self.views())), (['Great'], 1))
+
+    def test_opinions_tried_again_when_tmdb_fails(self):
+        feed = [(551, self.review(liked=True))]
+        with patch('users.letterboxd.fetch_new_media', side_effect=ServiceUnavailable()):
+            self.sync(feed)
+        self.assertEqual((self.account.seen_likes, self.account.seen_reviews), ([], []))
+        create_movie(551, 'Other')
+        self.sync(feed)
+        self.assertEqual((self.comments(), UserLike.objects.count(), self.account.seen_likes), (['Great'], 1, ['1']))
+
+    @patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550))
+    def test_opinions_of_the_export(self, _):
+        Comment.objects.create(user=self.user, media=self.media, content='Written on both sites')
+        self.sync([(550, self.review('Great <3'))])
+        film = self.film(liked='2024-01-01', reviews=[{'date': '2026-12-19', 'published': '2026-12-20', 'text': 'Great  <3'},
+                                                      {'date': '2024-01-01', 'published': '2024-01-02', 'text': 'First'},
+                                                      {'date': '2024-01-01', 'published': '2024-01-02', 'text': 'Same day'},
+                                                      {'date': '2025-01-01', 'published': '2025-01-01', 'text': 'Written on both sites'}])
+        for _ in range(2):
+            import_film(self.account, film, 'en')
+            self.assertEqual(self.comments(), ['First', 'Same day', 'Great <3', 'Written on both sites'])
+        self.assertEqual(Comment.objects.get(content='First').updated_at.date(), date(2024, 1, 2))
+        self.assertEqual(UserLike.objects.get().created_at.date(), date(2024, 1, 1))
+        # not a view
+        self.assertEqual(len(self.views()), 1)
+
+    def test_upload_opinions(self):
+        films = 'Date,Name,Year,Letterboxd URI\n2024-01-01,Fight Club,1999,https://boxd.it/x\n'
+        reviews = 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n' \
+                  '2024-01-02,Fight Club,1999,https://boxd.it/y,4,,"I <3 <b>it</b>\n\nReally",,2024-01-01\n2024-01-03,Fight Club,1999,https://boxd.it/z,4,,Again,,\n'
+        content = io.BytesIO()
+        with zipfile.ZipFile(content, 'w') as archive:
+            archive.writestr('reviews.csv', reviews)
+            archive.writestr('likes/films.csv', films)
+            # not the ones of the member
+            archive.writestr('likes/reviews.csv', 'Date,Content\n2024-01-01,https://boxd.it/a\n')
+            for path in ('deleted/reviews.csv', 'lists/reviews.csv', 'lists/films.csv'):
+                archive.writestr(path, 'Letterboxd list export v7\n')
+        expected = self.film(link='https://boxd.it/x', liked='2024-01-01', reviews=[
+            {'date': '2024-01-01', 'published': '2024-01-02', 'text': 'I <3 it\n\nReally'}, {'date': '2024-01-03', 'published': '2024-01-03', 'text': 'Again'}])
+        _, delay = self.upload(SimpleUploadedFile('export.zip', content.getvalue()))
+        self.assertEqual((delay.call_args.args[1], delay.call_args.args[3]), ([expected], ['likes', 'reviews']))
+        LetterboxdAccount.objects.update(status='idle')
+        _, delay = self.upload(SimpleUploadedFile('films.csv', films.encode()), SimpleUploadedFile('reviews.csv', reviews.encode()))
+        self.assertEqual(delay.call_args.args[1], [expected])
+
+    def test_opinions_missing_from_the_old_imports(self):
+        def missing():
+            return self.client.get('/api/v1/users/letterboxd/').data['opinions_missing']
+
+        self.assertFalse(missing())
+        self.import_export(self.film(watched='2024-01-01'))
+        self.assertTrue(missing())
+        # an export without any like or review
+        content = io.BytesIO()
+        with zipfile.ZipFile(content, 'w') as archive:
+            archive.writestr('watched.csv', 'Date,Name,Year,Letterboxd URI\n2024-01-01,Fight Club,1999,\n')
+        _, delay = self.upload(SimpleUploadedFile('export.zip', content.getvalue()))
+        with patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550)):
+            import_letterboxd_export(*delay.call_args.args)
+        self.assertFalse(missing())
+
+    def test_opinions_of_a_film_not_found(self):
+        film = self.film(name='Fight', watched='2024-01-01', liked='2024-01-01', reviews=[{'date': '2024-01-01', 'published': '2024-01-01', 'text': 'Good'}])
+        LetterboxdAccount.objects.update(not_found=[film])
+        [data] = self.client.get('/api/v1/users/letterboxd/').data['not_found']
+        self.assertEqual((data['liked'], data['reviewed']), (True, True))
+        self.choose(name='Fight', status='watched', dates=[])
+        self.assertEqual((self.comments(), UserLike.objects.count()), (['Good'], 1))
 
     def test_movie_being_watched_waits(self):
         view = self.watch(None, complete=False, progress=4000, pourcent=60)
@@ -860,6 +986,29 @@ class LibraryTests(TestCase):
         self.assertEqual(self.library(genres='18,80'), [1])
         self.assertEqual(self.library(genres='x'), [4, 3, 2, 1])
         self.assertEqual(self.library(genres='80', type='movies', search='zod', sort='title'), [1])
+
+    def test_likes(self):
+        def like(method, path='movies/1'):
+            response = getattr(self.client, method)(f'/api/v1/{path}/like/')
+            return response.status_code, response.data.get('liked')
+
+        def liked(url):
+            return {int(media['id']): media['liked'] for media in self.client.get(url).data['results']}
+
+        for path in ('movies/1', 'movies/1', 'series/2'):
+            self.assertEqual(like('post', path), (200, True))
+        self.assertEqual(self.library('likes'), [2, 1])
+        self.assertEqual(liked(f'/api/v1/users/{self.user.id}/likes/'), {2: True, 1: True})
+        self.assertEqual(liked(f'/api/v1/users/{self.user.id}/watchlist/'), {1: True, 2: True, 3: False, 4: False})
+        self.assertTrue(self.client.get('/api/v1/movies/1/').data['liked'])
+        self.assertEqual(like('delete'), (200, False))
+        self.assertEqual(self.library('likes'), [2])
+        # the likes are the ones of the visitor, and hidden with the history
+        other = APIClient()
+        self.assertEqual([media['liked'] for media in other.get(f'/api/v1/users/{self.user.id}/likes/').data['results']], [False])
+        self.assertEqual(other.post('/api/v1/movies/1/like/').status_code, 401)
+        User.objects.update(history_visibility=User.HISTORY_PRIVATE)
+        self.assertEqual(other.get(f'/api/v1/users/{self.user.id}/likes/').data['count'], 0)
 
     def test_original_title(self):
         media = Media.objects.get(tmdb_id=4)

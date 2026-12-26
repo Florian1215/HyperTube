@@ -88,6 +88,8 @@
     "rewatch": "Revisionnage",
     "addToWatchlist": "Ajouter à la watchlist",
     "removeFromWatchlist": "Retirer de la watchlist",
+    "like": "J'aime",
+    "unlike": "Je n'aime plus",
     "watchlist": "Watchlist",
     "setFeature": "Mettre en avant",
     "logMedia": "Logger {type, select, episode {cet épisode} other {ce film}}",
@@ -201,9 +203,9 @@
       "private": "Privé"
     },
     "visibilityDescription": {
-      "public": "Tout le monde peut voir votre historique, votre watchlist et vos commentaires sur votre profil.",
-      "friends": "Seules les personnes que vous suivez et qui vous suivent peuvent voir votre historique, votre watchlist et vos commentaires sur votre profil.",
-      "private": "Vous seul pouvez voir votre historique, votre watchlist et vos commentaires sur votre profil."
+      "public": "Tout le monde peut voir votre historique, votre watchlist, vos likes et vos commentaires sur votre profil.",
+      "friends": "Seules les personnes que vous suivez et qui vous suivent peuvent voir votre historique, votre watchlist, vos likes et vos commentaires sur votre profil.",
+      "private": "Vous seul pouvez voir votre historique, votre watchlist, vos likes et vos commentaires sur votre profil."
     },
     "letterboxd": {
       "differences": "À ajouter sur Letterboxd ({count})",
@@ -217,6 +219,7 @@
       "import": "Importer tout mon compte",
       "importing": "Import en cours : {done} / {total}",
       "importDescription": "<link>Exportez</link> vos données Letterboxd",
+      "opinionsMissing": "Importez à nouveau votre export pour ajouter vos likes et vos critiques. Rien ne sera ajouté deux fois.",
       "timeLeft": "{minutes, plural, one {Environ 1 minute restante} other {Environ # minutes restantes}}",
       "importInBackground": "Vous pouvez quitter la page, l’import continue en arrière-plan.",
       "watchedCount": "{count, plural, one {film importé} other {films importés}}",
@@ -249,6 +252,7 @@
       "movies": "Films",
       "series": "Séries",
       "watchlist": "Watchlist",
+      "likes": "Likes",
       "comments": "Commentaires"
     },
     "remove": "Supprimer",
@@ -269,7 +273,8 @@
       "fadeWatched": "Estomper ceux que j'ai vus",
       "dateColumn": {
         "history": "Vu le",
-        "watchlist": "Ajouté le"
+        "watchlist": "Ajouté le",
+        "likes": "Aimé le"
       },
       "viewed": "Vu le {date}",
       "viewedUnknown": "Déjà vu",
@@ -289,6 +294,8 @@
     },
     "watchlistSearchPlaceholder": "Rechercher dans la watchlist...",
     "noWatchlistYet": "Aucun film ni série dans la watchlist.",
+    "likesSearchPlaceholder": "Rechercher dans les likes...",
+    "noLikesYet": "Aucun film ni série aimé.",
     "fields": {
       "submit": "Enregistrer",
       "username": "Nom d'utilisateur"
@@ -301,6 +308,7 @@
     "noFollowers": "Aucun abonné pour le moment.",
     "privateHistory": "Cet historique est privé.",
     "privateWatchlist": "Cette watchlist est privée.",
+    "privateLikes": "Ces likes sont privés.",
     "privateComments": "Ces commentaires sont privés.",
     "block": "Bloquer {username}",
     "unblock": "Débloquer {username}",
@@ -422,7 +430,8 @@
       "notFound": "Page {path} non trouvée.",
       "torrentNotFound": "Torrent introuvable. Ce film peut ne pas être encore disponible en streaming. Veuillez réessayer plus tard.",
       "failedChangeProgression": "Impossible de mettre à jour la progression: {error}",
-      "failedChangeWatchlist": "Impossible de mettre à jour la watchlist: {error}"
+      "failedChangeWatchlist": "Impossible de mettre à jour la watchlist: {error}",
+      "failedChangeLike": "Impossible de mettre à jour le like: {error}"
     }
   },
   "meta": {
@@ -439,7 +448,7 @@
     "person": "Personne",
     "personDescription": "Films et séries avec {name}.",
     "user": "Profil",
-    "userDescription": "Films, séries, watchlist et commentaires de {username}.",
+    "userDescription": "Films, séries, watchlist, likes et commentaires de {username}.",
     "tv": "TV",
     "tvDescription": "Connectez l'application TV HyperTube à votre compte."
   },

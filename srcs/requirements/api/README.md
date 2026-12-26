@@ -1319,6 +1319,12 @@ When no profile picture is stored, responses include `"profile_picture": null`.
 
 ---
 
+## Likes
+
+- `POST /movies/{id}/like/` or `/series/{id}/like/`: likes the media, `DELETE` removes the like. Every media has `liked`, for the user signed in
+- `GET /users/{id}/likes/`: the medias liked by a user, the last ones first (`?type=movies` or `series`), hidden like their history.
+  `GET /users/{id}/library/likes/` is the same list to search, filter and sort
+
 ## Letterboxd endpoints
 
 They all need to be authenticated, and return the connected account: `{"username": null}` without one.
@@ -1337,7 +1343,8 @@ They all need to be authenticated, and return the connected account: `{"username
   of the user, and the media chosen is used for the imports of everyone (`LetterboxdMatch`, the most chosen one, to correct in the Django admin)
 - `POST /users/letterboxd/suggestions/` `{"films": [{"name", "year"}]}`, 10 maximum: for each one, the medias of TMDB that can be it, the closest first,
   or `null` when TMDB didn't answer
-- `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist), 10 MB maximum
+- `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist, reviews and likes/films), 10 MB maximum.
+  `opinions_missing` tells that the account was imported before the likes and the reviews were: the export has to be sent again
 
 To test it on a local database (`DEBUG`), `python manage.py seed_letterboxd` creates the user `letterboxd_test`, or resets it: films missing on
 Letterboxd, and an export with titles not found (`users/fixtures/letterboxd`, can also be imported from the settings).
@@ -1346,6 +1353,10 @@ The films are first found for sure from their link in the export (`users/letterb
 of the film, and Wikidata gives its TMDB id. Letterboxd isn't read more: its pages block the programs. The others (about 3%), or all of them when
 one of both services is down, are found on TMDB by title and year (`find_tmdb_id`), the most voted one when several have the same title, never one without a date. Letterboxd also has some series: the episodes already released at the
 date of the log are marked as watched, once whatever the number of logs.
+
+The likes and the reviews are read from the feed and from the export. A review becomes a comment (`import_reviews`), linked to its log
+(`letterboxd_date`, `letterboxd_id`): never added twice, and one written on both sites is recognized by its text. The feed also follows the changes made
+on Letterboxd, unless the comment was edited on HyperTube. A like or a comment removed on HyperTube is not added back by the feed (`seen_likes`, `seen_reviews`).
 
 A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).
 

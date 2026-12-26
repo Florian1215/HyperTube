@@ -12,6 +12,8 @@ export interface iLetterboxdNotFound {
     logs: string[]
     watched: string | null
     watchlist: string | null
+    liked?: boolean
+    reviewed?: boolean
 }
 
 /** A media that can be a film not found */
@@ -43,6 +45,8 @@ export interface iLetterboxd {
     imported_at?: string | null
     /** The whole account was imported, not just some of its files */
     imported?: boolean
+    /** It was, but before the likes and the reviews were read: the export has to be sent again */
+    opinions_missing?: boolean
     watched_count?: number
     series_count?: number
     watchlist_count?: number
@@ -141,7 +145,10 @@ export function getNotFoundStatus(film: iLetterboxdNotFound): tLetterboxdStatus 
         return "log";
     if (film.watched)
         return "watched";
-    return film.watchlist ? "watchlist" : null;
+    if (film.watchlist)
+        return "watchlist";
+    // only in the files of the likes and of the reviews: it was watched
+    return film.liked || film.reviewed ? "watched" : null;
 }
 
 export function chooseLetterboxdMedia(locale: string, {name, year}: iLetterboxdNotFound, choice: iLetterboxdChoice) {

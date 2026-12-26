@@ -9,7 +9,7 @@ import {tLibrary} from "@/services/users.service";
 import Pagination from "@/components/ui/Pagination";
 import MediasGrid from "@/components/MediasGrid";
 import ViewTypeButtons from "@/components/ViewTypeButtons";
-import {useUserHistory, useUserWatchlist} from "@/services/users.service";
+import {useUserHistory, useUserLikes, useUserWatchlist} from "@/services/users.service";
 import {iUser} from "@/types/user";
 import {tMedia, tViewType} from "@/types/utils";
 import SmallText from "@/components/ui/SmallText";
@@ -80,6 +80,21 @@ export function TabWatchlist({user}: {user: iUser}) {
     if (medias && medias.results.length === 0)
         return (<SmallText>{t("noWatchlistYet")}</SmallText>);
     return (<Views user={user} list="watchlist" grid={
+        <Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(medias)} variableMT={true}>
+            <MediasGrid mediaSets={medias?.results}/>
+        </Pagination>}/>);
+}
+
+export function TabLikes({user}: {user: iUser}) {
+    const [index, setIndex] = useState(1);
+    const t = useTranslations("profile");
+    const {data: medias} = useUserLikes(user.id, index);
+
+    if (user.can_see_history === false)
+        return (<SmallText>{t("privateLikes")}</SmallText>);
+    if (medias && medias.results.length === 0)
+        return (<SmallText>{t("noLikesYet")}</SmallText>);
+    return (<Views user={user} list="likes" grid={
         <Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(medias)} variableMT={true}>
             <MediasGrid mediaSets={medias?.results}/>
         </Pagination>}/>);
