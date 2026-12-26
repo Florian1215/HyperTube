@@ -1,13 +1,13 @@
 import React, {useEffect, useState} from "react";
 import useAuth from "@/contexts/AuthContext";
-import {deleteMediaProgress, hideRequestedMedia, syncMediaProgress, updateMediaProgress} from "@/services/medias.service";
+import {deleteMediaProgress, hideRequestedMedia, syncMediaProgress, updateMediaProgress, updateSeriePause} from "@/services/medias.service";
 import {iMedia, iMediaDetails, iProgress} from "@/types/media";
 import apiClient, {ApiError} from "@/services/apiClient";
 import useNotification from "@/contexts/NotificationContext";
 import {useLocale, useTranslations} from "next-intl";
 import {useQueryClient} from "@tanstack/react-query";
 import {iUser} from "@/types/user";
-import {BookmarkIcon, EditIcon, EyeIcon, StarIcon, TrashIcon} from "@/components/Icons";
+import {BookmarkIcon, EditIcon, EyeIcon, PlayPauseIcon, StarIcon, TrashIcon} from "@/components/Icons";
 import {iAxe} from "@/types/utils";
 import {menuExit} from "@/utils/exitAnimation";
 import useWatchlist from "@/hooks/useWatchlist";
@@ -47,6 +47,15 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
         }
     };
 
+    const togglePause = async () => {
+        setContextMenu(undefined);
+        try {
+            await updateSeriePause(queryClient, media, media.watch_state !== "paused");
+        } catch (e) {
+            addNotification(e instanceof ApiError ? e.message : tError("unknown"), "error");
+        }
+    };
+
     const openFeatureModal = async () => {
         setContextMenu(undefined);
         try {
@@ -63,6 +72,8 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
              onPointerDown={(e) => e.stopPropagation()}
         >
             {media.requested && <MenuAction Icon={({size}: {size: number}) => <EyeIcon size={size} crossed={true}/>} onClick={() => void hideFromContinueWatching()}>{t("hideFromContinueWatching")}</MenuAction>}
+            {media.watch_state && <MenuAction Icon={() => <span className="w-5 flex justify-center"><PlayPauseIcon size={16} color="dblack" isPlaying={media.watch_state === "watching"}/></span>}
+                                              onClick={() => void togglePause()}>{t(media.watch_state === "paused" ? "resumeSerie" : "pauseSerie")}</MenuAction>}
             <MenuAction Icon={({size}: {size: number}) => <BookmarkIcon size={size} filled={media.in_watchlist}/>} onClick={() => {
                 setContextMenu(undefined);
                 void toggleWatchlist(media);

@@ -141,6 +141,21 @@ class UserWatchlist(models.Model):
         return f'{self.user} - {self.media}'
 
 
+class PausedSerie(models.Model):
+    """A series the user stopped watching for now: hidden from "Continue watching" and "Coming soon" until an episode is watched."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='paused_series')
+    media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='paused')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'media'], name='unique_paused_serie')
+        ]
+
+    def __str__(self):
+        return f'{self.user} - {self.media}'
+
+
 class LetterboxdAccount(models.Model):
     IDLE = 'idle'
     IMPORTING = 'importing'

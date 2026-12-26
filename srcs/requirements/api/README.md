@@ -1363,6 +1363,16 @@ and watchlist) corrects them: the view is removed and the film goes back to the 
 
 An episode not released yet is only offered on the page. The specials (season 0) are only offered when they are in progress.
 
+## Paused series
+
+- `POST /series/{id}/pause/`: hides the series from `continue-watching` and `coming-soon` (the home page and the lists of the search), even when it's in the
+  watchlist or was requested. Its progress is kept
+- `DELETE /series/{id}/pause/`: resumes it
+
+Saving the progress of an episode resumes the series, unless `watched_at` is sent: `null` when it's only marked as watched, a date when it's logged.
+Requesting one of its seasons resumes it too. The medias have a `watch_state`: `watching`, `paused`, or `null` for a movie, a series never started, or one
+entirely watched that won't have other episodes.
+
 ---
 
 ## Stream endpoints *(temporarily public — will move behind auth)*
@@ -1391,28 +1401,28 @@ Returns the HLS playlist (`stream.m3u8`).
 
 Playlist of the native iOS player, built on request from the files of the stream (`torrents/native_hls.py`): `stream.m3u8` with the subtitles and the names of the tracks, for the menu of iOS.
 
+### PATCH /downloads/{id}/progress/
+
+`{"pourcent"}` watched by a visitor without an account, `{id}` being the one of the stream (`{torrent}`, `{torrent}/e3`, `{torrent}/s1e3`).
+Always `204`: ignored with an account (the history is used), and on a download started by a user.
+
 ### Subtitles of a stream
 
 `tracks.json` and the `.vtt` files are served with the subtitles added by the admins and the delay they gave them (`torrents/subtitles.py`):
 every player has the same ones. `?raw` on a `.vtt` gives it without its delay. For the admins only, `{id}` being the one of the download:
 
 - `GET /admin-panel/downloads/?imported=1`: only the downloads of the .torrent files given to the requests (`is_imported` in the whole list)
+- `watched_pourcent` in this list: % watched by the user who started the download, or by the last visitor without an account when it was one
 - `GET /admin-panel/downloads/{id}/imdb/`: `{"imdb_id"}` of a movie, to search its subtitles on OpenSubtitles
 - `GET /admin-panel/downloads/{id}/subtitles/`: `[{"file", "language", "title", "forced", "is_added", "offset"}]`, also returned by the next ones
 - `POST /admin-panel/downloads/{id}/subtitles/`: adds a `file` (.srt or .vtt, 5 MB maximum) in a `language` (`fr`)
 - `PATCH /admin-panel/downloads/{id}/subtitles/{file}/`: `{"offset"}` in seconds, displayed later when it's positive
-### PATCH /downloads/{id}/progress/
-
-`{"pourcent"}` watched by a visitor without an account, `{id}` being the one of the stream (`{torrent}`, `{torrent}/e3`, `{torrent}/s1e3`).
-Always `204`: ignored with an account (the history is used), and on a download started by a user.
-
 - `DELETE /admin-panel/downloads/{id}/subtitles/{file}/`: removes an added subtitle
 
 They are kept when the download expires, with its torrent.
 
 ### GET /stream/{id}/{segment}
 
-- `watched_pourcent` in this list: % watched by the user who started the download, or by the last visitor without an account when it was one
 Serves a single `.ts` segment (e.g. `stream0.ts`). The player fetches these automatically from the playlist.
 
 **Response:** `200 OK` — `Content-Type: video/mp2t`

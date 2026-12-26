@@ -11,7 +11,7 @@ from medias.next_episode import FOLLOWING, find_next_episode, get_last_dated_vie
 from series.models import Episode
 from series.fetch import get_or_fetch_season
 from torrents.models import TorrentRequest
-from users.models import UserHistory
+from users.models import PausedSerie, UserHistory
 
 
 def get_next_released_episode(request, serie, views):
@@ -37,8 +37,9 @@ def get_next_released_episode(request, serie, views):
 
 
 def get_continue_watching(request, user_id):
+    paused = PausedSerie.objects.filter(user=user_id).values('media')
     histories = {}
-    for history in UserHistory.objects.filter(user=user_id).select_related(
+    for history in UserHistory.objects.filter(user=user_id).exclude(media__in=paused).select_related(
             'media', 'episode__season').order_by('-updated_at'):
         histories.setdefault(history.media_id, []).append(history)
     items = []
@@ -62,7 +63,7 @@ def get_continue_watching(request, user_id):
         history.requested = False
         items.append((date, history))
     watching = {history.media_id for _, history in items}
-    requests = TorrentRequest.objects.filter(user=user_id, available_at__isnull=False)
+    requests = TorrentRequest.objects.filter(user=user_id, available_at__isnull=False).exclude(media__in=paused)
     for torrent_request in requests.select_related('user', 'media', 'season').order_by('-available_at'):
         if torrent_request.media_id in watching:
             continue
@@ -82,7 +83,7 @@ def get_continue_watching(request, user_id):
 
 def get_coming_soon(request, user_id):
     today = date.today().isoformat()
-    followed = Media.objects.filter(Q(watchlist__user=user_id) | Q(type='series', history__user=user_id)).distinct()
+    followed = Media.objects.filter(Q(watchlist__user=user_id) | Q(type='series', history__user=user_id)).exclude(paused__user=user_id).distinct()
     items = []
     for media in followed:
         if media.type == 'movies' and media.release_date and media.release_date <= today:

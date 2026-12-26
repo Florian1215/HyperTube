@@ -121,6 +121,14 @@ export async function hideRequestedMedia(queryClient: QueryClient, userId: numbe
     void queryClient.invalidateQueries({queryKey: ["torrent-request", media.type]});
 }
 
+/** A paused series is hidden from "Continue watching" and "Coming soon". The API resumes it when an episode is watched. */
+export async function updateSeriePause(queryClient: QueryClient, media: Pick<iMedia, "id">, paused: boolean) {
+    await apiClient<Pick<iMedia, "watch_state">>(`series/${media.id}/pause/`, undefined, {method: paused ? "POST" : "DELETE"});
+    // every list tells whether its series are paused
+    ["medias", "user-media-history", "user-watchlist", "user-library", "person"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
+    void queryClient.invalidateQueries({queryKey: ["media", "series", String(media.id)]});
+}
+
 export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, inWatchlist: boolean) {
     const mediaId = String(media.id);
     const setWatchlist = <T extends Pick<iMedia, "id" | "type">>(item: T): T =>
@@ -155,6 +163,9 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
     void queryClient.invalidateQueries({queryKey: ["person"], predicate: (query) => query.queryKey[2] !== "medias" || episodeNumber !== undefined});
 
     if (media.type === "series") {
+        // started or resumed: its next episodes are back in "Coming soon"
+        if (media.watch_state !== "watching")
+            void queryClient.invalidateQueries({queryKey: ["user-watchlist"]});
         void queryClient.invalidateQueries({queryKey: ["series", mediaId, "season"]});
         void queryClient.invalidateQueries({queryKey: ["user-media-history", userId]});
         void queryClient.invalidateQueries({queryKey: ["media", media.type, mediaId]});

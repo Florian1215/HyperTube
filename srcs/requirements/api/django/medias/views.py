@@ -24,7 +24,7 @@ from torrents.models import DefaultTorrent, Torrent, TorrentRequest
 from torrents.pack_seasons import remember_season
 from torrents.selection import get_best_torrent
 from torrents.tasks import expire_inactive_downloads
-from users.models import UserHistory, UserWatchlist
+from users.models import PausedSerie, UserHistory, UserWatchlist
 
 
 class MediaApiView(LangHistoryContext, generics.RetrieveAPIView):
@@ -116,6 +116,9 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
             serializer = self.get_serializer(obj, data=data, partial=partial)
             serializer.is_valid(raise_exception=True)
             serializer.save()
+        # an episode is being watched: a paused series is resumed. Not when it's marked as watched (null) or logged (a date)
+        if target['media'].type == 'series' and 'watched_at' not in data:
+            PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
         return Response(serializer.data)
 
     def get_queryset(self):
@@ -220,6 +223,8 @@ class MediaTorrentRequestApiView(generics.GenericAPIView):
         target = self.get_target()
         if not TorrentRequest.objects.filter(**target).update(available_at=None):
             TorrentRequest.objects.create(**target)
+        # it has to show up in "Continue watching" once available
+        PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
         return Response({'requested': True})
 
     def delete(self, request, *args, **kwargs):

@@ -19,6 +19,8 @@ export interface iMedia {
     progress: number
     watched_at: string
     in_watchlist?: boolean
+    /** null for a movie, or a series that the user doesn't follow */
+    watch_state?: "watching" | "paused" | null
     episode?: iSmallEpisode
     rewatch?: boolean
     /** in "Continue watching" because its torrent was requested, not because it was started */

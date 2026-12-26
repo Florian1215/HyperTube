@@ -3,15 +3,17 @@ from collections.abc import Mapping
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.errors import PROGRESS_NOT_FOUND
 from medias.context import LangHistoryContext
 from medias.fetch import get_or_fetch_media
-from medias.progress import get_serie_progress, remove_watched_from_watchlist
+from medias.progress import get_serie_progress, get_watch_states, remove_watched_from_watchlist
 from series.fetch import get_or_fetch_season
 from series.serializers import SeasonSerializer
+from users.models import PausedSerie
 
 
 class SerieSeasonAPIView(LangHistoryContext, generics.RetrieveAPIView):
@@ -67,3 +69,18 @@ class SeriesWatchedAPIView(APIView):
         if count == 0:
             raise NotFound(PROGRESS_NOT_FOUND)
         return Response(get_serie_progress(media, request.user), status=status.HTTP_200_OK)
+
+
+class SeriePauseAPIView(APIView):
+    """Hides a series from "Continue watching" and "Coming soon", until it's resumed or one of its episodes is watched."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, media_id):
+        media = get_or_fetch_media(request, media_id, 'series')
+        PausedSerie.objects.get_or_create(user=request.user, media=media)
+        return Response({'watch_state': 'paused'})
+
+    def delete(self, request, media_id):
+        media = get_or_fetch_media(request, media_id, 'series')
+        PausedSerie.objects.filter(user=request.user, media=media).delete()
+        return Response({'watch_state': get_watch_states(request.user).get(media.tmdb_id)})

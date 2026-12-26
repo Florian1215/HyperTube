@@ -6,7 +6,8 @@ from rest_framework import serializers
 
 from comments.models import Comment
 from medias.models import Media
-from users.models import LetterboxdAccount, User, UserFollow, UserHistory, UserWatchlist
+from users.models import LetterboxdAccount, PausedSerie, User, UserFollow, UserHistory, UserWatchlist
+from users.library import watched_by
 from users.serializers import UserSerializer
 from users.visibility import history_visible
 
@@ -105,6 +106,14 @@ def remove_watched_from_watchlist(user, media):
     UserWatchlist.objects.filter(user=user, media=media).delete()
 
 
+def get_watch_states(user):
+    """{tmdb_id: 'watching' or 'paused'} of the series the user follows. One entirely watched that won't have other episodes has none."""
+    started = Media.objects.filter(type='series', history__user=user).annotate(watched=watched_by(user)).exclude(watched=True, in_production=False)
+    states = dict.fromkeys(started.values_list('tmdb_id', flat=True), 'watching')
+    states.update(dict.fromkeys(PausedSerie.objects.filter(user=user).values_list('media__tmdb_id', flat=True), 'paused'))
+    return states
+
+
 class MediaProgressMixin(serializers.Serializer):
     progress = serializers.SerializerMethodField()
     complete = serializers.SerializerMethodField()
@@ -155,6 +164,19 @@ class MediaProgressMixin(serializers.Serializer):
 
 class MediaWatchlistMixin(serializers.Serializer):
     in_watchlist = serializers.SerializerMethodField()
+    # 'watching' or 'paused', null for a movie or a series that the user doesn't follow
+    watch_state = serializers.SerializerMethodField()
+
+    def get_watch_state(self, obj):
+        request = self.context.get('request')
+        if request is None or not request.user.is_authenticated:
+            return None
+        media = obj if type(obj) is dict else getattr(obj, 'media', obj)
+        if MediaProgressMixin.get_media_type(media) != 'series':
+            return None
+        if 'watch_states' not in self.context:
+            self.context['watch_states'] = get_watch_states(request.user)
+        return self.context['watch_states'].get(media['id'] if type(media) is dict else media.tmdb_id)
 
     def get_in_watchlist(self, obj):
         request = self.context.get('request')
