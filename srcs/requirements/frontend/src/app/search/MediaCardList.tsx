@@ -18,9 +18,10 @@ import {iMedia} from "@/types/media";
 import formatURL from "@/utils/formatURL";
 import {TitleMedia} from "@/components/Title";
 import Rating from "@/components/Rating";
+import {EXTRA_CELL_CLASS, iExtraColumn} from "@/app/search/MediasList";
 
 
-export default function MediaCardList({media, user, setFilterGenre, details, date, extra, faded=false} : {extra?: ReactNode, faded?: boolean, media?: iMedia, details?: ReactNode, date?: ReactNode, user?: iUser, setFilterGenre: Dispatch<SetStateAction<iGenre[]>>}) {
+export default function MediaCardList({media, user, setFilterGenre, details, date, extras, maxGenres, faded=false} : {extras: {from: iExtraColumn<iMedia>["from"], content: ReactNode}[], maxGenres: number, faded?: boolean, media?: iMedia, details?: ReactNode, date?: ReactNode, user?: iUser, setFilterGenre: Dispatch<SetStateAction<iGenre[]>>}) {
     const router = useRouter();
     const t = useTranslations("media");
     const [contextMenu, setContextMenu] = useState<iAxe>();
@@ -60,12 +61,12 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
         </td>
         <td/>
         <td className="*:hidden lg:*:flex">
-            {media && <GenreTags genreIds={media.genres} limit={3} setFilterGenreAction={setFilterGenre}/>}
+            {media && <GenreTags genreIds={media.genres} limit={maxGenres} setFilterGenreAction={setFilterGenre}/>}
         </td>
         <td className="*:hidden sm:*:flex">
             <Rating media={media} className="font-medium"/>
         </td>
-        {extra !== undefined && <td className="*:hidden md:*:block">{extra}</td>}
+        {extras.map(({from, content}, i) => <td key={i} className={EXTRA_CELL_CLASS[from]}>{content}</td>)}
         {date !== undefined ? <td className="*:hidden sm:*:block text-right">{date}</td> :
             <td className="*:hidden sm:*:inline-block text-right sm:pr-2 xl:pr-4">
                 <Button className="px-3" onClick={() => media && router.push(formatURL(media))}>{t("watch")}</Button>

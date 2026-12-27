@@ -6,7 +6,7 @@ from rest_framework import serializers
 
 from comments.models import Comment
 from medias.models import Media
-from users.models import LetterboxdAccount, PausedSerie, User, UserFollow, UserHistory, UserLike, UserWatchlist
+from users.models import LETTERBOXD_OPINIONS, LetterboxdAccount, PausedSerie, User, UserFollow, UserHistory, UserLike, UserRating, UserWatchlist
 from users.library import watched_by
 from users.serializers import UserSerializer
 from users.visibility import history_visible
@@ -49,23 +49,22 @@ def get_watched_by(viewer, media):
         return []
     users = User.objects.filter(Q(id=viewer.id) | Q(followers__follower=viewer), history_visible(viewer), history__media=media,
                                 history__complete=True).distinct().order_by('username')
-    commented, liked = get_commenters(media, users), get_likers(media, users)
+    get_opinions = read_opinions(media, users)
     res = []
     for watcher in users:
         views = get_views(media, watcher)
-        res.append({**UserSerializer(watcher).data, 'watch_count': len(views), 'views': views, 'has_comment': watcher.id in commented,
-                    'has_like': watcher.id in liked})
+        res.append({**UserSerializer(watcher).data, 'watch_count': len(views), 'views': views, **get_opinions(watcher.id)})
     return res
 
 
-def get_commenters(media, users):
-    """The ids of the users who commented the media (the whole series for an episode), whenever it was."""
-    return set(Comment.objects.filter(media=media, user__in=users).values_list('user_id', flat=True))
-
-
-def get_likers(media, users):
-    """The same for the ones who liked it."""
-    return set(UserLike.objects.filter(media=media, user__in=users).values_list('user_id', flat=True))
+def read_opinions(media, users):
+    """A function: whether the user of this id commented and liked the media (the whole series for an episode), whenever it was, and their stars."""
+    filters = {'media': media, 'user__in': users}
+    commented = set(Comment.objects.filter(**filters).values_list('user_id', flat=True))
+    liked = set(UserLike.objects.filter(**filters, **LETTERBOXD_OPINIONS).values_list('user_id', flat=True))
+    rated = dict(UserRating.objects.filter(**filters, **LETTERBOXD_OPINIONS).values_list('user_id', 'half_stars'))
+    return lambda user_id: {'has_comment': user_id in commented, 'has_like': user_id in liked,
+                            'stars': rated[user_id] / 2 if user_id in rated else None}
 
 
 def get_season_watched_by(viewer, season):
@@ -79,9 +78,8 @@ def get_season_watched_by(viewer, season):
     for h in history:
         views.setdefault(h.episode_id, {}).setdefault(h.user, []).append(h.watched_at)
     users = {h.user_id for h in history}
-    commented, liked = get_commenters(season.serie_id, users), get_likers(season.serie_id, users)
-    return {episode_id: [{**UserSerializer(user).data, 'watch_count': len(dates), 'views': dates, 'has_comment': user.id in commented,
-                          'has_like': user.id in liked}
+    get_opinions = read_opinions(season.serie_id, users)
+    return {episode_id: [{**UserSerializer(user).data, 'watch_count': len(dates), 'views': dates, **get_opinions(user.id)}
                          for user, dates in users.items()] for episode_id, users in views.items()}
 
 
@@ -112,11 +110,6 @@ def remove_watched_from_watchlist(user, media):
     if media.type == 'series' and not get_serie_progress(media, user)['complete']:
         return
     UserWatchlist.objects.filter(user=user, media=media).delete()
-
-
-def has_watched(user, media):
-    """At least once, or an episode of the series: what is needed to like it."""
-    return UserHistory.objects.filter(user=user, media=media, complete=True).exists()
 
 
 def get_watch_states(user):
@@ -178,7 +171,6 @@ class MediaProgressMixin(serializers.Serializer):
 class MediaWatchlistMixin(serializers.Serializer):
     in_watchlist = serializers.SerializerMethodField()
     liked = serializers.SerializerMethodField()
-    seen = serializers.SerializerMethodField()
     # 'watching' or 'paused', null for a movie or a series that the user doesn't follow
     watch_state = serializers.SerializerMethodField()
 
@@ -209,7 +201,4 @@ class MediaWatchlistMixin(serializers.Serializer):
         return self.is_in_list(obj, 'watchlist', UserWatchlist)
 
     def get_liked(self, obj):
-        return self.is_in_list(obj, 'likes', UserLike)
-
-    def get_seen(self, obj):
-        return self.is_in_list(obj, 'watched', UserHistory, complete=True)
+        return self.is_in_list(obj, 'likes', UserLike, **LETTERBOXD_OPINIONS)

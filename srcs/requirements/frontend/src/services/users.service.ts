@@ -94,17 +94,19 @@ export function useUserWatchlist(userId?: number, page = 1) {
 export type tLibrary = "history" | "watchlist";
 
 /** Empty when it isn't filtered. year: "2024", or "2020s" for the decade; rating: the lowest one; language: the original one;
- * viewed: the year when the user watched it; liked: "1" for the ones liked by the user. */
+ * viewed: the year when the user watched it; liked: "1" for the ones liked by the user;
+ * user_rating: the stars given by the user who is looking at the list, "none" for the medias without any. */
 export interface iLibraryFilters {
     year: string
     rating: string
     language: string
     viewed: string
     liked: string
+    user_rating: string
 }
 
 type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort};
-type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[]};
+type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[], has_letterboxd: boolean};
 
 /** The medias of a list of the user, each one once, filtered and sorted by the API. */
 export function useUserLibrary(userId: number, list: tLibrary, {search, type, genres, sort, ...filters}: tLibraryParams) {

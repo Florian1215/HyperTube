@@ -15,7 +15,7 @@ import LetterboxdDifferencesModal from "@/app/settings/LetterboxdDifferencesModa
 import LetterboxdMatchModal from "@/app/settings/LetterboxdMatchModal";
 import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, iLetterboxdAccepted, iLetterboxdNotFound, ignoreLetterboxdFilm,
     getLetterboxdProfileUrl, iLetterboxd, importLetterboxd,
-    LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY,
+    LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY,
     useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
 const IMPORT_REFRESH_DELAY = 2000;
@@ -57,9 +57,8 @@ export default function LetterboxdSection({user}: {user: iUser}) {
         const data = await execute(request);
         if (data) {
             queryClient.setQueryData([LETTERBOXD_KEY, user.id, locale], data);
-            // the button to log a movie depends on the account
-            void queryClient.invalidateQueries({queryKey: ["media"]});
-            void queryClient.invalidateQueries({queryKey: [LETTERBOXD_DIFFERENCES_KEY]});
+            // the likes, the ratings and the button to log a movie depend on the account
+            void queryClient.invalidateQueries({predicate: (query) => query.queryKey[0] !== LETTERBOXD_KEY});
         }
         setSaving(false);
     };

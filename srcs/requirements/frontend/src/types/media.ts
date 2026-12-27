@@ -31,12 +31,14 @@ export interface iMedia {
     last_watched_at?: string | null
 }
 
-export type iWatchedBy = iUser & {watch_count: number, views: (string | null)[], has_comment?: boolean, has_like?: boolean};
+export type iWatchedBy = iUser & {watch_count: number, views: (string | null)[], has_comment?: boolean, has_like?: boolean, stars?: number | null};
 
 export interface iMediaActivity extends iMedia {
     user: iUser
     has_comment?: boolean
     has_like?: boolean
+    /** the stars given by this user on Letterboxd, from 0.5 to 5 */
+    stars?: number | null
 }
 
 /** A media of the history or of the watchlist of a user */
@@ -49,6 +51,8 @@ export interface iLibraryMedia extends iMedia {
     listed_at: string
     /** entirely watched by the user who is looking at the list */
     viewer_watched: boolean
+    /** the stars given by the user who is looking at the list */
+    user_rating: number | null
 }
 
 export interface iMediaDetails extends iMedia{
@@ -66,7 +70,7 @@ export interface iMediaDetails extends iMedia{
     feature_at: string | null
     watched_by: iWatchedBy[]
     to_log_on_letterboxd?: boolean
-    /** the stars given by the user, from 0.5 to 5. `rating` is the one of TMDB */
+    /** the stars given by the user, from 0.5 to 5. `rating` is the one of TMDB, out of 10 */
     user_rating?: number | null
 }
 

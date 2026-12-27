@@ -166,14 +166,22 @@ def get_rating_key(log):
 
 
 def sync_opinions(account, feed, language):
-    """The likes, the reviews and the ratings not seen yet: one removed on HyperTube doesn't come back."""
+    """The likes, the reviews and the ratings not seen yet: a comment removed on HyperTube doesn't come back.
+    A like or a rating removed on Letterboxd is removed here too."""
     seen_likes, seen_reviews, seen_ratings, waiting = set(account.seen_likes), set(account.seen_reviews), set(account.seen_ratings), set()
     # a film has one rating: the one of its last log, the first of the feed
     last_rated = {}
     for tmdb_id, log in feed:
         if log.rating:
             last_rated.setdefault((log.type, tmdb_id), log.id)
+    liked = {(log.type, tmdb_id) for tmdb_id, log in feed if log.liked}
+    rated_ids = {key.rsplit(':', 1)[0] for key in seen_ratings}
     for tmdb_id, log in feed:
+        film = {'user': account.user, 'media__type': log.type, 'media__tmdb_id': tmdb_id, 'from_letterboxd': True}
+        if log.id in seen_likes and (log.type, tmdb_id) not in liked:
+            UserLike.objects.filter(**film).delete()
+        if log.id in rated_ids and (log.type, tmdb_id) not in last_rated:
+            UserRating.objects.filter(**film).delete()
         new_like = log.liked and log.id not in seen_likes
         new_review = log.review is not None and log.id not in seen_reviews
         new_rating = log.rating and last_rated[log.type, tmdb_id] == log.id and get_rating_key(log) not in seen_ratings
@@ -781,16 +789,13 @@ def import_watchlist(user, media, added):
 
 # --------------------------------------------- LIKES, REVIEWS AND RATINGS ---------------------------------------------
 def import_like(user, media, liked_at):
-    _, created = UserLike.objects.get_or_create(user=user, media=media)
+    _, created = UserLike.objects.update_or_create(user=user, media=media, defaults={'from_letterboxd': True})
     if created:
         UserLike.objects.filter(user=user, media=media).update(created_at=liked_at)
 
 
 def import_rating(user, media, half_stars):
-    """A rating given on HyperTube is kept."""
-    _, created = UserRating.objects.get_or_create(user=user, media=media, defaults={'half_stars': half_stars, 'from_letterboxd': True})
-    if not created:
-        UserRating.objects.filter(user=user, media=media, from_letterboxd=True).update(half_stars=half_stars, updated_at=timezone.now())
+    UserRating.objects.update_or_create(user=user, media=media, defaults={'half_stars': half_stars, 'from_letterboxd': True})
 
 
 def match_comments(reviews, comments):

@@ -8,7 +8,7 @@ export interface iAxe {
 
 export type tViewType = "grid" | "list";
 
-export type tSort = "title" | "genre" | "grade" | "year";
+export type tSort = "title" | "genre" | "grade" | "year" | "user_rating";
 export interface iSort {
     type?: tSort;
     side: boolean;

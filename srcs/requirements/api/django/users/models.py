@@ -141,9 +141,15 @@ class UserWatchlist(models.Model):
         return f'{self.user} - {self.media}'
 
 
+# the likes and the ratings displayed: the ones of Letterboxd, while the account of the user is connected
+LETTERBOXD_OPINIONS = {'from_letterboxd': True, 'user__letterboxd__isnull': False}
+
+
 class UserLike(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='likes')
     media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='likes')
+    # false: given on HyperTube when it was possible, not displayed anymore
+    from_letterboxd = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -160,7 +166,7 @@ class UserRating(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ratings')
     media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='user_ratings')
     half_stars = models.PositiveSmallIntegerField()
-    # it follows the one of Letterboxd until it's changed on HyperTube
+    # false: given on HyperTube when it was possible, not displayed anymore
     from_letterboxd = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -7,10 +7,9 @@ import useNotification from "@/contexts/NotificationContext";
 import {useLocale, useTranslations} from "next-intl";
 import {useQueryClient} from "@tanstack/react-query";
 import {iUser} from "@/types/user";
-import {BookmarkIcon, EditIcon, EyeIcon, HeartIcon, PlayPauseIcon, StarIcon, TrashIcon} from "@/components/Icons";
+import {BookmarkIcon, EditIcon, EyeIcon, PlayPauseIcon, StarIcon, TrashIcon} from "@/components/Icons";
 import {iAxe} from "@/types/utils";
 import {menuExit} from "@/utils/exitAnimation";
-import useLike from "@/hooks/useLike";
 import useWatchlist from "@/hooks/useWatchlist";
 import useModal from "@/contexts/ModalContext";
 import hasPerm from "@/utils/hasPerm";
@@ -24,7 +23,6 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
     const tError = useTranslations("notifications.error");
     const queryClient = useQueryClient();
     const toggleWatchlist = useWatchlist();
-    const toggleLike = useLike();
     const {openModal} = useModal();
     const locale = useLocale();
 
@@ -80,10 +78,6 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
                 setContextMenu(undefined);
                 void toggleWatchlist(media);
             }}>{t(media.in_watchlist ? "removeFromWatchlist" : "addToWatchlist")}</MenuAction>
-            {(media.seen || media.liked) && <MenuAction Icon={({size}: {size: number}) => <HeartIcon size={size} color="red" filled={media.liked}/>} onClick={() => {
-                setContextMenu(undefined);
-                void toggleLike(media);
-            }}>{t(media.liked ? "unlike" : "like")}</MenuAction>}
             {(media.type === "movies" || episodeNumber !== undefined) && <MenuAction Icon={EditIcon} onClick={() => {
                 setContextMenu(undefined);
                 openModal({type: "log-media", logMedia: {media, seasonNumber, episodeNumber, rewatch: progress.complete}});

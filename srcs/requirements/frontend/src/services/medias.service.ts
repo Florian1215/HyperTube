@@ -118,11 +118,6 @@ export function updateMediaLike(mediaId: string, mediaType: tMedia, liked: boole
     return apiClient<{liked: boolean}>(`${mediaType}/${mediaId}/like/`, undefined, {method: liked ? "POST" : "DELETE"});
 }
 
-/** rating: from 0.5 to 5, null to remove it */
-export function updateMediaRating(mediaId: string, mediaType: tMedia, rating: number | null) {
-    return apiClient<{user_rating: number | null}>(`${mediaType}/${mediaId}/rating/`, undefined, rating === null ? {method: "DELETE"} : {method: "PUT", body: JSON.stringify({rating})});
-}
-
 export async function hideRequestedMedia(queryClient: QueryClient, userId: number, media: Pick<iMedia, "id" | "type">) {
     await apiClient<null>(`${media.type}/${media.id}/continue-watching/`, undefined, {method: "DELETE"});
     void queryClient.invalidateQueries({queryKey: ["user-media-history", userId, "continue"]});
@@ -159,6 +154,8 @@ export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia,
 
 export function syncMediaLike(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, liked: boolean) {
     syncMediaState(queryClient, media, {liked});
+    // filtered by the likes
+    void queryClient.invalidateQueries({queryKey: ["user-library"]});
     refreshWatchedBy(queryClient, media);
 }
 

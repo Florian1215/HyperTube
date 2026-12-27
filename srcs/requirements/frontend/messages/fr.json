@@ -35,6 +35,7 @@
     "noResults": "Aucun résultat trouvé",
     "noPeople": "Aucune personne trouvée",
     "noUsers": "Aucun utilisateur trouvé",
+    "allGenres": "Voir tous les genres",
     "noResultsResetFilter": "Réinitialiser les filtres ?",
     "sort": {
       "title": "Titre",
@@ -91,8 +92,7 @@
     "like": "J'aime",
     "unlike": "Je n'aime plus",
     "yourRating": "Votre note",
-    "rate": "Noter {rating} sur 5",
-    "removeRating": "Retirer la note",
+    "rated": "Noté {rating} sur 5",
     "watchlist": "Watchlist",
     "setFeature": "Mettre en avant",
     "logMedia": "Logger {type, select, episode {cet épisode} other {ce film}}",
@@ -287,6 +287,10 @@
       "rating": "Note",
       "anyRating": "Toutes les notes",
       "minRating": "{rating} et plus",
+      "yourRating": "Votre note",
+      "anyUserRating": "Toutes vos notes",
+      "ratedStars": "{rating} ★",
+      "notRated": "Non notés",
       "language": "Langue originale",
       "anyLanguage": "Toutes les langues",
       "viewedYear": "Année de visionnage",
@@ -429,8 +433,7 @@
       "torrentNotFound": "Torrent introuvable. Ce film peut ne pas être encore disponible en streaming. Veuillez réessayer plus tard.",
       "failedChangeProgression": "Impossible de mettre à jour la progression: {error}",
       "failedChangeWatchlist": "Impossible de mettre à jour la watchlist: {error}",
-      "failedChangeLike": "Impossible de mettre à jour le like: {error}",
-      "failedChangeRating": "Impossible de mettre à jour la note: {error}"
+      "failedChangeLike": "Impossible de mettre à jour le like: {error}"
     }
   },
   "meta": {

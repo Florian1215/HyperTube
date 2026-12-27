@@ -35,6 +35,7 @@
     "noResults": "Kein Ergebnisse gefunden",
     "noPeople": "Keine Person gefunden",
     "noUsers": "Kein Benutzer gefunden",
+    "allGenres": "Alle Genres anzeigen",
     "noResultsResetFilter": "Filter zurücksetzen?",
     "sort": {
       "title": "Titel",
@@ -91,8 +92,7 @@
     "like": "Gefällt mir",
     "unlike": "Gefällt mir nicht mehr",
     "yourRating": "Deine Bewertung",
-    "rate": "Mit {rating} von 5 bewerten",
-    "removeRating": "Bewertung entfernen",
+    "rated": "Mit {rating} von 5 bewertet",
     "watchlist": "Watchlist",
     "setFeature": "Als empfohlen markieren",
     "logMedia": "{type, select, episode {Diese Episode} other {Diesen Film}} loggen",
@@ -287,6 +287,10 @@
       "rating": "Bewertung",
       "anyRating": "Alle Bewertungen",
       "minRating": "Ab {rating}",
+      "yourRating": "Deine Bewertung",
+      "anyUserRating": "Alle deine Bewertungen",
+      "ratedStars": "{rating} ★",
+      "notRated": "Nicht bewertet",
       "language": "Originalsprache",
       "anyLanguage": "Alle Sprachen",
       "viewedYear": "Jahr der Ansicht",
@@ -429,8 +433,7 @@
       "torrentNotFound": "Torrent nicht gefunden. Dieser Film ist möglicherweise noch nicht zum Streaming verfügbar. Bitte versuchen Sie es später erneut.",
       "failedChangeProgression": "Fehler beim Aktualisieren des Fortschritts: {error}",
       "failedChangeWatchlist": "Watchlist konnte nicht aktualisiert werden: {error}",
-      "failedChangeLike": "Like konnte nicht aktualisiert werden: {error}",
-      "failedChangeRating": "Bewertung konnte nicht aktualisiert werden: {error}"
+      "failedChangeLike": "Like konnte nicht aktualisiert werden: {error}"
     }
   },
   "meta": {

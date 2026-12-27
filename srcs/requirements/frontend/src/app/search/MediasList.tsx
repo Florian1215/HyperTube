@@ -26,13 +26,20 @@ export interface iDateColumn<T> {
     getDate: (media: T) => ReactNode
 }
 
-/** A column between the rating and the last one, hidden on the small screens. */
+/** A column between the rating and the last one, hidden on the small screens: `from` is the first size where it's displayed. */
 export interface iExtraColumn<T> {
     label: string
+    from: "md" | "lg"
+    /** without it, the medias can't be sorted by this column */
+    sort?: tSort
     getContent: (media: T) => ReactNode
 }
 
-export default function MediasList<T extends iMedia>({mediaSets, sort, changeSort, genre, onFilterEmptyChange, apiFilter, getDetails, dateColumn, extraColumn, isFaded} : {extraColumn?: iExtraColumn<T>, dateColumn?: iDateColumn<T>, isFaded?: (media: T) => boolean, mediaSets?: T[], getDetails?: (media: T) => ReactNode, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre?: iGenre, onFilterEmptyChange?: (empty: boolean) => void, apiFilter?: iApiFilter}) {
+export const EXTRA_CELL_CLASS = {md: "*:hidden md:*:block", lg: "*:hidden lg:*:block"};
+const EXTRA_WIDTH_CLASS = {md: "w-0 md:w-24", lg: "w-0 lg:w-28 xl:w-32"};
+const DEFAULT_GENRES = 3;
+
+export default function MediasList<T extends iMedia>({mediaSets, sort, changeSort, genre, onFilterEmptyChange, apiFilter, getDetails, dateColumn, extraColumns = [], maxGenres = DEFAULT_GENRES, isFaded} : {extraColumns?: iExtraColumn<T>[], maxGenres?: number, dateColumn?: iDateColumn<T>, isFaded?: (media: T) => boolean, mediaSets?: T[], getDetails?: (media: T) => ReactNode, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre?: iGenre, onFilterEmptyChange?: (empty: boolean) => void, apiFilter?: iApiFilter}) {
     const {openModal} = useModal();
     const {user} = useAuth();
     const [localGenres, setLocalGenres] = useState<iGenre[]>(genre === undefined ? [] : [genre])
@@ -106,9 +113,9 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
                 <col className="w-30 sm:w-55 xl:w-80" />
                 <col />
                 <col className="w-0" />
-                <col className="w-0 lg:w-1/5" />
+                <col className={maxGenres < DEFAULT_GENRES ? "w-0 lg:w-[15%]" : "w-0 lg:w-1/5"} />
                 <col className="w-0 sm:w-20" />
-                {extraColumn && <col className="w-0 md:w-24" />}
+                {extraColumns.map(({label, from}) => <col key={label} className={EXTRA_WIDTH_CLASS[from]} />)}
                 <col className="w-0 sm:w-34 xl:w-44" />
             </colgroup>
 
@@ -125,15 +132,19 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
                         {sortOption.type === "genre" && <SelectedGenre genres={filterGenre} deleteGenre={deleteGenre} openGenreModal={openGenreModal}/>}
                     </th>
                 )}
-                {extraColumn && <th className="*:hidden md:*:block"><span className="font-normal text-base whitespace-nowrap">{extraColumn.label}</span></th>}
+                {extraColumns.map(({label, from, sort: type}) => <th key={label} className={EXTRA_CELL_CLASS[from]}>
+                    {type ? <IconButton accent={true} className="whitespace-nowrap font-normal text-base" onClick={() => handleSort(type)}>
+                        <span className="flex items-center gap-1">{label} {type === sort.type && <SortIcon sideUp={sort.side} color="current"/>}</span>
+                    </IconButton> : <span className="font-normal text-base whitespace-nowrap">{label}</span>}
+                </th>)}
                 <th className="*:hidden sm:*:flex sm:*:ml-auto">{dateHeader}</th>
             </tr>
             </thead>
             <tbody className="divide-gray divide-y">
             {sortedMedias ?
                 sortedMedias.map((media) => (<MediaCardList key={`${media.type}-${media.id}`} media={media} setFilterGenre={setFilterGenre} user={user} details={getDetails?.(media)}
-                    date={dateColumn?.getDate(media)} extra={extraColumn?.getContent(media)} faded={isFaded?.(media)}/>)) :
-                [...Array(6)].map((_, i) => (<MediaCardList key={i} setFilterGenre={setFilterGenre} date={dateColumn && null} extra={extraColumn && null}/>))
+                    date={dateColumn?.getDate(media)} maxGenres={maxGenres} extras={extraColumns.map(({from, getContent}) => ({from, content: getContent(media)}))} faded={isFaded?.(media)}/>)) :
+                [...Array(6)].map((_, i) => (<MediaCardList key={i} setFilterGenre={setFilterGenre} date={dateColumn && null} maxGenres={maxGenres} extras={extraColumns.map(({from}) => ({from, content: null}))}/>))
             }
             </tbody>
         </table>

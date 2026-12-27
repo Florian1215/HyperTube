@@ -9,7 +9,7 @@ import {iSort, MEDIA_TYPES, tMedia} from "@/types/utils";
 import {GAP} from "@/utils/spacing";
 import LibraryDate from "@/app/users/[id]/LibraryDate";
 import MediasList from "@/app/search/MediasList";
-import {FilterIcon} from "@/components/Icons";
+import {FilterIcon, HeartIcon, StarIcon} from "@/components/Icons";
 import LoadingText from "@/components/LoadingText";
 import CloseButton from "@/components/ui/Button/CloseButton";
 import IconButton from "@/components/ui/Button/IconButton";
@@ -17,8 +17,10 @@ import RadioButton from "@/components/ui/Button/RadioButton";
 import FilterSelect from "@/components/ui/FilterSelect";
 import InfiniteScroll from "@/components/ui/InfiniteScroll";
 
-const NO_FILTERS: iLibraryFilters = {year: "", rating: "", language: "", viewed: "", liked: ""};
+const NO_FILTERS: iLibraryFilters = {year: "", rating: "", language: "", viewed: "", liked: "", user_rating: ""};
+// out of 10, displayed out of 5
 const RATINGS = ["9", "8", "7", "6", "5"];
+const USER_RATINGS = ["5", "4.5", "4", "3.5", "3", "2.5", "2", "1.5", "1", "0.5"];
 const DEFAULT_SORT: iSort = {side: true};
 
 /** Loads the list before it's displayed, as it is when it opens. Given up after `maxWait` (ms): the list then shows its own loading. */
@@ -90,6 +92,10 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
 
     const getEpisodes = (media: iLibraryMedia) => `${media.watched_episodes ?? 0}/${media.number_of_episodes ?? "?"}`;
     const hasEpisodes = type === "series" && list === "history";
+    // the likes and the ratings come from Letterboxd
+    const hasLetterboxd = !!data?.pages[0].has_letterboxd;
+    // the ratings of the others are not displayed
+    const hasUserRating = isSelf && list === "history" && hasLetterboxd;
 
     return (<div className={`flex flex-col ${GAP}`}>
         {/* the line goes on under the buttons. Above the grid, that slides behind it when the view changes */}
@@ -116,8 +122,13 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
             </FilterSelect>
             <FilterSelect label={tLibrary("rating")} value={filters.rating} onChange={(value) => setFilter("rating", value)} active={!!filters.rating}>
                 <option value="">{tLibrary("anyRating")}</option>
-                {RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("minRating", {rating})}</option>)}
+                {RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("minRating", {rating: String(Number(rating) / 2)})}</option>)}
             </FilterSelect>
+            {hasUserRating && <FilterSelect label={tLibrary("yourRating")} value={filters.user_rating} onChange={(value) => setFilter("user_rating", value)} active={!!filters.user_rating}>
+                <option value="">{tLibrary("anyUserRating")}</option>
+                {USER_RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("ratedStars", {rating})}</option>)}
+                <option value="none">{tLibrary("notRated")}</option>
+            </FilterSelect>}
             <FilterSelect label={tLibrary("language")} value={filters.language} onChange={(value) => setFilter("language", value)} active={!!filters.language}>
                 <option value="">{tLibrary("anyLanguage")}</option>
                 {languages.map(({code, name}) => <option key={code} value={code}>{name}</option>)}
@@ -126,7 +137,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                 <option value="">{tLibrary("anyViewedYear")}</option>
                 {viewedYears.map((value) => <option key={value} value={value}>{tLibrary("viewedIn", {year: value})}</option>)}
             </FilterSelect>}
-            <RadioButton selected={!!filters.liked} onClick={() => setFilter("liked", filters.liked ? "" : "1")}>{tLibrary("likedOnly")}</RadioButton>
+            {hasLetterboxd && <RadioButton selected={!!filters.liked} onClick={() => setFilter("liked", filters.liked ? "" : "1")}>{tLibrary("likedOnly")}</RadioButton>}
             {canFade && <RadioButton selected={fadeWatched} onClick={toggleFade}>{tLibrary("fadeWatched")}</RadioButton>}
             {data && <span aria-live="polite" className="ml-auto text-xs sm:text-sm text-gray">{tLibrary("count", {count: data.pages[0].count})}</span>}
         </div>
@@ -137,11 +148,31 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                         }}}
                         isFaded={(media) => canFade && fadeWatched && media.viewer_watched}
                         dateColumn={{label: tLibrary(`dateColumn.${list}`), onSort: (side) => setSort({side}), getDate: (media) => <LibraryDate media={media} list={list}/>}}
-                        extraColumn={hasEpisodes ? {label: tLibrary("episodes"), getContent: (media) => <span className="font-medium">{getEpisodes(media)}</span>} : undefined}
+                        maxGenres={hasUserRating ? 2 : undefined}
+                        extraColumns={[
+                            ...(hasUserRating ? [{label: tLibrary("yourRating"), from: "lg" as const, sort: "user_rating" as const, getContent: (media: iLibraryMedia) => <GivenRating media={media}/>}] : []),
+                            ...(hasEpisodes ? [{label: tLibrary("episodes"), from: "md" as const, getContent: (media: iLibraryMedia) => <span className="font-medium">{getEpisodes(media)}</span>}] : []),
+                        ]}
                         getDetails={(media) => <>
                             {hasEpisodes && <p className="md:hidden mt-1 text-xs sm:text-sm text-gray">{tLibrary("watchedEpisodes", {episodes: getEpisodes(media)})}</p>}
+                            {hasUserRating && <div className="lg:hidden mt-1 text-xs sm:text-sm"><GivenRating media={media}/></div>}
                             <div className="sm:hidden mt-1"><LibraryDate media={media} list={list}/></div>
                         </>}/>
         </InfiniteScroll></div>
     </div>);
+}
+
+/** The stars of the user, and a heart when they liked the media. */
+function GivenRating({media}: {media: iLibraryMedia}) {
+    const t = useTranslations("media");
+
+    if (media.user_rating === null && !media.liked)
+        return null;
+    // the hearts are aligned in the column, even without a rating
+    return (<div><div className="flex items-center gap-2">
+        <div title={media.user_rating === null ? undefined : t("yourRating")} className="flex items-center gap-1.5 lg:min-w-13 max-lg:empty:hidden">
+            {media.user_rating !== null && <><p className="font-medium tracking-widest">{media.user_rating.toFixed(1)}</p><StarIcon color="accent"/></>}
+        </div>
+        {media.liked && <span title={t("liked")}><HeartIcon color="red" filled={true}/></span>}
+    </div></div>);
 }

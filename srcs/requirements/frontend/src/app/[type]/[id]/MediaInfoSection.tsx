@@ -53,7 +53,7 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
             {menu}
             <TitleMedia media={media}/>
         </div>
-        <UserRating key={`${media.type}-${media.id}`} media={media}/>
+        <UserRating media={media}/>
         {
             releaseDate > today &&
             <InfoMedia name={t("release")}>
@@ -67,7 +67,7 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
             watchedBy.length > 0 &&
             <InfoMedia name={t("watchedBy")} onClick={openWatchedBy}>
                 <div className="flex flex-wrap items-center gap-1.5">
-                    {watchedBy.slice(0, MAX_WATCHED_BY).map((user) => (<Link key={user.id} href={`/users/${user.id}`} title={user.username} className="flex isolate">
+                    {watchedBy.slice(0, MAX_WATCHED_BY).map((user) => (<Link key={user.id} href={`/users/${user.id}`} title={user.username + (user.stars ? ` · ${t("rated", {rating: user.stars})}` : "")} className="flex isolate">
                         {Array.from({length: Math.min(Math.max(user.watch_count, 1), 15)}, (_, i) => (<div key={i} className={`relative ${i > 0 ? "-ml-6.5" : ""}`} style={{zIndex: 5 - i}}>
                             <ProfilePicture size={3} user={user}/>
                             {i === 0 && <OpinionBadges user={user}/>}

@@ -186,11 +186,17 @@ class LetterboxdTests(TestCase):
         self.client.patch(f'/api/v1/comments/{comment.id}/', {'content': 'Mine'}, format='json')
         self.sync([(550, self.review('Greatest', liked=True))])
         self.assertEqual(self.comments(), ['Mine'])
-        # removed on HyperTube
+        # the comment removed on HyperTube, then the like removed on Letterboxd and added back
         Comment.objects.all().delete()
-        UserLike.objects.all().delete()
+        for liked in (True, False, True):
+            self.sync([(550, self.review(liked=liked))])
+            self.assertEqual((self.comments(), UserLike.objects.count()), ([], int(liked)))
+        # one given on HyperTube is not the one of Letterboxd
+        UserLike.objects.update(from_letterboxd=False)
+        self.sync([(550, self.review())])
+        self.assertEqual(UserLike.objects.count(), 1)
         self.sync([(550, self.review(liked=True))])
-        self.assertEqual((self.comments(), UserLike.objects.count()), ([], 0))
+        self.assertTrue(UserLike.objects.get().from_letterboxd)
 
     def test_review_without_a_log(self):
         review = Review(date(2026, 12, 19), 'Great', at(19), '1')
@@ -262,17 +268,16 @@ class LetterboxdTests(TestCase):
         # the one of the last log
         self.sync([rated(8, '2', 20), rated(4, '1', 10)])
         self.assertEqual(self.ratings(), [(8, True)])
-        # removed on HyperTube, then changed on Letterboxd
-        self.client.delete('/api/v1/movies/550/rating/')
-        self.sync([rated(8, '2', 20), rated(4, '1', 10)])
-        self.assertEqual(self.ratings(), [])
         for rating in (9, 6):
             self.sync([rated(rating, '2', 20), rated(4, '1', 10)])
             self.assertEqual(self.ratings(), [(rating, True)])
-        # changed on HyperTube
-        self.assertEqual(self.client.put('/api/v1/movies/550/rating/', {'rating': 1}, format='json').status_code, 200)
+        # removed on Letterboxd
+        self.sync([rated(None, '2', 20), rated(None, '1', 10)])
+        self.assertEqual(self.ratings(), [])
+        # one given on HyperTube is replaced
+        UserRating.objects.create(user=self.user, media=self.media, half_stars=2)
         self.sync([rated(10, '2', 20)])
-        self.assertEqual(self.ratings(), [(2, False)])
+        self.assertEqual(self.ratings(), [(10, True)])
 
     def test_rating_tried_again_when_tmdb_fails(self):
         feed = [(551, Log(date(2026, 12, 19), id='1', rating=7))]
@@ -294,7 +299,7 @@ class LetterboxdTests(TestCase):
         UserRating.objects.update(from_letterboxd=False)
         with patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550)):
             import_film(self.account, self.film(rating=10), 'en')
-        self.assertEqual(self.ratings(), [(4, False)])
+        self.assertEqual(self.ratings(), [(10, True)])
 
     def test_opinions_of_a_film_not_found(self):
         film = self.film(name='Fight', watched='2024-01-01', liked='2024-01-01', reviews=[{'date': '2024-01-01', 'published': '2024-01-01', 'text': 'Good'}], rating=8)
@@ -985,62 +990,69 @@ class LibraryTests(TestCase):
         self.assertEqual(self.library(genres='x'), [4, 3, 2, 1])
         self.assertEqual(self.library(genres='80', type='movies', search='zod', sort='title'), [1])
 
-    def test_likes(self):
-        def like(method, path='movies/1'):
-            response = getattr(self.client, method)(f'/api/v1/{path}/like/')
-            return response.status_code, response.data.get('liked')
+    def give_opinion(self, user, media, half_stars=None, liked=False, from_letterboxd=True):
+        if liked:
+            UserLike.objects.create(user=user, media=media, from_letterboxd=from_letterboxd)
+        if half_stars:
+            UserRating.objects.create(user=user, media=media, half_stars=half_stars, from_letterboxd=from_letterboxd)
 
-        # only what was watched, at least one episode for a series
-        self.assertEqual((like('post')[0], self.client.get('/api/v1/movies/1/').data['seen']), (403, False))
-        movie, serie = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 2))
-        view = UserHistory.objects.create(user=self.user, media=movie, pourcent=50)
-        self.assertEqual(like('post')[0], 403)
-        season = Season.objects.create(serie=serie, season_number=1, rating=8)
-        episode = Episode.objects.create(serie=serie, season=season, episode_number=1, runtime=50, rating=8, release_date='2020-01-01')
-        UserHistory.objects.create(user=self.user, media=serie, episode=episode, complete=True, pourcent=100)
-        view.complete = True
-        view.save()
-        # being watched again
-        UserHistory.objects.create(user=self.user, media=movie, pourcent=10, rewatch=True)
-        self.assertTrue(self.client.get('/api/v1/movies/1/').data['seen'])
-        for path in ('movies/1', 'movies/1', 'series/2'):
-            self.assertEqual(like('post', path), (200, True))
+    def test_likes(self):
+        LetterboxdAccount.objects.create(user=self.user, username='user')
+        for tmdb_id in (1, 2):
+            self.give_opinion(self.user, Media.objects.get(tmdb_id=tmdb_id), liked=True)
+        self.give_opinion(self.user, Media.objects.get(tmdb_id=3), liked=True, from_letterboxd=False)
         self.assertEqual(self.library(liked='1'), [2, 1])
         self.assertEqual(self.library(liked='1', type='movies'), [1])
-        self.assertEqual(self.library('history', liked='1', type='movies'), [1])
         url = f'/api/v1/users/{self.user.id}/watchlist/'
         self.assertEqual({int(media['id']): media['liked'] for media in self.client.get(url).data['results']}, {1: True, 2: True, 3: False, 4: False})
         self.assertTrue(self.client.get('/api/v1/movies/1/').data['liked'])
-        self.assertEqual(like('delete'), (200, False))
-        self.assertEqual(self.library(liked='1'), [2])
         # filtered by the likes of the user of the list, whoever is looking at it
+        medias = APIClient().get(f'/api/v1/users/{self.user.id}/library/watchlist/', {'liked': '1'}).data['results']
+        self.assertEqual([(int(media['id']), media['liked']) for media in medias], [(2, False), (1, False)])
+
+    def test_opinions_only_with_letterboxd(self):
+        def get_opinions():
+            media = self.client.get('/api/v1/movies/1/').data
+            library = self.client.get(f'/api/v1/users/{self.user.id}/library/watchlist/').data
+            rating = next(media['user_rating'] for media in library['results'] if media['id'] == '1')
+            return media['liked'], media['user_rating'], rating, library['has_letterboxd'], self.library(liked='1')
+
+        self.give_opinion(self.user, Media.objects.get(tmdb_id=1), 7, liked=True)
+        nothing = (False, None, None)
+        self.assertEqual(get_opinions(), (*nothing, False, []))
+        account = LetterboxdAccount.objects.create(user=self.user, username='user')
+        self.assertEqual(get_opinions(), (True, 3.5, 3.5, True, [1]))
+        # given on HyperTube
+        UserLike.objects.update(from_letterboxd=False)
+        UserRating.objects.update(from_letterboxd=False)
+        self.assertEqual(get_opinions(), (*nothing, True, []))
+        account.delete()
+        self.assertEqual(get_opinions(), (*nothing, False, []))
+        for method, path in (('post', 'like'), ('delete', 'like'), ('put', 'rating'), ('delete', 'rating')):
+            self.assertEqual(getattr(self.client, method)(f'/api/v1/movies/1/{path}/').status_code, 404)
+
+    def test_library_with_the_ratings_of_the_viewer(self):
+        friend = User.objects.create_user('friend', password='x')
+        zodiac, serie, existenz = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 2, 3))
+        for user, media, half_stars in ((self.user, zodiac, 9), (self.user, serie, 10), (self.user, existenz, 1), (friend, zodiac, 2)):
+            LetterboxdAccount.objects.get_or_create(user=user, defaults={'username': user.username})
+            self.give_opinion(user, media, half_stars)
+
+        def ratings(client):
+            results = client.get(f'/api/v1/users/{self.user.id}/library/watchlist/').data['results']
+            return {int(media['id']): media['user_rating'] for media in results}
+
+        self.assertEqual(ratings(self.client), {1: 4.5, 2: 5, 3: 0.5, 4: None})
         other = APIClient()
-        [media] = other.get(f'/api/v1/users/{self.user.id}/library/watchlist/', {'liked': '1'}).data['results']
-        self.assertEqual((int(media['id']), media['liked']), (2, False))
-        self.assertEqual(other.post('/api/v1/movies/1/like/').status_code, 401)
+        self.assertEqual(ratings(other), {1: None, 2: None, 3: None, 4: None})
+        other.force_authenticate(friend)
+        self.assertEqual(ratings(other), {1: 1, 2: None, 3: None, 4: None})
+        self.assertEqual([self.library(user_rating=value) for value in ('4.5', '5', '5.0', '0.5', '3', 'none', 'x', '4.7')],
+                         [[1], [2], [2], [3], [], [4], [4, 3, 2, 1], [4, 3, 2, 1]])
+        self.assertEqual(self.library(sort='user_rating', order='desc'), [2, 1, 3, 4])
+        self.assertEqual(self.library(sort='user_rating', order='asc'), [3, 1, 2, 4])
 
-    def test_user_rating(self):
-        def rate(rating, path='movies/1'):
-            response = self.client.put(f'/api/v1/{path}/rating/', {'rating': rating}, format='json')
-            return response.status_code, response.data.get('user_rating')
-
-        def get_rating(client=self.client):
-            return client.get('/api/v1/movies/1/').data['user_rating']
-
-        self.assertEqual((rate(4)[0], get_rating()), (403, None))
-        UserHistory.objects.create(user=self.user, media=Media.objects.get(tmdb_id=1), complete=True)
-        for rating in (0, 0.3, 5.5, -1, 'nan', 'x', None):
-            self.assertEqual(rate(rating)[0], 400, rating)
-        for rating in (0.5, 5, 3.5):
-            self.assertEqual((rate(rating), get_rating()), ((200, rating), rating))
-        self.assertEqual(UserRating.objects.count(), 1)
-        # only for the user who rated it
-        other = APIClient()
-        self.assertEqual((get_rating(other), other.put('/api/v1/movies/1/rating/', {'rating': 1}, format='json').status_code), (None, 401))
-        self.assertEqual(self.client.delete('/api/v1/movies/1/rating/').data, {'user_rating': None})
-        self.assertEqual((get_rating(), UserRating.objects.count()), (None, 0))
-
-    def test_likes_of_the_friends(self):
+    def test_opinions_of_the_friends(self):
         friend = User.objects.create_user('friend', password='x')
         UserFollow.objects.create(follower=self.user, followed=friend)
         movie, serie = Media.objects.get(tmdb_id=1), Media.objects.get(tmdb_id=2)
@@ -1050,12 +1062,15 @@ class LibraryTests(TestCase):
             UserHistory.objects.create(user=user, media=movie, complete=True, watched_at=timezone.now())
         UserHistory.objects.create(user=friend, media=serie, episode=episode, complete=True, watched_at=timezone.now())
         for media in (movie, serie):
-            UserLike.objects.create(user=friend, media=media)
-        watched_by = self.client.get('/api/v1/movies/1/').data['watched_by']
-        self.assertEqual({user['username']: user['has_like'] for user in watched_by}, {'user': False, 'friend': True})
-        self.assertEqual([user['has_like'] for user in get_season_watched_by(self.user, season)[episode.id]], [True])
-        activity = self.client.get('/api/v1/users/following/activity/').data['results']
-        self.assertEqual([(int(view['id']), view['has_like'], view['has_comment']) for view in activity], [(2, True, False), (1, True, False)])
+            self.give_opinion(friend, media, 7, liked=True)
+        for opinion in ((False, None), (True, 3.5)):
+            watched_by = self.client.get('/api/v1/movies/1/').data['watched_by']
+            self.assertEqual({user['username']: (user['has_like'], user['stars']) for user in watched_by}, {'user': (False, None), 'friend': opinion})
+            self.assertEqual([(user['has_like'], user['stars']) for user in get_season_watched_by(self.user, season)[episode.id]], [opinion])
+            activity = self.client.get('/api/v1/users/following/activity/').data['results']
+            self.assertEqual([(int(view['id']), view['has_like'], view['stars'], view['has_comment']) for view in activity], [(2, *opinion, False), (1, *opinion, False)])
+            # displayed once the friend is connected, whoever is looking at it
+            LetterboxdAccount.objects.get_or_create(user=friend, defaults={'username': 'friend'})
 
     def test_original_title(self):
         media = Media.objects.get(tmdb_id=4)

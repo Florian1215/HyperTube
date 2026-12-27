@@ -214,7 +214,8 @@ export function EditIcon({color="dblack", size=20}) {
     </svg>);
 }
 
-type tFillIcon = {color?: string, size?: number, filled?: boolean};
+/** emptyColor: the icon is filled with this color, transparent, instead of having an outline when it's not filled. */
+type tFillIcon = {color?: string, size?: number, filled?: boolean, emptyColor?: string};
 
 export function BookmarkIcon(props: tFillIcon) {
     return <FillIcon path="M6 3h12v18l-6-4.5L6 21V3Z" {...props}/>;
@@ -224,7 +225,7 @@ export function HeartIcon(props: tFillIcon) {
     return <FillIcon path="M12 20.5 3.9 12.4a5.1 5.1 0 0 1 7.2-7.2l.9.9.9-.9a5.1 5.1 0 0 1 7.2 7.2L12 20.5Z" {...props}/>;
 }
 
-function FillIcon({path, color="dblack", size=20, filled=false}: tFillIcon & {path: string}) {
+function FillIcon({path, color="dblack", size=20, filled=false, emptyColor}: tFillIcon & {path: string}) {
     const fullColor = `var(--color-${color})`;
     // it only bounces when it gets filled, not when it's displayed already filled
     const [wasFilled, setWasFilled] = useState(filled);
@@ -235,6 +236,11 @@ function FillIcon({path, color="dblack", size=20, filled=false}: tFillIcon & {pa
         setBounces(filled);
     }
 
+    // it turns to its color at once, growing from small to its size
+    if (emptyColor)
+        return (<svg width={size} height={size} className={bounces ? "animate-heart-in" : ""} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path fill="currentColor" stroke="currentColor" strokeWidth={2} d={path} style={{color: filled ? fullColor : `var(--color-${emptyColor})`}} opacity={filled ? 1 : 0.4}/>
+        </svg>);
     return (<svg width={size} height={size} className={bounces ? "animate-bookmark-pop" : ""} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
         {/* filled from the bottom to the top */}
         <path fill={fullColor} d={path} className={`transition-[clip-path] ease-out motion-reduce:transition-none ${filled ? "duration-250" : "duration-300"}`} style={{clipPath: filled ? "inset(0)" : "inset(100% 0 0 0)"}}/>

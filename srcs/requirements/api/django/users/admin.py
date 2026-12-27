@@ -150,7 +150,7 @@ class UserWatchlistAdmin(admin.ModelAdmin):
 
 @admin.register(UserLike)
 class UserLikeAdmin(admin.ModelAdmin):
-    list_display = ('user', 'media', 'created_at')
+    list_display = ('user', 'media', 'from_letterboxd', 'created_at')
     search_fields = ('user__username', 'media__original_title')
     autocomplete_fields = ('user', 'media')
     list_select_related = ('user', 'media')
@@ -158,7 +158,7 @@ class UserLikeAdmin(admin.ModelAdmin):
 
 @admin.register(UserRating)
 class UserRatingAdmin(admin.ModelAdmin):
-    list_display = ('user', 'media', 'half_stars', 'created_at')
+    list_display = ('user', 'media', 'half_stars', 'from_letterboxd', 'created_at')
     search_fields = ('user__username', 'media__original_title')
     autocomplete_fields = ('user', 'media')
     list_select_related = ('user', 'media')

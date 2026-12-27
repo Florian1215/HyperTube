@@ -1319,14 +1319,15 @@ When no profile picture is stored, responses include `"profile_picture": null`.
 
 ---
 
-## Likes
+## Likes and ratings
 
-- `POST /movies/{id}/like/` or `/series/{id}/like/`: likes the media, `DELETE` removes the like. Only a media that the user watched can be liked (an episode for a series), 403 otherwise.
-  Every media has `liked` and `seen`, for the user signed in
-- `PUT /movies/{id}/rating/` or `/series/{id}/rating/`: `rating`, from 0.5 to 5 by half stars, `DELETE` removes it. 403 when it was not watched, like for a like.
-  The details of a media have `user_rating`, null without one. `rating` is the one of TMDB
-- `GET /users/{id}/library/{history|watchlist}/?liked=1`: only the medias that this user liked
-- `has_like`, next to `has_comment` in `watched_by` and in the activity of the friends: this user liked the media, the whole series for an episode
+They come from Letterboxd and can't be given on HyperTube. The ones of a user are only returned while their Letterboxd account is connected.
+The ones given on the site when it was possible (`from_letterboxd` is false) are kept in the database, but never returned.
+
+- Every media has `liked`, for the user signed in. Its details have `user_rating`, from 0.5 to 5 by half stars, null without one. `rating` is the one of TMDB, out of 10: the site displays it out of 5
+- `GET /users/{id}/library/{history|watchlist}/?liked=1`: only the medias that this user liked. `user_rating` is the one of the viewer, never the one of another user:
+  `?user_rating=4.5` or `none` filters by it, `?sort=user_rating&order=desc` sorts by it, the medias without one at the end. `has_letterboxd` tells whether the user of the list has a Letterboxd account
+- `has_like` and `stars`, next to `has_comment` in `watched_by` and in the activity of the friends: this user liked and rated the media, the whole series for an episode
 
 ## Letterboxd endpoints
 
@@ -1335,7 +1336,7 @@ They all need to be authenticated, and return the connected account: `{"username
 - `GET /users/letterboxd/`: the account and the progress of the import (`status`: `idle`, `importing` or `error`, `done`, `total`, `not_found`)
 - `PUT /users/letterboxd/` `{"username"}`: connects a Letterboxd account. Its public RSS feed (the last logs) is read now, then every 15 minutes,
   with the first page of its public watchlist and one of the next pages, in turn, when a film of the watchlist of HyperTube is missing there
-- `DELETE /users/letterboxd/`: disconnects it, what was imported is kept
+- `DELETE /users/letterboxd/`: disconnects it, what was imported is kept. The likes and the ratings are hidden until it's connected again
 - `GET /users/letterboxd/differences/`: the movies of HyperTube missing on Letterboxd, `{"to_log", "to_watchlist"}`, with their title, year, backdrop and, for
   the ones to log, `watched_at`. Before the import of the
   whole account, only the movies watched since the connection. `POST` `{"id", "type"}` (`log` or `watchlist`) marks one as done,
@@ -1359,8 +1360,8 @@ date of the log are marked as watched, once whatever the number of logs.
 
 The likes, the reviews and the ratings are read from the feed and from the export. A review becomes a comment (`import_reviews`), linked to its log
 (`letterboxd_date`, `letterboxd_id`): never added twice, and one written on both sites is recognized by its text. The feed also follows the changes made
-on Letterboxd, unless the comment was edited on HyperTube. A like or a comment removed on HyperTube is not added back by the feed (`seen_likes`, `seen_reviews`).
-A rating follows the one of Letterboxd (`from_letterboxd`) until it's changed on HyperTube. Removed there, it only comes back when it changes on Letterboxd (`seen_ratings`).
+on Letterboxd, unless the comment was edited on HyperTube. A comment removed on HyperTube is not added back by the feed (`seen_reviews`).
+The likes and the ratings always follow the ones of the feed: changed or removed on Letterboxd, they are here too (`seen_likes`, `seen_ratings`).
 
 A log watched within 3 days of a view of HyperTube is linked to it instead of being added (`users/letterboxd.py`).
 

@@ -143,6 +143,7 @@
         .animate-search-results-in { animation: search-results-in 0.35s ease-out backwards; }
         .animate-row-in { animation: row-in 0.3s ease-out backwards; }
         .animate-bookmark-pop { animation: bookmark-pop 0.35s ease-out; }
+        .animate-heart-in { animation: heart-in 0.2s ease-out; }
     }
     .leaving, .leaving * { animation: none !important; }
     .leaving [data-modal-box] { animation: modal-out 0.18s ease-in forwards !important; }
@@ -163,6 +164,7 @@
         65% { transform: scale(1.2); }
         100% { transform: scale(1); }
     }
+    @keyframes heart-in { from { transform: scale(0.6); } }
     @keyframes loading-pulse {
         0% {background-color: light-dark(var(--gray-loading), var(--black-light))}
         50% {background-color: light-dark(var(--white-light), var(--black));}

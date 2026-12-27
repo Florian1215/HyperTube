@@ -35,6 +35,7 @@
     "noResults": "No results found",
     "noPeople": "No one found",
     "noUsers": "No user found",
+    "allGenres": "See all the genres",
     "noResultsResetFilter": "Reset filters?",
     "sort": {
       "title": "Title",
@@ -91,8 +92,7 @@
     "like": "Like",
     "unlike": "Unlike",
     "yourRating": "Your rating",
-    "rate": "Rate {rating} out of 5",
-    "removeRating": "Remove the rating",
+    "rated": "Rated {rating} out of 5",
     "watchlist": "Watchlist",
     "setFeature": "Feature this movie",
     "logMedia": "Log this {type, select, episode {episode} other {movie}}",
@@ -287,6 +287,10 @@
       "rating": "Rating",
       "anyRating": "All ratings",
       "minRating": "{rating} and up",
+      "yourRating": "Your rating",
+      "anyUserRating": "All your ratings",
+      "ratedStars": "{rating} ★",
+      "notRated": "Not rated",
       "language": "Original language",
       "anyLanguage": "All languages",
       "viewedYear": "Year watched",
@@ -429,8 +433,7 @@
       "torrentNotFound": "Torrent not found. This film may not be available for streaming yet. Please try again later.",
       "failedChangeProgression": "Failed to update progression: {error}",
       "failedChangeWatchlist": "Unable to update the watchlist: {error}",
-      "failedChangeLike": "Unable to update the like: {error}",
-      "failedChangeRating": "Unable to update the rating: {error}"
+      "failedChangeLike": "Unable to update the like: {error}"
     }
   },
   "meta": {

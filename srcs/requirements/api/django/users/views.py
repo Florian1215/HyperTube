@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Value
+from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Subquery, Value
 from django.utils import timezone
 from django.utils.translation import get_language_from_request
 from rest_framework import viewsets, generics
@@ -17,7 +17,7 @@ from medias.models import Media
 from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaContinueWatchingSerializer, MediaHistorySerializer, \
     MediaLibrarySerializer, SmallMediaSerializer
 from users.library import filter_library, get_library, get_options
-from users.models import User, UserBlock, UserFollow, UserHistory, UserLike
+from users.models import LETTERBOXD_OPINIONS, LetterboxdAccount, User, UserBlock, UserFollow, UserHistory, UserLike, UserRating
 from users.permissions import IsUserOwner
 from users.visibility import blocked_viewer, can_see_history, history_visible
 from users.pictures import delete_profile_picture, save_profile_picture
@@ -232,15 +232,19 @@ class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
-        response.data.update(get_options(self.get_queryset(), request.query_params, self.kwargs['user_id']))
+        user_id = self.kwargs['user_id']
+        response.data.update(get_options(self.get_queryset(), request.query_params, user_id))
+        # without an account, the user has no like and no rating
+        response.data['has_letterboxd'] = can_see_history(request.user, user_id) and LetterboxdAccount.objects.filter(user=user_id).exists()
         return response
 
 
 class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):
-    # whether the friend also commented or liked the media, whenever it was
+    # whether the friend also commented, liked or rated the media, whenever it was
     queryset = UserHistory.objects.select_related('user', 'media', 'episode').annotate(
         has_comment=Exists(Comment.objects.filter(user=OuterRef('user'), media=OuterRef('media'))),
-        has_like=Exists(UserLike.objects.filter(user=OuterRef('user'), media=OuterRef('media'))))
+        has_like=Exists(UserLike.objects.filter(user=OuterRef('user'), media=OuterRef('media'), **LETTERBOXD_OPINIONS)),
+        half_stars=Subquery(UserRating.objects.filter(user=OuterRef('user'), media=OuterRef('media'), **LETTERBOXD_OPINIONS).values('half_stars')))
     serializer_class = MediaActivitySerializer
     permission_classes = [IsAuthenticated]
 

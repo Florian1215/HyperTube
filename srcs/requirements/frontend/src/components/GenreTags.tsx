@@ -1,7 +1,7 @@
 "use client";
 
 import useModal from "@/contexts/ModalContext";
-import {useLocale} from "next-intl";
+import {useLocale, useTranslations} from "next-intl";
 import useGenres from "@/hooks/useGenres";
 import {tLocale} from "@/i18n/routing";
 import {iGenre} from "@/types/genre";
@@ -12,6 +12,7 @@ export default function GenreTags({genreIds, genreCount, className="", tagClassN
     let addLimit = false;
     const {openModal, closeModal} = useModal();
 
+    const t = useTranslations("search");
     const locale = useLocale() as tLocale;
     const {data} = useGenres(locale);
     const [randomGenres, setRandomGenres] = useState<iGenre[]>([]);
@@ -34,8 +35,8 @@ export default function GenreTags({genreIds, genreCount, className="", tagClassN
 
     return (<div className={`flex gap-2 sm:gap-4 flex-wrap ${className}`}>
         {showGenres.map((genre, i) => (<GenreTag key={genre.id} className={tagClassName?.(i)} closeModal={closeModal} setFilterGenre={setFilterGenreAction}>{genre}</GenreTag>))}
-        {addLimit && <button className="relative font-8xl hover:text-accent" onClick={() => {
+        {addLimit && genreIds && <button title={t("allGenres")} aria-label={t("allGenres")} className="relative hover:text-accent" onClick={() => {
             openModal({type: "genre", genres: genreIds, setFilterGenre: setFilterGenreAction});
-        }}>...</button>}
+        }}>+{genreIds.length - showGenres.length}</button>}
     </div>);
 }
