@@ -68,10 +68,10 @@ function UserRow({user}: {user: iAdminUser}) {
         <AdminCell>
             {activity ?
                 <div className="flex items-center gap-3">
-                    <MediaThumbnail media={activity.media} href={`/${activity.media.type}/${activity.media.id}`}/>
+                    <MediaThumbnail media={activity.media} href={`/${activity.media.type}/${activity.media.id}`} pourcent={activity.complete ? 100 : activity.pourcent}/>
                     <div className="min-w-0 max-w-56">
                         <p className="font-semibold uppercase truncate">{activity.media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
-                        <p className="text-xs text-gray">{activity.complete ? t("watched") : `${activity.pourcent}%`} · {formatRelativeDate(activity.date, locale)}</p>
+                        <p className="text-xs text-gray">{formatRelativeDate(activity.date, locale)}</p>
                     </div>
                 </div> :
                 <span className="text-gray">—</span>}
