@@ -64,8 +64,6 @@ export default function MediaPage() {
     const {user} = useAuth();
     const {data: media, error, refetch} = useMedia(type, id);
     const [torrentId, setTorrentId] = useState<string | undefined>();
-    // % of the video downloaded, while it's launched
-    const [progress, setProgress] = useState(0);
     const [startVideo, setStartVideo] = useState(false);
     const [streamPath, setStreamPath] = useState<string | undefined>();
     const {addNotification} = useNotification();
@@ -169,10 +167,8 @@ export default function MediaPage() {
             return;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setAutoPlay(false);
-        if (bestTorrent) {
-            setProgress(0);
+        if (bestTorrent)
             setTorrentId(bestTorrent.id);
-        }
     }, [autoPlay, torrentsLoading, bestTorrent]);
 
     useEffect(() => {
@@ -188,7 +184,6 @@ export default function MediaPage() {
                         // not-downloaded: it was deleted meanwhile
                         if (res.status === "error" || res.status === "not-downloaded")
                             throw new StreamError(res);
-                        setProgress(res.progress);
                         await new Promise((resolve) => setTimeout(resolve, 2000));
                         res = await retry(() => torrentStreamStatus(torrentId, episode, seasonNumber), STATUS_ATTEMPTS, isCancelled);
                     }
@@ -248,7 +243,6 @@ export default function MediaPage() {
         if (media?.type === "series")
             setSelectedEpisode(watchedEpisode);
         setStartError(undefined);
-        setProgress(0);
         setTorrentId(selectTorrentId);
     }
 
@@ -418,8 +412,6 @@ export default function MediaPage() {
 
             {torrentId && !startVideo && <div className="absolute mx-auto w-full text-center bottom-1/20 max-w-70 animate-fade-in [animation-duration:1s]">
                 <SmallText className="my-2 xl:my-4 text-white">{t("mediaDownloading", {type})}</SmallText>
-                {progress > 0 && <SmallText className="mb-2 text-white">{t("downloadProgress", {progress})}</SmallText>}
-                <TextButton className="text-white hover:text-accent" onClick={closePlayer}>{t("cancelLaunch")}</TextButton>
             </div>}
         </MediaHero>
         <MediaInfoSection media={media} watchedBy={(media?.type === "series" ? episodeDetails?.watched_by : media?.watched_by) ?? []}/>
