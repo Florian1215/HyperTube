@@ -218,8 +218,6 @@ class LetterboxdAccount(models.Model):
     # when every film watched and the whole watchlist of Letterboxd were read: before, a missing film can just be unknown
     watched_known_at = models.DateTimeField(null=True, blank=True)
     watchlist_known_at = models.DateTimeField(null=True, blank=True)
-    # when all the likes, the reviews and the ratings were read: never for the accounts imported before they were
-    opinions_known_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

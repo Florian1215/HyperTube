@@ -14,7 +14,7 @@ import {iUser} from "@/types/user";
 import LetterboxdDifferencesModal from "@/app/settings/LetterboxdDifferencesModal";
 import LetterboxdMatchModal from "@/app/settings/LetterboxdMatchModal";
 import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, iLetterboxdAccepted, iLetterboxdNotFound, ignoreLetterboxdFilm,
-    getLetterboxdProfileUrl, getNotFoundStatus, iLetterboxd, importLetterboxd,
+    getLetterboxdProfileUrl, iLetterboxd, importLetterboxd,
     LETTERBOXD_DIFFERENCES_KEY, LETTERBOXD_EXPORT_URL, LETTERBOXD_FILE_MAX_SIZE_MB, LETTERBOXD_KEY,
     useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
@@ -105,7 +105,6 @@ function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, 
     const {done = 0, total = 0, not_found: notFound = [], watched_count: watchedCount = 0, series_count: seriesCount = 0,
         watchlist_count: watchlistCount = 0} = account;
     const imported = account.imported && !importing;
-    const importAgain = account.status === "error" || account.opinions_missing || notFound.some((film) => !getNotFoundStatus(film));
     const openFiles = () => !saving && fileRef.current?.click();
 
     const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,9 +130,8 @@ function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, 
             {seriesCount > 0 && <Count label={t("seriesCount", {count: seriesCount})} count={seriesCount}/>}
             <Count label={t("watchlistCount")} count={watchlistCount}/>
         </div>}
-        {/* after the import, only when it has to be done again */}
-        {(!imported || importAgain) && <>
-            {imported && account.opinions_missing && <SmallText className={`${TEXT_CLASS} text-center`}>{t("opinionsMissing")}</SmallText>}
+        {/* only once */}
+        {!imported && <>
             {/* on one line, wider than the column: it only wraps on mobile */}
             {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
                 link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,

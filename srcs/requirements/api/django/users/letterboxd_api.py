@@ -12,11 +12,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from config.errors import LETTERBOXD_DATE_INVALID, LETTERBOXD_FILE_INVALID, LETTERBOXD_IMPORTING, LETTERBOXD_NOT_CONNECTED, \
-    LETTERBOXD_USERNAME_INVALID, MEDIA_NOT_FOUND
+from config.errors import LETTERBOXD_DATE_INVALID, LETTERBOXD_FILE_INVALID, LETTERBOXD_IMPORTED, LETTERBOXD_IMPORTING, \
+    LETTERBOXD_NOT_CONNECTED, LETTERBOXD_USERNAME_INVALID, MEDIA_NOT_FOUND
 from medias.models import Media
 from users.letterboxd import fetch_feed, get_differences, get_film_key, get_media, get_suggestions, get_views_to_log, import_chosen_media, \
-    parse_export, read_not_found, remove_not_found, save_film
+    parse_export, remove_not_found, save_film
 from users.models import LetterboxdAccount, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export, sync_letterboxd_account
 
@@ -29,30 +29,23 @@ class LetterboxdSerializer(serializers.ModelSerializer):
     not_found = serializers.SerializerMethodField()
     # the whole account was imported, not just some of its files
     imported = serializers.SerializerMethodField()
-    # it was, but before the likes, the reviews and the ratings were read
-    opinions_missing = serializers.SerializerMethodField()
     watched_count = serializers.SerializerMethodField()
     series_count = serializers.SerializerMethodField()
     watchlist_count = serializers.SerializerMethodField()
 
     class Meta:
         model = LetterboxdAccount
-        fields = ['username', 'synced_at', 'status', 'done', 'total', 'not_found', 'imported_at', 'imported', 'opinions_missing',
-                  'watched_count', 'series_count', 'watchlist_count']
+        fields = ['username', 'synced_at', 'status', 'done', 'total', 'not_found', 'imported_at', 'imported', 'watched_count',
+                  'series_count', 'watchlist_count']
 
     @staticmethod
     def get_not_found(obj):
         return [{'name': film['name'], 'year': film['year'], 'logs': [log['date'] for log in film['logs']],
-                 'watched': film['watched'], 'watchlist': film['watchlist'],
-                 'liked': bool(film.get('liked')), 'reviewed': bool(film.get('reviews')), 'rated': bool(film.get('rating'))} for film in read_not_found(obj)]
+                 'watched': film['watched'], 'watchlist': film['watchlist']} for film in obj.not_found]
 
     @staticmethod
     def get_imported(obj):
         return bool(obj.watched_known_at and obj.watchlist_known_at)
-
-    @staticmethod
-    def get_opinions_missing(obj):
-        return LetterboxdSerializer.get_imported(obj) and obj.opinions_known_at is None
 
     @staticmethod
     def get_watched_count(obj):
@@ -135,11 +128,11 @@ class LetterboxdApiView(APIView):
         if not created and account.username != username:
             account.username, account.seen_ids = username, []
             account.seen_likes, account.seen_reviews, account.seen_ratings = [], [], []
-            account.watched_known_at = account.watchlist_known_at = account.opinions_known_at = None
+            account.watched_known_at = account.watchlist_known_at = None
             account.not_found, account.matches = [], {}
             account.films.all().delete()
             account.save(update_fields=['username', 'seen_ids', 'seen_likes', 'seen_reviews', 'seen_ratings', 'watched_known_at',
-                                        'watchlist_known_at', 'opinions_known_at', 'not_found', 'matches', 'updated_at'])
+                                        'watchlist_known_at', 'not_found', 'matches', 'updated_at'])
         sync_letterboxd_account.delay(account.id, get_language_from_request(request))
         return Response(get_account_data(request.user))
 
@@ -158,6 +151,9 @@ class LetterboxdImportApiView(APIView):
         account = accounts.first()
         if account is None:
             raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
+        # only once. An import that was interrupted, or without all the files, can be started again
+        if LetterboxdSerializer.get_imported(account):
+            raise ValidationError({'detail': LETTERBOXD_IMPORTED})
         films, files = parse_export(request.FILES.getlist('file'))
         if not films:
             raise ValidationError({'detail': LETTERBOXD_FILE_INVALID})
@@ -183,7 +179,7 @@ class LetterboxdNotFoundApiView(APIView):
         if LetterboxdSerializer.get_status(account) == LetterboxdAccount.IMPORTING:
             raise ValidationError({'detail': LETTERBOXD_IMPORTING})
         key = get_film_key(serializer.validated_data)
-        film = next((film for film in read_not_found(account) if get_film_key(film) == key), None)
+        film = next((film for film in account.not_found if get_film_key(film) == key), None)
         if film is None:
             raise NotFound(MEDIA_NOT_FOUND.format(type='movies'))
         return account, film, serializer.validated_data

@@ -223,7 +223,6 @@
       "import": "Ganzes Konto importieren",
       "importing": "Import läuft: {done} / {total}",
       "importDescription": "<link>Exportiere</link> deine Letterboxd-Daten",
-      "opinionsMissing": "Importiere deinen Export erneut, um deine Likes, Kritiken und Bewertungen hinzuzufügen. Nichts wird doppelt hinzugefügt.",
       "timeLeft": "{minutes, plural, one {Noch etwa 1 Minute} other {Noch etwa # Minuten}}",
       "importInBackground": "Du kannst die Seite verlassen, der Import läuft im Hintergrund weiter.",
       "watchedCount": "{count, plural, one {Film importiert} other {Filme importiert}}",
@@ -244,7 +243,6 @@
       },
       "notFound": "{count, plural, one {Titel nicht gefunden} other {Titel nicht gefunden}} ({count})",
       "notFoundWarning": "{count, plural, one {# Titel nicht gefunden} other {# Titel nicht gefunden}}",
-      "unknownFile": "{count, plural, one {# Titel stammt aus einem alten Import} other {# Titel stammen aus einem alten Import}}: Importieren Sie Ihren Export erneut, um zu wissen, ob sie geloggt oder in der Watchlist waren.",
       "tooLarge": "Die Datei ist zu groß (maximal {max} MB).",
       "disconnect": "Von Letterboxd trennen"
     }

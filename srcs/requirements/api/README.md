@@ -1347,10 +1347,10 @@ They all need to be authenticated, and return the connected account: `{"username
 - `POST /users/letterboxd/suggestions/` `{"films": [{"name", "year"}]}`, 10 maximum: for each one, the medias of TMDB that can be it, the closest first,
   or `null` when TMDB didn't answer
 - `POST /users/letterboxd/import/`: `file`, the .zip exported from Letterboxd or its .csv files (diary, watched, watchlist, reviews, ratings and likes/films), 10 MB maximum.
-  `opinions_missing` tells that the account was imported before the likes, the reviews and the ratings were: the export has to be sent again
+  Only once: refused when the whole account is `imported`, but it can be started again after an interruption or when some files were missing
 
 To test it on a local database (`DEBUG`), `python manage.py seed_letterboxd` creates the user `letterboxd_test`, or resets it: films missing on
-Letterboxd, and an export with titles not found (`users/fixtures/letterboxd`, can also be imported from the settings).
+Letterboxd, and an export with titles not found (`users/fixtures/letterboxd`).
 
 The films are first found for sure from their link in the export (`users/letterboxd_links.py`): it redirects to an address with the unique name
 of the film, and Wikidata gives its TMDB id. Letterboxd isn't read more: its pages block the programs. The others (about 3%), or all of them when

@@ -330,11 +330,6 @@ def read_files(files):
                         with archive.open(info) as content:
                             # the announced size can be wrong: never read more than the limit
                             contents[name] = content.read(MAX_CSV_SIZE + 1)
-            if 'watched' in contents:
-                # a whole export: without these files, the member has no like, review or rating
-                contents.setdefault('likes', None)
-                contents.setdefault('reviews', None)
-                contents.setdefault('ratings', None)
         except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError):
             raise ValidationError({'detail': LETTERBOXD_FILE_INVALID})
     if not contents:
@@ -370,13 +365,13 @@ def parse_export(files):
         if name in contents:
             for row in read_csv(contents[name], ('Date', 'Name', 'Year')):
                 get_film(row)[name] = parse_date(row['Date']) or date.today().isoformat()
-    if contents.get('likes'):
+    if 'likes' in contents:
         for row in read_csv(contents['likes'], ('Date', 'Name', 'Year')):
             get_film(row)['liked'] = parse_date(row['Date']) or date.today().isoformat()
-    if contents.get('ratings'):
+    if 'ratings' in contents:
         for row in read_csv(contents['ratings'], ('Name', 'Year', 'Rating')):
             get_film(row)['rating'] = read_rating(row['Rating'])
-    if contents.get('reviews'):
+    if 'reviews' in contents:
         for row in read_csv(contents['reviews'], ('Date', 'Name', 'Year', 'Review', 'Watched Date')):
             if text := read_review(row['Review'] or ''):
                 published = parse_date(row['Date']) or date.today().isoformat()
@@ -643,23 +638,12 @@ def import_chosen_media(account, media, film, status, dates, language):
                 UserHistory.objects.filter(user=account.user, media=media, letterboxd_date=log['date']).update(watched_at=view, updated_at=view)
 
 
-def read_not_found(account):
-    """Only the names were kept by the first imports."""
-    films = []
-    for film in account.not_found:
-        if isinstance(film, str):
-            match = re.fullmatch(r'(.*) \((\d{4})\)', film)
-            film = {'name': match[1] if match else film, 'year': match[2] if match else '', 'logs': [], 'watched': None, 'watchlist': None}
-        films.append(film)
-    return films
-
-
 @transaction.atomic
 def remove_not_found(account, key, match, keep=True):
     """match: (type, tmdb_id), used for the imports of everyone, or None to ignore the film, only for this user.
     keep: the choice is kept for the next imports, otherwise the film is searched again."""
     account = LetterboxdAccount.objects.select_for_update().get(id=account.id)
-    account.not_found = [film for film in read_not_found(account) if get_film_key(film) != key]
+    account.not_found = [film for film in account.not_found if get_film_key(film) != key]
     if keep:
         account.matches[key] = match
     account.save(update_fields=['not_found', 'matches', 'updated_at'])
@@ -842,30 +826,6 @@ def import_reviews(user, media, reviews):
         comments.filter(id=comment.id).update(**fields)
 
 
-@transaction.atomic
-def correct_watched(account, watchlist):
-    """The titles not found were once imported as watched, even the ones of the watchlist: they go back to it.
-    watchlist: {media id: day added} of the films that a complete export only has in the watchlist."""
-    lock(account.user)
-    for film in account.films.filter(watched=True, media__in=watchlist).select_related('media'):
-        media, added = film.media, watchlist[film.media_id]
-        views = UserHistory.objects.filter(user=account.user, media=media, complete=True)
-        # only an import saves a view without a date at noon: the ones marked as watched on HyperTube are kept
-        wrong = [view for view in views.filter(watched_at__isnull=True, letterboxd_date__isnull=True)
-                 if view.updated_at == noon(view.updated_at.astimezone(tz.utc).date())]
-        if not wrong:
-            continue
-        UserHistory.objects.filter(id__in=[view.id for view in wrong]).delete()
-        for episode_id in {view.episode_id for view in wrong}:
-            # watched on HyperTube since: it was the first time
-            first = views.filter(episode=episode_id).order_by('watched_at').first()
-            if first and first.letterboxd_date is None:
-                UserHistory.objects.filter(id=first.id).update(rewatch=False)
-        if not views.filter(letterboxd_date__isnull=False).exists():
-            account.films.filter(id=film.id).update(watched=False)
-        import_watchlist(account.user, media, date.fromisoformat(added))
-
-
 # ----------------------------------------------------- DIFFERENCES ----------------------------------------------------
 def finish_import(account, files, watchlist):
     """watchlist: the ids of the medias of the imported one. The other films were removed from it on Letterboxd."""
@@ -875,11 +835,8 @@ def finish_import(account, files, watchlist):
     if 'watchlist' in files:
         account.films.filter(in_watchlist=True).exclude(media__in=watchlist).update(in_watchlist=False)
         account.watchlist_known_at = now
-    if {'likes', 'reviews', 'ratings'} <= set(files):
-        account.opinions_known_at = now
     LetterboxdAccount.objects.filter(id=account.id).update(watched_known_at=account.watched_known_at,
-                                                           watchlist_known_at=account.watchlist_known_at,
-                                                           opinions_known_at=account.opinions_known_at)
+                                                           watchlist_known_at=account.watchlist_known_at)
 
 
 def get_views_to_log(account):
