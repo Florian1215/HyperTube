@@ -4,6 +4,7 @@ import {Link} from "@/i18n/navigation";
 import LoadingImage from "@/components/ui/LoadingImage";
 import HoverEffect from "@/components/ui/HoverEffect";
 import ProfilePicture from "@/components/ProfilePicture";
+import WatchedOverlay from "@/components/WatchedOverlay";
 import {iAdminMedia} from "@/types/admin";
 import {iUser} from "@/types/user";
 
@@ -36,18 +37,17 @@ export function AdminCell({children, className = ""}: {children?: React.ReactNod
     return (<td className={`px-3 py-2 align-middle text-sm ${className}`}>{children}</td>);
 }
 
-/** Same hover effect as the media cards: the image follows the cursor. `pourcent` is what was watched: a bar, and the image is grayed once finished. */
+/** Same hover effect as the media cards: the image follows the cursor. `pourcent` is what was watched: a bar, and the image is darkened once finished, like in the history. */
 export function MediaThumbnail({media, href, pourcent = 0}: {media: iAdminMedia, href: string, pourcent?: number}) {
     const t = useTranslations("adminPanel");
 
     return (<Link href={href} title={pourcent > 0 ? t("watchedPourcent", {pourcent}) : undefined} className="block relative w-24 sm:w-32 aspect-video shrink-0 group hover:z-10">
         <HoverEffect className="absolute inset-0" innerClassName="overflow-hidden border rounded-media">
-            {/* not on the image: its loading already changes its opacity */}
-            <div className={`size-full ${pourcent >= 100 ? "grayscale opacity-50" : ""}`}>
-                {media.backdrop_url ?
-                    <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
-                    <div className="size-full bg-gray"/>}
-            </div>
+            {/* directly in the box of the effect: in a table, Safari ignores a height in % inside another one, and the image takes its full height */}
+            {media.backdrop_url ?
+                <LoadingImage className="size-full object-cover" src={media.backdrop_url} alt={media.title} width={256} height={144}/> :
+                <div className="size-full bg-gray"/>}
+            <WatchedOverlay complete={pourcent >= 100}/>
             {pourcent > 0 && <div className="absolute bottom-0 left-0 h-1.5 rounded-full bg-accent z-10" style={{width: `${pourcent}%`}}/>}
         </HoverEffect>
     </Link>);
