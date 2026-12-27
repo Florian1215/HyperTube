@@ -90,6 +90,9 @@
     "removeFromWatchlist": "Retirer de la watchlist",
     "like": "J'aime",
     "unlike": "Je n'aime plus",
+    "yourRating": "Votre note",
+    "rate": "Noter {rating} sur 5",
+    "removeRating": "Retirer la note",
     "watchlist": "Watchlist",
     "setFeature": "Mettre en avant",
     "logMedia": "Logger {type, select, episode {cet épisode} other {ce film}}",
@@ -129,6 +132,7 @@
       "feature": "Mettre en avant"
     },
     "commented": "A commenté",
+    "liked": "A aimé",
     "startError": "Erreur : {error}",
     "startErrorUnknown": "Une erreur inconnue est survenue.",
     "retryOtherTorrent": "Réessayez avec un autre torrent.",
@@ -219,7 +223,7 @@
       "import": "Importer tout mon compte",
       "importing": "Import en cours : {done} / {total}",
       "importDescription": "<link>Exportez</link> vos données Letterboxd",
-      "opinionsMissing": "Importez à nouveau votre export pour ajouter vos likes et vos critiques. Rien ne sera ajouté deux fois.",
+      "opinionsMissing": "Importez à nouveau votre export pour ajouter vos likes, vos critiques et vos notes. Rien ne sera ajouté deux fois.",
       "timeLeft": "{minutes, plural, one {Environ 1 minute restante} other {Environ # minutes restantes}}",
       "importInBackground": "Vous pouvez quitter la page, l’import continue en arrière-plan.",
       "watchedCount": "{count, plural, one {film importé} other {films importés}}",
@@ -252,7 +256,6 @@
       "movies": "Films",
       "series": "Séries",
       "watchlist": "Watchlist",
-      "likes": "Likes",
       "comments": "Commentaires"
     },
     "remove": "Supprimer",
@@ -271,10 +274,10 @@
       "count": "{count, plural, =0 {0 titre} =1 {1 titre} other {# titres}}",
       "inProgress": "En cours",
       "fadeWatched": "Estomper ceux que j'ai vus",
+      "likedOnly": "Likés",
       "dateColumn": {
         "history": "Vu le",
-        "watchlist": "Ajouté le",
-        "likes": "Aimé le"
+        "watchlist": "Ajouté le"
       },
       "viewed": "Vu le {date}",
       "viewedUnknown": "Déjà vu",
@@ -294,8 +297,6 @@
     },
     "watchlistSearchPlaceholder": "Rechercher dans la watchlist...",
     "noWatchlistYet": "Aucun film ni série dans la watchlist.",
-    "likesSearchPlaceholder": "Rechercher dans les likes...",
-    "noLikesYet": "Aucun film ni série aimé.",
     "fields": {
       "submit": "Enregistrer",
       "username": "Nom d'utilisateur"
@@ -308,7 +309,6 @@
     "noFollowers": "Aucun abonné pour le moment.",
     "privateHistory": "Cet historique est privé.",
     "privateWatchlist": "Cette watchlist est privée.",
-    "privateLikes": "Ces likes sont privés.",
     "privateComments": "Ces commentaires sont privés.",
     "block": "Bloquer {username}",
     "unblock": "Débloquer {username}",
@@ -431,7 +431,8 @@
       "torrentNotFound": "Torrent introuvable. Ce film peut ne pas être encore disponible en streaming. Veuillez réessayer plus tard.",
       "failedChangeProgression": "Impossible de mettre à jour la progression: {error}",
       "failedChangeWatchlist": "Impossible de mettre à jour la watchlist: {error}",
-      "failedChangeLike": "Impossible de mettre à jour le like: {error}"
+      "failedChangeLike": "Impossible de mettre à jour le like: {error}",
+      "failedChangeRating": "Impossible de mettre à jour la note: {error}"
     }
   },
   "meta": {
@@ -448,7 +449,7 @@
     "person": "Personne",
     "personDescription": "Films et séries avec {name}.",
     "user": "Profil",
-    "userDescription": "Films, séries, watchlist, likes et commentaires de {username}.",
+    "userDescription": "Films, séries, watchlist et commentaires de {username}.",
     "tv": "TV",
     "tvDescription": "Connectez l'application TV HyperTube à votre compte."
   },

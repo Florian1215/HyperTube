@@ -155,6 +155,26 @@ class UserLike(models.Model):
         return f'{self.user} - {self.media}'
 
 
+class UserRating(models.Model):
+    """In half stars, like on Letterboxd: from 1 (half a star) to 10 (5 stars)."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ratings')
+    media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='user_ratings')
+    half_stars = models.PositiveSmallIntegerField()
+    # it follows the one of Letterboxd until it's changed on HyperTube
+    from_letterboxd = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'media'], name='unique_user_rating'),
+            models.CheckConstraint(condition=models.Q(half_stars__range=(1, 10)), name='user_rating_range')
+        ]
+
+    def __str__(self):
+        return f'{self.user} - {self.media} [{self.half_stars / 2}/5]'
+
+
 class PausedSerie(models.Model):
     """A series the user stopped watching for now: hidden from "Continue watching" and "Coming soon" until an episode is watched."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='paused_series')
@@ -183,6 +203,8 @@ class LetterboxdAccount(models.Model):
     # the same for its likes and its reviews: they can be added to a log already imported
     seen_likes = models.JSONField(default=list, blank=True)
     seen_reviews = models.JSONField(default=list, blank=True)
+    # 'log id:half stars': a rating changed on Letterboxd is a new one
+    seen_ratings = models.JSONField(default=list, blank=True)
     synced_at = models.DateTimeField(null=True, blank=True)
     # the import of the exported files
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=IDLE)
@@ -196,7 +218,7 @@ class LetterboxdAccount(models.Model):
     # when every film watched and the whole watchlist of Letterboxd were read: before, a missing film can just be unknown
     watched_known_at = models.DateTimeField(null=True, blank=True)
     watchlist_known_at = models.DateTimeField(null=True, blank=True)
-    # when all the likes and the reviews were read: never for the accounts imported before they were
+    # when all the likes, the reviews and the ratings were read: never for the accounts imported before they were
     opinions_known_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

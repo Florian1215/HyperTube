@@ -18,11 +18,12 @@ from rest_framework.test import APIClient
 from comments.models import Comment
 from config.exceptions import ServiceUnavailable
 from medias.models import Genre, Media
+from medias.progress import get_season_watched_by
 from series.models import Episode, Season
-from users.letterboxd import Log, Review, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, sync_feed, \
+from users.letterboxd import Log, Review, choose_movie, fetch_feed, find_tmdb_id, import_film, import_logs, import_chosen_media, import_series, read_rating, sync_feed, \
     sync_watchlist
 from users.management.commands.seed_letterboxd import EXPORT_DIR, USERNAME
-from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, UserLike, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdMatch, User, UserFollow, UserHistory, UserLike, UserRating, UserWatchlist
 from users.tasks import import_letterboxd_export
 
 FEED = '''<?xml version='1.0' encoding='utf-8'?>
@@ -67,7 +68,7 @@ class LetterboxdTests(TestCase):
         return list(UserHistory.objects.filter(user=self.user).order_by('watched_at', 'id'))
 
     def film(self, **fields):
-        return {'name': 'Fight Club', 'year': '1999', 'logs': [], 'watched': None, 'watchlist': None, 'liked': None, 'reviews': [], **fields}
+        return {'name': 'Fight Club', 'year': '1999', 'logs': [], 'watched': None, 'watchlist': None, 'liked': None, 'reviews': [], 'rating': None, **fields}
 
     # views
 
@@ -243,6 +244,57 @@ class LetterboxdTests(TestCase):
         _, delay = self.upload(SimpleUploadedFile('films.csv', films.encode()), SimpleUploadedFile('reviews.csv', reviews.encode()))
         self.assertEqual(delay.call_args.args[1], [expected])
 
+    def ratings(self):
+        return list(UserRating.objects.filter(user=self.user).values_list('half_stars', 'from_letterboxd'))
+
+    def test_read_ratings(self):
+        self.assertEqual([read_rating(value) for value in ('0.5', '3.5', '5', '5.0', '', None, '0', '3.3', '6', 'nan', 'inf', 'x')],
+                         [1, 7, 10, 10, None, None, None, None, None, None, None, None])
+        feed = FEED.replace('<letterboxd:watchedDate>', '<letterboxd:memberRating>3.5</letterboxd:memberRating><letterboxd:watchedDate>', 1)
+        with patch('users.letterboxd.requests.get', return_value=Mock(content=feed.encode())):
+            self.assertEqual([log.rating for _, log in fetch_feed('user')], [7, None])
+
+    def test_ratings_of_the_feed(self):
+        def rated(rating, id='1', day=19):
+            return 550, Log(date(2026, 12, day), id=id, rating=rating)
+
+        # the one of the last log
+        self.sync([rated(8, '2', 20), rated(4, '1', 10)])
+        self.assertEqual(self.ratings(), [(8, True)])
+        # removed on HyperTube, then changed on Letterboxd
+        self.client.delete('/api/v1/movies/550/rating/')
+        self.sync([rated(8, '2', 20), rated(4, '1', 10)])
+        self.assertEqual(self.ratings(), [])
+        for rating in (9, 6):
+            self.sync([rated(rating, '2', 20), rated(4, '1', 10)])
+            self.assertEqual(self.ratings(), [(rating, True)])
+        # changed on HyperTube
+        self.assertEqual(self.client.put('/api/v1/movies/550/rating/', {'rating': 1}, format='json').status_code, 200)
+        self.sync([rated(10, '2', 20)])
+        self.assertEqual(self.ratings(), [(2, False)])
+
+    def test_rating_tried_again_when_tmdb_fails(self):
+        feed = [(551, Log(date(2026, 12, 19), id='1', rating=7))]
+        with patch('users.letterboxd.fetch_new_media', side_effect=ServiceUnavailable()):
+            self.sync(feed)
+        self.assertEqual((self.account.seen_ratings, self.ratings()), ([], []))
+        create_movie(551, 'Other')
+        self.sync(feed)
+        self.assertEqual((self.account.seen_ratings, self.ratings()), (['1:7'], [(7, True)]))
+
+    def test_ratings_of_the_export(self):
+        ratings = 'Date,Name,Year,Letterboxd URI,Rating\n2024-01-01,Fight Club,1999,https://boxd.it/x,{}\n'
+        for sent, expected in ((4.5, (9, True)), (2, (4, True))):
+            _, delay = self.upload(SimpleUploadedFile('ratings.csv', ratings.format(sent).encode()))
+            self.assertEqual(delay.call_args.args[1], [self.film(link='https://boxd.it/x', rating=int(sent * 2))])
+            with patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550)):
+                import_letterboxd_export(*delay.call_args.args)
+            self.assertEqual(self.ratings(), [expected])
+        UserRating.objects.update(from_letterboxd=False)
+        with patch('users.letterboxd.find_tmdb_id', return_value=('movies', 550)):
+            import_film(self.account, self.film(rating=10), 'en')
+        self.assertEqual(self.ratings(), [(4, False)])
+
     def test_opinions_missing_from_the_old_imports(self):
         def missing():
             return self.client.get('/api/v1/users/letterboxd/').data['opinions_missing']
@@ -260,12 +312,12 @@ class LetterboxdTests(TestCase):
         self.assertFalse(missing())
 
     def test_opinions_of_a_film_not_found(self):
-        film = self.film(name='Fight', watched='2024-01-01', liked='2024-01-01', reviews=[{'date': '2024-01-01', 'published': '2024-01-01', 'text': 'Good'}])
+        film = self.film(name='Fight', watched='2024-01-01', liked='2024-01-01', reviews=[{'date': '2024-01-01', 'published': '2024-01-01', 'text': 'Good'}], rating=8)
         LetterboxdAccount.objects.update(not_found=[film])
         [data] = self.client.get('/api/v1/users/letterboxd/').data['not_found']
-        self.assertEqual((data['liked'], data['reviewed']), (True, True))
+        self.assertEqual((data['liked'], data['reviewed'], data['rated']), (True, True, True))
         self.choose(name='Fight', status='watched', dates=[])
-        self.assertEqual((self.comments(), UserLike.objects.count()), (['Good'], 1))
+        self.assertEqual((self.comments(), UserLike.objects.count(), self.ratings()), (['Good'], 1, [(8, True)]))
 
     def test_movie_being_watched_waits(self):
         view = self.watch(None, complete=False, progress=4000, pourcent=60)
@@ -992,23 +1044,72 @@ class LibraryTests(TestCase):
             response = getattr(self.client, method)(f'/api/v1/{path}/like/')
             return response.status_code, response.data.get('liked')
 
-        def liked(url):
-            return {int(media['id']): media['liked'] for media in self.client.get(url).data['results']}
-
+        # only what was watched, at least one episode for a series
+        self.assertEqual((like('post')[0], self.client.get('/api/v1/movies/1/').data['seen']), (403, False))
+        movie, serie = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 2))
+        view = UserHistory.objects.create(user=self.user, media=movie, pourcent=50)
+        self.assertEqual(like('post')[0], 403)
+        season = Season.objects.create(serie=serie, season_number=1, rating=8)
+        episode = Episode.objects.create(serie=serie, season=season, episode_number=1, runtime=50, rating=8, release_date='2020-01-01')
+        UserHistory.objects.create(user=self.user, media=serie, episode=episode, complete=True, pourcent=100)
+        view.complete = True
+        view.save()
+        # being watched again
+        UserHistory.objects.create(user=self.user, media=movie, pourcent=10, rewatch=True)
+        self.assertTrue(self.client.get('/api/v1/movies/1/').data['seen'])
         for path in ('movies/1', 'movies/1', 'series/2'):
             self.assertEqual(like('post', path), (200, True))
-        self.assertEqual(self.library('likes'), [2, 1])
-        self.assertEqual(liked(f'/api/v1/users/{self.user.id}/likes/'), {2: True, 1: True})
-        self.assertEqual(liked(f'/api/v1/users/{self.user.id}/watchlist/'), {1: True, 2: True, 3: False, 4: False})
+        self.assertEqual(self.library(liked='1'), [2, 1])
+        self.assertEqual(self.library(liked='1', type='movies'), [1])
+        self.assertEqual(self.library('history', liked='1', type='movies'), [1])
+        url = f'/api/v1/users/{self.user.id}/watchlist/'
+        self.assertEqual({int(media['id']): media['liked'] for media in self.client.get(url).data['results']}, {1: True, 2: True, 3: False, 4: False})
         self.assertTrue(self.client.get('/api/v1/movies/1/').data['liked'])
         self.assertEqual(like('delete'), (200, False))
-        self.assertEqual(self.library('likes'), [2])
-        # the likes are the ones of the visitor, and hidden with the history
+        self.assertEqual(self.library(liked='1'), [2])
+        # filtered by the likes of the user of the list, whoever is looking at it
         other = APIClient()
-        self.assertEqual([media['liked'] for media in other.get(f'/api/v1/users/{self.user.id}/likes/').data['results']], [False])
+        [media] = other.get(f'/api/v1/users/{self.user.id}/library/watchlist/', {'liked': '1'}).data['results']
+        self.assertEqual((int(media['id']), media['liked']), (2, False))
         self.assertEqual(other.post('/api/v1/movies/1/like/').status_code, 401)
-        User.objects.update(history_visibility=User.HISTORY_PRIVATE)
-        self.assertEqual(other.get(f'/api/v1/users/{self.user.id}/likes/').data['count'], 0)
+
+    def test_user_rating(self):
+        def rate(rating, path='movies/1'):
+            response = self.client.put(f'/api/v1/{path}/rating/', {'rating': rating}, format='json')
+            return response.status_code, response.data.get('user_rating')
+
+        def get_rating(client=self.client):
+            return client.get('/api/v1/movies/1/').data['user_rating']
+
+        self.assertEqual((rate(4)[0], get_rating()), (403, None))
+        UserHistory.objects.create(user=self.user, media=Media.objects.get(tmdb_id=1), complete=True)
+        for rating in (0, 0.3, 5.5, -1, 'nan', 'x', None):
+            self.assertEqual(rate(rating)[0], 400, rating)
+        for rating in (0.5, 5, 3.5):
+            self.assertEqual((rate(rating), get_rating()), ((200, rating), rating))
+        self.assertEqual(UserRating.objects.count(), 1)
+        # only for the user who rated it
+        other = APIClient()
+        self.assertEqual((get_rating(other), other.put('/api/v1/movies/1/rating/', {'rating': 1}, format='json').status_code), (None, 401))
+        self.assertEqual(self.client.delete('/api/v1/movies/1/rating/').data, {'user_rating': None})
+        self.assertEqual((get_rating(), UserRating.objects.count()), (None, 0))
+
+    def test_likes_of_the_friends(self):
+        friend = User.objects.create_user('friend', password='x')
+        UserFollow.objects.create(follower=self.user, followed=friend)
+        movie, serie = Media.objects.get(tmdb_id=1), Media.objects.get(tmdb_id=2)
+        season = Season.objects.create(serie=serie, season_number=1, rating=8)
+        episode = Episode.objects.create(serie=serie, season=season, episode_number=1, runtime=50, rating=8, release_date='2020-01-01')
+        for user in (self.user, friend):
+            UserHistory.objects.create(user=user, media=movie, complete=True, watched_at=timezone.now())
+        UserHistory.objects.create(user=friend, media=serie, episode=episode, complete=True, watched_at=timezone.now())
+        for media in (movie, serie):
+            UserLike.objects.create(user=friend, media=media)
+        watched_by = self.client.get('/api/v1/movies/1/').data['watched_by']
+        self.assertEqual({user['username']: user['has_like'] for user in watched_by}, {'user': False, 'friend': True})
+        self.assertEqual([user['has_like'] for user in get_season_watched_by(self.user, season)[episode.id]], [True])
+        activity = self.client.get('/api/v1/users/following/activity/').data['results']
+        self.assertEqual([(int(view['id']), view['has_like'], view['has_comment']) for view in activity], [(2, True, False), (1, True, False)])
 
     def test_original_title(self):
         media = Media.objects.get(tmdb_id=4)

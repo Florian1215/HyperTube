@@ -29,7 +29,7 @@ class LetterboxdSerializer(serializers.ModelSerializer):
     not_found = serializers.SerializerMethodField()
     # the whole account was imported, not just some of its files
     imported = serializers.SerializerMethodField()
-    # it was, but before the likes and the reviews were read
+    # it was, but before the likes, the reviews and the ratings were read
     opinions_missing = serializers.SerializerMethodField()
     watched_count = serializers.SerializerMethodField()
     series_count = serializers.SerializerMethodField()
@@ -44,7 +44,7 @@ class LetterboxdSerializer(serializers.ModelSerializer):
     def get_not_found(obj):
         return [{'name': film['name'], 'year': film['year'], 'logs': [log['date'] for log in film['logs']],
                  'watched': film['watched'], 'watchlist': film['watchlist'],
-                 'liked': bool(film.get('liked')), 'reviewed': bool(film.get('reviews'))} for film in read_not_found(obj)]
+                 'liked': bool(film.get('liked')), 'reviewed': bool(film.get('reviews')), 'rated': bool(film.get('rating'))} for film in read_not_found(obj)]
 
     @staticmethod
     def get_imported(obj):
@@ -134,12 +134,12 @@ class LetterboxdApiView(APIView):
         account, created = LetterboxdAccount.objects.get_or_create(user=request.user, defaults={'username': username})
         if not created and account.username != username:
             account.username, account.seen_ids = username, []
-            account.seen_likes, account.seen_reviews = [], []
+            account.seen_likes, account.seen_reviews, account.seen_ratings = [], [], []
             account.watched_known_at = account.watchlist_known_at = account.opinions_known_at = None
             account.not_found, account.matches = [], {}
             account.films.all().delete()
-            account.save(update_fields=['username', 'seen_ids', 'seen_likes', 'seen_reviews', 'watched_known_at', 'watchlist_known_at',
-                                        'opinions_known_at', 'not_found', 'matches', 'updated_at'])
+            account.save(update_fields=['username', 'seen_ids', 'seen_likes', 'seen_reviews', 'seen_ratings', 'watched_known_at',
+                                        'watchlist_known_at', 'opinions_known_at', 'not_found', 'matches', 'updated_at'])
         sync_letterboxd_account.delay(account.id, get_language_from_request(request))
         return Response(get_account_data(request.user))
 

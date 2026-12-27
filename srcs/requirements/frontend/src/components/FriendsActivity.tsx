@@ -14,7 +14,7 @@ import {UserContextMenu} from "@/components/UserRightClick";
 import EpisodeLabel from "@/components/EpisodeLabel";
 import {TitleMedia} from "@/components/Title";
 import {iMediaActivity} from "@/types/media";
-import {CommentIcon, EyeIcon, RewatchIcon} from "@/components/Icons";
+import {CommentIcon, EyeIcon, HeartIcon, RewatchIcon} from "@/components/Icons";
 import {useMediaRightClick} from "@/components/MediaRightClick";
 
 export function FriendsActivityList({activities}: {activities?: iMediaActivity[]}) {
@@ -51,6 +51,7 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
                     <span className="hidden sm:block font-semibold truncate">{activity.user.username}</span>
                 </Link></UserContextMenu>
                 <div className="flex items-center justify-end gap-2 sm:gap-4 ml-auto shrink-0">
+                    {activity.has_like && <span title={tMedia("liked")} className="flex items-center"><HeartIcon size={14} color="red" filled={true}/></span>}
                     {activity.has_comment && <span title={tMedia("commented")} className="flex items-center"><CommentIcon size={14}/></span>}
                     {activity.rewatch && <span title={tMedia("rewatch")} className="flex items-center gap-1 text-sm">
                         <RewatchIcon/>
@@ -123,6 +124,7 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
     const stack = episodes.slice(0, MAX_STACK);
     const users = activities.filter((activity, index) => activities.findIndex((other) => other.user.id === activity.user.id) === index);
     const hiddenUsers = users.length - MAX_AVATARS;
+    const likers = users.filter((activity) => activity.has_like).map((activity) => activity.user.username);
     const commenters = users.filter((activity) => activity.has_comment).map((activity) => activity.user.username);
 
     const href = formatURL(media, media.episode);
@@ -185,6 +187,9 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
                                                className="absolute -top-px -left-px z-10 flex items-center gap-1 px-2 py-1 border-dblack border-b border-r rounded-b-media rounded-tr-media bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200">
                         {media.rewatch ? <RewatchIcon size={11} color="black"/> : <EyeIcon size={13} color="black"/>}
                         {formatRelativeDate(media.watched_at, locale)}
+                        {likers.length > 0 && <span title={`${tMedia("liked")} · ${likers.join(", ")}`} className="flex items-center ml-1">
+                            <HeartIcon size={13} color="red" filled={true}/>
+                        </span>}
                         {commenters.length > 0 && <span title={`${tMedia("commented")} · ${commenters.join(", ")}`} className="flex items-center ml-1">
                             <CommentIcon size={13} color="black"/>
                         </span>}

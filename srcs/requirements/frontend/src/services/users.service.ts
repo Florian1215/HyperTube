@@ -91,23 +91,16 @@ export function useUserWatchlist(userId?: number, page = 1) {
     );
 }
 
-export function useUserLikes(userId?: number, page = 1) {
-    return useApiQuery(
-        ["user-likes", userId, page],
-        (locale: string) => apiClient<tListResponse<iMedia>>(`users/${userId}/likes/?page=${page}`, locale),
-        !!userId
-    );
-}
-
-export type tLibrary = "history" | "watchlist" | "likes";
+export type tLibrary = "history" | "watchlist";
 
 /** Empty when it isn't filtered. year: "2024", or "2020s" for the decade; rating: the lowest one; language: the original one;
- * viewed: the year when the user watched it. */
+ * viewed: the year when the user watched it; liked: "1" for the ones liked by the user. */
 export interface iLibraryFilters {
     year: string
     rating: string
     language: string
     viewed: string
+    liked: string
 }
 
 type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort};

@@ -3,14 +3,14 @@
 import React, {useState} from "react";
 import {PAGE_PX} from "@/utils/spacing";
 import LoadError, {isPageError} from "@/components/LoadError";
-import {useUser, useUserHistory, useUserLikes, useUserWatchlist} from "@/services/users.service";
+import {useUser, useUserHistory, useUserWatchlist} from "@/services/users.service";
 import {useProfileComments} from "@/services/comments.service";
 import {useParams, useSearchParams} from "next/navigation";
 import {useLocale, useTranslations} from "next-intl";
 import {usePathname, useRouter} from "@/i18n/navigation";
 import {tTab} from "@/types/utils";
 import useAuth from "@/contexts/AuthContext";
-import {TabLikes, TabMovies, TabSeries, TabWatchlist} from "@/app/users/[id]/TabMedia";
+import {TabMovies, TabSeries, TabWatchlist} from "@/app/users/[id]/TabMedia";
 import TabComments from "@/app/users/[id]/TabComments";
 import ProfilePicture from "@/components/ProfilePicture";
 import Tabs from "@/components/ui/Tabs";
@@ -22,7 +22,7 @@ import useModal from "@/contexts/ModalContext";
 
 const PAGE_CLASSNAME = `flex flex-col gap-6 sm:gap-12 xl:gap-16 ${PAGE_PX} mt-8 sm:mt-12`;
 
-const tabs: tTab = [{name: "movies", comp: TabMovies}, {name: "series", comp: TabSeries}, {name: "watchlist", comp: TabWatchlist}, {name: "likes", comp: TabLikes}, {name: "comments", comp: TabComments}];
+const tabs: tTab = [{name: "movies", comp: TabMovies}, {name: "series", comp: TabSeries}, {name: "watchlist", comp: TabWatchlist}, {name: "comments", comp: TabComments}];
 
 export default function Page() {
     const params = useParams();
@@ -42,9 +42,8 @@ export default function Page() {
     const {data: movies} = useUserHistory(user?.id, "movies");
     const {data: series} = useUserHistory(user?.id, "series");
     const {data: watchlist} = useUserWatchlist(user?.id);
-    const {data: likes} = useUserLikes(user?.id);
     const {data: comments} = useProfileComments(user?.id, 1);
-    const counts: Record<string, number | undefined> = {movies: movies?.count, series: series?.count, watchlist: watchlist?.count, likes: likes?.count, comments: comments?.count};
+    const counts: Record<string, number | undefined> = {movies: movies?.count, series: series?.count, watchlist: watchlist?.count, comments: comments?.count};
 
     if (isPageError(error, user))
         return (<>{meta}<LoadError error={error} translation="User" retryAction={() => void refetch()}/></>);

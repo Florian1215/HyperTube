@@ -5,11 +5,10 @@ from django.db.models import BooleanField, CharField, Count, Exists, ExpressionW
 from django.db.models.functions import Coalesce, Collate
 
 from medias.models import Media, MediaLanguage
-from users.models import UserHistory
+from users.models import UserHistory, UserLike
 
 # the date that puts a media at the top of each list
-LIST_DATES = {'history': Coalesce('history__watched_at', 'history__updated_at'), 'watchlist': F('watchlist__created_at'),
-              'likes': F('likes__created_at')}
+LIST_DATES = {'history': Coalesce('history__watched_at', 'history__updated_at'), 'watchlist': F('watchlist__created_at')}
 SORTS = {'title': 'sort_title', 'year': 'release_date', 'grade': 'rating'}
 
 
@@ -58,7 +57,8 @@ def get_options(queryset, params, user_id):
 
 def filter_library(queryset, params, lang, viewer, user_id):
     """params: search, type, genres (ids separated by commas, the medias have all of them), year (2024, or 2020s for the decade),
-    rating (the lowest one), language (the original one), viewed (the year of a view of the user of the list), sort (the date in the list by default) and order (asc or desc)"""
+    rating (the lowest one), language (the original one), viewed (the year of a view of the user of the list),
+    liked (1: only the ones liked by the user of the list), sort (the date in the list by default) and order (asc or desc)"""
     title = MediaLanguage.objects.filter(media=OuterRef('pk'), lang=lang).values('title')[:1]
     queryset = queryset.annotate(lang_title=Coalesce(Subquery(title), 'original_title'))
 
@@ -75,6 +75,8 @@ def filter_library(queryset, params, lang, viewer, user_id):
     if re.fullmatch(r'[1-9][0-9]{3}', params.get('viewed', '')):
         queryset = queryset.filter(Exists(UserHistory.objects.filter(user=user_id, media=OuterRef('pk'), complete=True,
                                                                      watched_at__year=int(params['viewed']))))
+    if params.get('liked') == '1':
+        queryset = queryset.filter(Exists(UserLike.objects.filter(user=user_id, media=OuterRef('pk'))))
     search = remove_accents(params.get('search', '').replace('\x00', '').strip())
     if search:
         queryset = queryset.annotate(search_title=WithoutAccents('lang_title'), search_original=WithoutAccents('original_title')).filter(

@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.timezone import localtime
 
-from users.models import LetterboxdAccount, LetterboxdMatch, PausedSerie, User, UserBlock, UserFollow, UserHistory, UserLike, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdMatch, PausedSerie, User, UserBlock, UserFollow, UserHistory, UserLike, UserRating, UserWatchlist
 
 
 HISTORY_LIMIT = 50
@@ -151,6 +151,14 @@ class UserWatchlistAdmin(admin.ModelAdmin):
 @admin.register(UserLike)
 class UserLikeAdmin(admin.ModelAdmin):
     list_display = ('user', 'media', 'created_at')
+    search_fields = ('user__username', 'media__original_title')
+    autocomplete_fields = ('user', 'media')
+    list_select_related = ('user', 'media')
+
+
+@admin.register(UserRating)
+class UserRatingAdmin(admin.ModelAdmin):
+    list_display = ('user', 'media', 'half_stars', 'created_at')
     search_fields = ('user__username', 'media__original_title')
     autocomplete_fields = ('user', 'media')
     list_select_related = ('user', 'media')

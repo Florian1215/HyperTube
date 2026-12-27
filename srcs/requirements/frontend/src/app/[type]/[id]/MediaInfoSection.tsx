@@ -12,7 +12,8 @@ import {TitleMedia} from "@/components/Title";
 import useFormatDate from "@/utils/formatDate";
 import ExpandableText from "@/components/ui/ExpandableText";
 import ProfilePicture from "@/components/ProfilePicture";
-import CommentBadge from "@/components/CommentBadge";
+import OpinionBadges from "@/components/OpinionBadges";
+import UserRating from "@/components/UserRating";
 import Rating from "@/components/Rating";
 import {openMenuOnTouch, useMediaRightClick} from "@/components/MediaRightClick";
 
@@ -52,6 +53,7 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
             {menu}
             <TitleMedia media={media}/>
         </div>
+        <UserRating key={`${media.type}-${media.id}`} media={media}/>
         {
             releaseDate > today &&
             <InfoMedia name={t("release")}>
@@ -68,7 +70,7 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
                     {watchedBy.slice(0, MAX_WATCHED_BY).map((user) => (<Link key={user.id} href={`/users/${user.id}`} title={user.username} className="flex isolate">
                         {Array.from({length: Math.min(Math.max(user.watch_count, 1), 15)}, (_, i) => (<div key={i} className={`relative ${i > 0 ? "-ml-6.5" : ""}`} style={{zIndex: 5 - i}}>
                             <ProfilePicture size={3} user={user}/>
-                            {i === 0 && user.has_comment && <CommentBadge/>}
+                            {i === 0 && <OpinionBadges user={user}/>}
                         </div>))}
                     </Link>))}
                 </div>

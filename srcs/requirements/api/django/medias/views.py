@@ -4,19 +4,20 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils.translation import get_language_from_request
 from rest_framework import generics, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from config.errors import MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, TORRENT_NOT_FOUND
+from config.errors import NOT_WATCHED, MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, TORRENT_NOT_FOUND
 from medias.context import LangHistoryContext
 from medias.fetch import get_media_collection, get_or_fetch_media, fetch_search, filter_obscure_movies, \
     set_custom_backdrops
 from medias.models import Media
 from medias.pagination import TMDBPagination
 from medias.permissions import CanRecommendMedia, CanSetDefaultTorrent
+from medias.progress import has_watched
 from medias.serializers import MediaDetailSerializer, MediaSerializer, MediaFeatureSerializer, MediaProgressSerializer, \
-    MediaTorrentSerializer, MediaDirectStreamSerializer, CollectionPartSerializer
+    MediaTorrentSerializer, MediaDirectStreamSerializer, CollectionPartSerializer, UserRatingSerializer
 from series.fetch import get_or_fetch_season
 from series.models import Episode
 from torrents.fetch import get_or_fetch_torrent, to_int
@@ -24,7 +25,7 @@ from torrents.models import DefaultTorrent, Torrent, TorrentRequest
 from torrents.pack_seasons import remember_season
 from torrents.selection import get_best_torrent
 from torrents.tasks import expire_inactive_downloads
-from users.models import PausedSerie, UserHistory, UserLike, UserWatchlist
+from users.models import PausedSerie, UserHistory, UserLike, UserRating, UserWatchlist
 
 
 class MediaApiView(LangHistoryContext, generics.RetrieveAPIView):
@@ -145,12 +146,33 @@ class MediaLikeApiView(generics.GenericAPIView):
 
     def post(self, request, *args, **kwargs):
         media = get_or_fetch_media(request, kwargs['media_id'], kwargs['type'])
+        if not has_watched(request.user, media):
+            raise PermissionDenied(NOT_WATCHED)
         UserLike.objects.get_or_create(user=request.user, media=media)
         return Response({'liked': True})
 
     def delete(self, request, *args, **kwargs):
         UserLike.objects.filter(user=request.user, media__tmdb_id=kwargs['media_id'], media__type=kwargs['type']).delete()
         return Response({'liked': False})
+
+
+class MediaRatingApiView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = UserRatingSerializer
+
+    def put(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        rating = serializer.validated_data['rating']
+        media = get_or_fetch_media(request, kwargs['media_id'], kwargs['type'])
+        if not has_watched(request.user, media):
+            raise PermissionDenied(NOT_WATCHED)
+        UserRating.objects.update_or_create(user=request.user, media=media, defaults={'half_stars': int(rating * 2), 'from_letterboxd': False})
+        return Response({'user_rating': rating})
+
+    def delete(self, request, *args, **kwargs):
+        UserRating.objects.filter(user=request.user, media__tmdb_id=kwargs['media_id'], media__type=kwargs['type']).delete()
+        return Response({'user_rating': None})
 
 
 def get_default_target(media, params):

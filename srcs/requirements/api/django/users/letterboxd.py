@@ -2,7 +2,7 @@
 
 - the public RSS feed of a member: their last logs with their TMDB id, read every 15 minutes
 - their public watchlist, read at the same time but only when a film of HyperTube is missing there: it isn't in the feed
-- the files exported from their settings: the whole diary, the films watched without a date, the watchlist, the likes and the reviews
+- the files exported from their settings: the whole diary, the films watched without a date, the watchlist, the likes, the reviews and the ratings
 
 A log is never imported next to the same view on HyperTube: both are linked (letterboxd_date), see match_views().
 The reviews become comments, see import_reviews().
@@ -41,7 +41,7 @@ from medias.progress import get_serie_progress
 from medias.services.tmdb import TMDBService
 from series.fetch import get_or_fetch_season_in
 from users.letterboxd_links import find_linked_medias
-from users.models import LetterboxdAccount, LetterboxdFilm, LetterboxdMatch, UserHistory, UserLike, UserWatchlist
+from users.models import LetterboxdAccount, LetterboxdFilm, LetterboxdMatch, UserHistory, UserLike, UserRating, UserWatchlist
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ WATCHING_NOW = timedelta(hours=6)
 
 MAX_FILE_MB = 10
 MAX_CSV_SIZE = 50 * 1024 * 1024
-FILES = ('diary', 'watched', 'watchlist', 'reviews')
+FILES = ('diary', 'watched', 'watchlist', 'reviews', 'ratings')
 # the export also has the logs deleted by the member, and their lists, in files that can have the same name
 IGNORED_DIRS = {'deleted', 'orphaned', 'lists', '__macosx'}
 # the only tags of the reviews: '<3' is not one
@@ -94,6 +94,8 @@ class Log:
     type: str = 'movies'
     liked: bool = False
     review: Review | None = None
+    # in half stars
+    rating: int | None = None
 
 
 # ------------------------------------------------------ RSS FEED ------------------------------------------------------
@@ -105,6 +107,15 @@ def read_review(content):
 
     text = html.unescape(REVIEW_TAG.sub(replace, content)).replace('\x00', '').replace('\r\n', '\n')
     return re.sub(r'\n{3,}', '\n\n', re.sub(r'[ \t]+\n[ \t]*|\n[ \t]+', lambda match: '\n', text)).strip()
+
+
+def read_rating(value):
+    """'3.5' is 7 half stars. None without a rating."""
+    try:
+        half_stars = float(value or 0) * 2
+    except ValueError:
+        return None
+    return int(half_stars) if half_stars in range(1, 11) else None
 
 
 def read_feed_review(item, watched_date, log_id):
@@ -140,7 +151,8 @@ def fetch_feed(username):
             log_id = item.findtext('guid', default='').rsplit('-', 1)[-1]
             liked = item.findtext('letterboxd:memberLike', namespaces=NAMESPACES) == 'Yes'
             logs.append((int(tmdb_id), Log(watched_date, rewatch, log_id, 'movies' if movie_id else 'series', liked,
-                                           read_feed_review(item, watched_date, log_id))))
+                                           read_feed_review(item, watched_date, log_id),
+                                           read_rating(item.findtext('letterboxd:memberRating', namespaces=NAMESPACES)))))
     return logs
 
 
@@ -149,17 +161,27 @@ def is_being_watched(user, tmdb_id):
                                       updated_at__gte=timezone.now() - WATCHING_NOW).exists()
 
 
+def get_rating_key(log):
+    return f'{log.id}:{log.rating}'
+
+
 def sync_opinions(account, feed, language):
-    """The likes and the reviews not seen yet: one removed on HyperTube doesn't come back."""
-    seen_likes, seen_reviews, waiting = set(account.seen_likes), set(account.seen_reviews), set()
+    """The likes, the reviews and the ratings not seen yet: one removed on HyperTube doesn't come back."""
+    seen_likes, seen_reviews, seen_ratings, waiting = set(account.seen_likes), set(account.seen_reviews), set(account.seen_ratings), set()
+    # a film has one rating: the one of its last log, the first of the feed
+    last_rated = {}
+    for tmdb_id, log in feed:
+        if log.rating:
+            last_rated.setdefault((log.type, tmdb_id), log.id)
     for tmdb_id, log in feed:
         new_like = log.liked and log.id not in seen_likes
         new_review = log.review is not None and log.id not in seen_reviews
+        new_rating = log.rating and last_rated[log.type, tmdb_id] == log.id and get_rating_key(log) not in seen_ratings
         if log.review and not new_review:
             # changed on Letterboxd since, and never on HyperTube
             Comment.objects.filter(user=account.user, letterboxd_id=log.id, edited=False).exclude(content=log.review.text).update(
                 content=log.review.text)
-        if not new_like and not new_review:
+        if not new_like and not new_review and not new_rating:
             continue
         try:
             media = get_media(log.type, tmdb_id, language)
@@ -171,8 +193,12 @@ def sync_opinions(account, feed, language):
             import_like(account.user, media, timezone.now())
         if new_review:
             import_reviews(account.user, media, [log.review])
+        if new_rating:
+            import_rating(account.user, media, log.rating)
     account.seen_likes = [log.id for _, log in feed if log.liked and (log.id not in waiting or log.id in seen_likes)]
     account.seen_reviews = [log.id for _, log in feed if log.review and (log.id not in waiting or log.id in seen_reviews)]
+    account.seen_ratings = [get_rating_key(log) for _, log in feed
+                            if log.rating and (log.id not in waiting or get_rating_key(log) in seen_ratings)]
 
 
 def sync_feed(account, language='en'):
@@ -207,7 +233,7 @@ def sync_feed(account, language='en'):
             waiting.update(log.id for log in logs if log.id not in seen)
     account.seen_ids = [log.id for _, log in feed if log.id not in waiting]
     account.synced_at = timezone.now()
-    account.save(update_fields=['seen_ids', 'seen_likes', 'seen_reviews', 'synced_at', 'updated_at'])
+    account.save(update_fields=['seen_ids', 'seen_likes', 'seen_reviews', 'seen_ratings', 'synced_at', 'updated_at'])
     sync_watchlist(account)
 
 
@@ -305,9 +331,10 @@ def read_files(files):
                             # the announced size can be wrong: never read more than the limit
                             contents[name] = content.read(MAX_CSV_SIZE + 1)
             if 'watched' in contents:
-                # a whole export: without these files, the member has no like or review
+                # a whole export: without these files, the member has no like, review or rating
                 contents.setdefault('likes', None)
                 contents.setdefault('reviews', None)
+                contents.setdefault('ratings', None)
         except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError):
             raise ValidationError({'detail': LETTERBOXD_FILE_INVALID})
     if not contents:
@@ -323,14 +350,14 @@ def parse_date(value):
 
 
 def parse_export(files):
-    """[{name, year, link, logs, watched, watchlist, liked, reviews}], one per film, and the names of the files that were sent.
+    """[{name, year, link, logs, watched, watchlist, liked, reviews, rating}], one per film, and the names of the files that were sent.
     The dates are strings: it's sent to the worker."""
     films = {}
 
     def get_film(row):
         key = ((row['Name'] or '').strip(), (row['Year'] or '').strip())
         film = films.setdefault(key, {'name': key[0], 'year': key[1], 'link': None, 'logs': [], 'watched': None, 'watchlist': None,
-                                     'liked': None, 'reviews': []})
+                                     'liked': None, 'reviews': [], 'rating': None})
         film['link'] = film['link'] or (row.get('Letterboxd URI') or '').strip() or None
         return film
 
@@ -346,6 +373,9 @@ def parse_export(files):
     if contents.get('likes'):
         for row in read_csv(contents['likes'], ('Date', 'Name', 'Year')):
             get_film(row)['liked'] = parse_date(row['Date']) or date.today().isoformat()
+    if contents.get('ratings'):
+        for row in read_csv(contents['ratings'], ('Name', 'Year', 'Rating')):
+            get_film(row)['rating'] = read_rating(row['Rating'])
     if contents.get('reviews'):
         for row in read_csv(contents['reviews'], ('Date', 'Name', 'Year', 'Review', 'Watched Date')):
             if text := read_review(row['Review'] or ''):
@@ -578,12 +608,14 @@ def import_media(account, media, film, language):
         import_undated(user, media, date.fromisoformat(film['watched']))
     if film['watchlist']:
         import_watchlist(user, media, date.fromisoformat(film['watchlist']))
-    # the films not found by the imports before the likes and the reviews don't have them
+    # the films not found by the imports before the likes, the reviews and the ratings don't have them
     if film.get('liked'):
         import_like(user, media, noon(date.fromisoformat(film['liked'])))
     if film.get('reviews'):
         import_reviews(user, media, [Review(date.fromisoformat(review['date']), review['text'], noon(date.fromisoformat(review['published'])))
                                      for review in film['reviews']])
+    if film.get('rating'):
+        import_rating(user, media, film['rating'])
     known = {'watched': bool(film['logs'] or film['watched']), 'in_watchlist': bool(film['watchlist'])}
     save_film(account, media, **{field: True for field, value in known.items() if value})
 
@@ -594,7 +626,7 @@ def import_chosen_media(account, media, film, status, dates, language):
     dates = [day.isoformat() for day in dates]
     logs = film['logs'] if status == 'log' else []
     chosen = {'name': film['name'], 'year': film['year'], 'logs': [], 'watched': None, 'watchlist': None,
-              'liked': film.get('liked'), 'reviews': film.get('reviews')}
+              'liked': film.get('liked'), 'reviews': film.get('reviews'), 'rating': film.get('rating')}
     if status == 'watchlist':
         chosen['watchlist'] = dates[0] if dates else today
     elif dates:
@@ -763,11 +795,18 @@ def import_watchlist(user, media, added):
         UserWatchlist.objects.filter(user=user, media=media).update(created_at=noon(added))
 
 
-# ------------------------------------------------- LIKES AND REVIEWS --------------------------------------------------
+# --------------------------------------------- LIKES, REVIEWS AND RATINGS ---------------------------------------------
 def import_like(user, media, liked_at):
     _, created = UserLike.objects.get_or_create(user=user, media=media)
     if created:
         UserLike.objects.filter(user=user, media=media).update(created_at=liked_at)
+
+
+def import_rating(user, media, half_stars):
+    """A rating given on HyperTube is kept."""
+    _, created = UserRating.objects.get_or_create(user=user, media=media, defaults={'half_stars': half_stars, 'from_letterboxd': True})
+    if not created:
+        UserRating.objects.filter(user=user, media=media, from_letterboxd=True).update(half_stars=half_stars, updated_at=timezone.now())
 
 
 def match_comments(reviews, comments):
@@ -836,7 +875,7 @@ def finish_import(account, files, watchlist):
     if 'watchlist' in files:
         account.films.filter(in_watchlist=True).exclude(media__in=watchlist).update(in_watchlist=False)
         account.watchlist_known_at = now
-    if {'likes', 'reviews'} <= set(files):
+    if {'likes', 'reviews', 'ratings'} <= set(files):
         account.opinions_known_at = now
     LetterboxdAccount.objects.filter(id=account.id).update(watched_known_at=account.watched_known_at,
                                                            watchlist_known_at=account.watchlist_known_at,

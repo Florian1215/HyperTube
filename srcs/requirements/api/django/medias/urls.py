@@ -1,7 +1,8 @@
 from django.urls import re_path
 from medias.views import MediasListView, MediaApiView, MediaFeatureApiView, MediasFeatureApiView, MediaProgressApiView, \
     MediaTorrentsApiView, MediasDirectStreamApiView, MediaCollectionApiView, MediaWatchlistApiView, \
-    MediaTorrentRequestApiView, MediaDefaultTorrentApiView, MediaContinueWatchingApiView, MediaLikeApiView
+    MediaTorrentRequestApiView, MediaDefaultTorrentApiView, MediaContinueWatchingApiView, MediaLikeApiView, \
+    MediaRatingApiView
 
 
 def get_media_path(View, endpoint='', name=None, media_id=False):
@@ -24,6 +25,7 @@ urlpatterns = [
     get_media_path(MediaProgressApiView, '/progress', name='media-progress', media_id=True),
     get_media_path(MediaWatchlistApiView, '/watchlist', name='media-watchlist', media_id=True),
     get_media_path(MediaLikeApiView, '/like', name='media-like', media_id=True),
+    get_media_path(MediaRatingApiView, '/rating', name='media-rating', media_id=True),
     get_media_path(MediaTorrentsApiView, '/torrents', name='media-torrents', media_id=True),
     get_media_path(MediaDefaultTorrentApiView, '/torrents/default', name='media-default-torrent', media_id=True),
     get_media_path(MediaTorrentRequestApiView, '/torrents/request', name='media-torrent-request', media_id=True),

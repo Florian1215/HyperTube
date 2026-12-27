@@ -24,14 +24,14 @@ const VARIANTS: Record<tButtonVariant, {themed: string, fixed: string, disabled:
     },
 };
 
-export default function Button({children, onClick, onContextMenu, className, variant="primary", disabled=false, darkMode=true, title, pressed}: {children: React.ReactNode, onClick?: () => void, onContextMenu?: (e: React.MouseEvent) => void, className?: string, variant?: tButtonVariant, disabled?: boolean, darkMode?: boolean, title?: string, pressed?: boolean}) {
+export default function Button({children, onClick, onContextMenu, className, variant="primary", disabled=false, darkMode=true, title}: {children: React.ReactNode, onClick?: () => void, onContextMenu?: (e: React.MouseEvent) => void, className?: string, variant?: tButtonVariant, disabled?: boolean, darkMode?: boolean, title?: string}) {
     const isDisabled = disabled || !onClick;
     const colors = VARIANTS[variant];
     const colorClass = isDisabled ? (darkMode ? colors.disabled : colors.disabledFixed) : (darkMode ? colors.themed : colors.fixed);
     const hover = useHoverEffect({disabled: isDisabled, shift: 6, scale: 1.05, highlightColor: CURRENT_COLOR_HIGHLIGHT});
 
     return (<button {...hover.handlers} {...hover.moveProps}
-        disabled={isDisabled} onClick={onClick} onContextMenu={onContextMenu} type="button" title={title} aria-label={title} aria-pressed={pressed}
+        disabled={isDisabled} onClick={onClick} onContextMenu={onContextMenu} type="button" title={title} aria-label={title}
         className={`group/hover relative rounded-media uppercase whitespace-nowrap px-3 sm:px-5 h-7 sm:h-10 text-xs sm:text-base xl:text-lg ${hover.hoverClassName} ${hover.moveClassName} ${colorClass} ${className ?? ""}`}>
         {children}
         {hover.highlight}

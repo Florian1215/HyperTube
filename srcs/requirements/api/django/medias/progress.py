@@ -49,17 +49,23 @@ def get_watched_by(viewer, media):
         return []
     users = User.objects.filter(Q(id=viewer.id) | Q(followers__follower=viewer), history_visible(viewer), history__media=media,
                                 history__complete=True).distinct().order_by('username')
-    commented = get_commenters(media, users)
+    commented, liked = get_commenters(media, users), get_likers(media, users)
     res = []
     for watcher in users:
         views = get_views(media, watcher)
-        res.append({**UserSerializer(watcher).data, 'watch_count': len(views), 'views': views, 'has_comment': watcher.id in commented})
+        res.append({**UserSerializer(watcher).data, 'watch_count': len(views), 'views': views, 'has_comment': watcher.id in commented,
+                    'has_like': watcher.id in liked})
     return res
 
 
 def get_commenters(media, users):
     """The ids of the users who commented the media (the whole series for an episode), whenever it was."""
     return set(Comment.objects.filter(media=media, user__in=users).values_list('user_id', flat=True))
+
+
+def get_likers(media, users):
+    """The same for the ones who liked it."""
+    return set(UserLike.objects.filter(media=media, user__in=users).values_list('user_id', flat=True))
 
 
 def get_season_watched_by(viewer, season):
@@ -72,8 +78,10 @@ def get_season_watched_by(viewer, season):
     views = {}
     for h in history:
         views.setdefault(h.episode_id, {}).setdefault(h.user, []).append(h.watched_at)
-    commented = get_commenters(season.serie_id, {h.user_id for h in history})
-    return {episode_id: [{**UserSerializer(user).data, 'watch_count': len(dates), 'views': dates, 'has_comment': user.id in commented}
+    users = {h.user_id for h in history}
+    commented, liked = get_commenters(season.serie_id, users), get_likers(season.serie_id, users)
+    return {episode_id: [{**UserSerializer(user).data, 'watch_count': len(dates), 'views': dates, 'has_comment': user.id in commented,
+                          'has_like': user.id in liked}
                          for user, dates in users.items()] for episode_id, users in views.items()}
 
 
@@ -104,6 +112,11 @@ def remove_watched_from_watchlist(user, media):
     if media.type == 'series' and not get_serie_progress(media, user)['complete']:
         return
     UserWatchlist.objects.filter(user=user, media=media).delete()
+
+
+def has_watched(user, media):
+    """At least once, or an episode of the series: what is needed to like it."""
+    return UserHistory.objects.filter(user=user, media=media, complete=True).exists()
 
 
 def get_watch_states(user):
@@ -165,6 +178,7 @@ class MediaProgressMixin(serializers.Serializer):
 class MediaWatchlistMixin(serializers.Serializer):
     in_watchlist = serializers.SerializerMethodField()
     liked = serializers.SerializerMethodField()
+    seen = serializers.SerializerMethodField()
     # 'watching' or 'paused', null for a movie or a series that the user doesn't follow
     watch_state = serializers.SerializerMethodField()
 
@@ -179,13 +193,13 @@ class MediaWatchlistMixin(serializers.Serializer):
             self.context['watch_states'] = get_watch_states(request.user)
         return self.context['watch_states'].get(media['id'] if type(media) is dict else media.tmdb_id)
 
-    def is_in_list(self, obj, name, model):
+    def is_in_list(self, obj, name, model, **filters):
         """name: the key of the context where the medias of the user are kept, for the other ones to serialize."""
         request = self.context.get('request')
         if request is None or not request.user.is_authenticated:
             return False
         if name not in self.context:
-            self.context[name] = set(model.objects.filter(user=request.user).values_list('media__type', 'media__tmdb_id'))
+            self.context[name] = set(model.objects.filter(user=request.user, **filters).values_list('media__type', 'media__tmdb_id'))
         if type(obj) is dict:
             return (MediaProgressMixin.get_media_type(obj), obj['id']) in self.context[name]
         media = getattr(obj, 'media', obj)
@@ -196,3 +210,6 @@ class MediaWatchlistMixin(serializers.Serializer):
 
     def get_liked(self, obj):
         return self.is_in_list(obj, 'likes', UserLike)
+
+    def get_seen(self, obj):
+        return self.is_in_list(obj, 'watched', UserHistory, complete=True)

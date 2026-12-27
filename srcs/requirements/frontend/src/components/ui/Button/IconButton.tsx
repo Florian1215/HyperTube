@@ -46,12 +46,12 @@ const defaultHoverColors: Record<tIconColor, tIconHoverColor> = {
     red: "red-hover",
 };
 
-export default function IconButton({children, disabled, color="dblack", hoverColor, disabledColor, className="", title, role, onClick, accent=false}: {children: React.ReactNode, disabled?: boolean, color?: tIconColor, hoverColor?: tIconHoverColor, disabledColor?: tIconColor, className?: string, title?: string, role?: string, onClick?: () => void, accent?: boolean}) {
+export default function IconButton({children, disabled, color="dblack", hoverColor, disabledColor, className="", title, role, onClick, pressed, accent=false}: {children: React.ReactNode, disabled?: boolean, color?: tIconColor, hoverColor?: tIconHoverColor, disabledColor?: tIconColor, className?: string, title?: string, role?: string, onClick?: () => void, pressed?: boolean, accent?: boolean}) {
     const usedHoverColor = accent ? "accent" : hoverColor ?? defaultHoverColors[color];
     const iconOnly = !React.Children.toArray(children).some((child) => typeof child === "string" || typeof child === "number");
     const hover = useHoverEffect({disabled: disabled || !iconOnly, shift: 4, scale: 1.15});
 
-    return (<button type="button" disabled={disabled} title={title} role={role} onClick={onClick} {...hover.handlers} {...hover.moveProps}
+    return (<button type="button" disabled={disabled} title={title} aria-pressed={pressed} role={role} onClick={onClick} {...hover.handlers} {...hover.moveProps}
                     className={`group group/hover ${hover.hoverClassName} ${hover.moveClassName} ${colorClassNames[color]} ${hoverClassNames[usedHoverColor]} ${disabledColor ? disabledClassNames[disabledColor] : ""} ${className}`}>
         {children}
     </button>)

@@ -3,6 +3,7 @@ import apiClient from "@/services/apiClient";
 import {tListResponse} from "@/types/api";
 import {iComment, iCommentDetails} from "@/types/comment";
 import {QueryClient} from "@tanstack/react-query";
+import {refreshWatchedBy} from "@/services/medias.service";
 import {iMedia} from "@/types/media";
 import {tMedia} from "@/types/utils";
 
@@ -44,6 +45,7 @@ export function addCommentCache(queryClient: QueryClient, newComment: iComment, 
     const newDetailComment = structuredClone(newComment as iCommentDetails);
     newDetailComment.media = media;
     addQuery(queryClient, ["user-comments", userId, 1], newDetailComment);
+    refreshWatchedBy(queryClient, media);
 }
 
 export function updateCommentCache(queryClient: QueryClient, comment: iComment) {
@@ -60,4 +62,6 @@ export function updateCommentCache(queryClient: QueryClient, comment: iComment) 
 export function removeCommentCache(queryClient: QueryClient, commentId: number, userId: number) {
     removeQuery(queryClient, ["comments"], commentId);
     removeQuery(queryClient, ["user-comments", userId, 1], commentId);
+    // the user may have written other comments on the media: only the API knows if the bubble stays
+    refreshWatchedBy(queryClient);
 }

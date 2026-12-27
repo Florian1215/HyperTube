@@ -17,7 +17,7 @@ import RadioButton from "@/components/ui/Button/RadioButton";
 import FilterSelect from "@/components/ui/FilterSelect";
 import InfiniteScroll from "@/components/ui/InfiniteScroll";
 
-const NO_FILTERS: iLibraryFilters = {year: "", rating: "", language: "", viewed: ""};
+const NO_FILTERS: iLibraryFilters = {year: "", rating: "", language: "", viewed: "", liked: ""};
 const RATINGS = ["9", "8", "7", "6", "5"];
 const DEFAULT_SORT: iSort = {side: true};
 
@@ -58,7 +58,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
         return data && [...byId.values()];
     }, [data]);
     const loadMore = useCallback(() => void fetchNextPage({cancelRefetch: false}), [fetchNextPage]);
-    const placeholder = type ? t(`${type}SearchPlaceholder`) : tProfile(list === "likes" ? "likesSearchPlaceholder" : "watchlistSearchPlaceholder");
+    const placeholder = type ? t(`${type}SearchPlaceholder`) : tProfile("watchlistSearchPlaceholder");
     const isSelf = authUser?.id === user.id;
     // in their own history, they watched everything
     const canFade = !!authUser && !(isSelf && list === "history");
@@ -126,6 +126,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                 <option value="">{tLibrary("anyViewedYear")}</option>
                 {viewedYears.map((value) => <option key={value} value={value}>{tLibrary("viewedIn", {year: value})}</option>)}
             </FilterSelect>}
+            <RadioButton selected={!!filters.liked} onClick={() => setFilter("liked", filters.liked ? "" : "1")}>{tLibrary("likedOnly")}</RadioButton>
             {canFade && <RadioButton selected={fadeWatched} onClick={toggleFade}>{tLibrary("fadeWatched")}</RadioButton>}
             {data && <span aria-live="polite" className="ml-auto text-xs sm:text-sm text-gray">{tLibrary("count", {count: data.pages[0].count})}</span>}
         </div>

@@ -20,6 +20,8 @@ export interface iMedia {
     watched_at: string
     in_watchlist?: boolean
     liked?: boolean
+    /** the user watched it, or an episode of the series */
+    seen?: boolean
     /** null for a movie, or a series that the user doesn't follow */
     watch_state?: "watching" | "paused" | null
     episode?: iSmallEpisode
@@ -29,14 +31,15 @@ export interface iMedia {
     last_watched_at?: string | null
 }
 
-export type iWatchedBy = iUser & {watch_count: number, views: (string | null)[], has_comment?: boolean};
+export type iWatchedBy = iUser & {watch_count: number, views: (string | null)[], has_comment?: boolean, has_like?: boolean};
 
 export interface iMediaActivity extends iMedia {
     user: iUser
     has_comment?: boolean
+    has_like?: boolean
 }
 
-/** A media of the history, of the watchlist or liked by a user */
+/** A media of the history or of the watchlist of a user */
 export interface iLibraryMedia extends iMedia {
     /** the dates of the views of this user, the last one first: null when it's unknown */
     views: (string | null)[]
@@ -63,6 +66,8 @@ export interface iMediaDetails extends iMedia{
     feature_at: string | null
     watched_by: iWatchedBy[]
     to_log_on_letterboxd?: boolean
+    /** the stars given by the user, from 0.5 to 5. `rating` is the one of TMDB */
+    user_rating?: number | null
 }
 
 export interface iCollectionPart extends iMedia {

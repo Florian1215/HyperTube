@@ -17,7 +17,7 @@ from medias.models import Media
 from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaContinueWatchingSerializer, MediaHistorySerializer, \
     MediaLibrarySerializer, SmallMediaSerializer
 from users.library import filter_library, get_library, get_options
-from users.models import User, UserBlock, UserFollow, UserHistory
+from users.models import User, UserBlock, UserFollow, UserHistory, UserLike
 from users.permissions import IsUserOwner
 from users.visibility import blocked_viewer, can_see_history, history_visible
 from users.pictures import delete_profile_picture, save_profile_picture
@@ -207,24 +207,19 @@ class UserComingSoonApiView(UserMediasApiView):
 
 class UserWatchlistApiView(LangHistoryContext, generics.ListAPIView):
     serializer_class = SmallMediaSerializer
-    list_name = 'watchlist'
 
     def get_queryset(self):
         if not can_see_history(self.request.user, self.kwargs['user_id']):
             return Media.objects.none()
-        queryset = Media.objects.filter(**{f'{self.list_name}__user': self.kwargs['user_id']})
+        queryset = Media.objects.filter(watchlist__user=self.kwargs['user_id'])
         media_type = self.request.query_params.get('type')
         if media_type in ('movies', 'series'):
             queryset = queryset.filter(type=media_type)
-        return queryset.order_by(f'-{self.list_name}__created_at')
-
-
-class UserLikesApiView(UserWatchlistApiView):
-    list_name = 'likes'
+        return queryset.order_by('-watchlist__created_at')
 
 
 class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
-    """The medias of the history, of the watchlist or liked, each one once, searched, filtered and sorted."""
+    """The medias of the history or of the watchlist, each one once, searched, filtered and sorted."""
     serializer_class = MediaLibrarySerializer
 
     def get_queryset(self):
@@ -242,9 +237,10 @@ class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
 
 
 class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):
-    # whether the friend also commented the media, whenever it was
+    # whether the friend also commented or liked the media, whenever it was
     queryset = UserHistory.objects.select_related('user', 'media', 'episode').annotate(
-        has_comment=Exists(Comment.objects.filter(user=OuterRef('user'), media=OuterRef('media'))))
+        has_comment=Exists(Comment.objects.filter(user=OuterRef('user'), media=OuterRef('media'))),
+        has_like=Exists(UserLike.objects.filter(user=OuterRef('user'), media=OuterRef('media'))))
     serializer_class = MediaActivitySerializer
     permission_classes = [IsAuthenticated]
 

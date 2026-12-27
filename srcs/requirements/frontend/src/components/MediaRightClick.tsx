@@ -80,10 +80,10 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
                 setContextMenu(undefined);
                 void toggleWatchlist(media);
             }}>{t(media.in_watchlist ? "removeFromWatchlist" : "addToWatchlist")}</MenuAction>
-            <MenuAction Icon={({size}: {size: number}) => <HeartIcon size={size} filled={media.liked}/>} onClick={() => {
+            {(media.seen || media.liked) && <MenuAction Icon={({size}: {size: number}) => <HeartIcon size={size} color="red" filled={media.liked}/>} onClick={() => {
                 setContextMenu(undefined);
                 void toggleLike(media);
-            }}>{t(media.liked ? "unlike" : "like")}</MenuAction>
+            }}>{t(media.liked ? "unlike" : "like")}</MenuAction>}
             {(media.type === "movies" || episodeNumber !== undefined) && <MenuAction Icon={EditIcon} onClick={() => {
                 setContextMenu(undefined);
                 openModal({type: "log-media", logMedia: {media, seasonNumber, episodeNumber, rewatch: progress.complete}});

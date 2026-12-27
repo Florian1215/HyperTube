@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from config.errors import RATING_INVALID
 from config.tmdb_media import format_tmdb_image
 from series.serializers import SmallEpisodeSerializer
 from torrents.models import DownloadMedia, Torrent
@@ -9,7 +10,7 @@ from medias.models import Media, Cast, Crew
 from medias.next_episode import get_next_episode
 from medias.progress import count_watched_serie_episodes, get_views, get_watched_by, MediaProgressMixin, MediaWatchlistMixin, \
     is_to_log_on_letterboxd, remove_watched_from_watchlist
-from users.models import UserHistory
+from users.models import UserHistory, UserRating
 from users.serializers import UserSerializer
 
 
@@ -36,6 +37,7 @@ SMALL_MEDIA_FIELDS = [
     'watched_at',
     'in_watchlist',
     'liked',
+    'seen',
     'watch_state',
     'type'
 ]
@@ -147,6 +149,7 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
     next_episode = serializers.SerializerMethodField()
     watched_by = serializers.SerializerMethodField()
     to_log_on_letterboxd = serializers.SerializerMethodField()
+    user_rating = serializers.SerializerMethodField()
 
     class Meta:
         model = Media
@@ -181,6 +184,8 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
             'to_log_on_letterboxd',
             'in_watchlist',
             'liked',
+            'seen',
+            'user_rating',
             'watch_state',
             'type',
 
@@ -213,6 +218,20 @@ class MediaDetailSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistM
 
     def get_to_log_on_letterboxd(self, obj):
         return is_to_log_on_letterboxd(self.context['request'].user, obj)
+
+    def get_user_rating(self, obj):
+        user = self.context['request'].user
+        rating = UserRating.objects.filter(user=user, media=obj).first() if user.is_authenticated else None
+        return rating and rating.half_stars / 2
+
+
+class UserRatingSerializer(serializers.Serializer):
+    rating = serializers.FloatField(min_value=0.5, max_value=5)
+
+    def validate_rating(self, value):
+        if not (value * 2).is_integer():
+            raise serializers.ValidationError(RATING_INVALID)
+        return value
 
 
 class MediaFeatureSerializer(serializers.ModelSerializer):
@@ -299,9 +318,10 @@ class MediaActivitySerializer(MediaHistorySerializer):
     complete = serializers.SerializerMethodField()
     pourcent = serializers.SerializerMethodField()
     has_comment = serializers.BooleanField(read_only=True, default=False)
+    has_like = serializers.BooleanField(read_only=True, default=False)
 
     class Meta(MediaHistorySerializer.Meta):
-        fields = MediaHistorySerializer.Meta.fields + ['user', 'has_comment']
+        fields = MediaHistorySerializer.Meta.fields + ['user', 'has_comment', 'has_like']
 
     def get_viewer_progress(self, obj, field, default):
         return MediaProgressMixin(context=self.context).get_progress_field(obj.media, field, default)
