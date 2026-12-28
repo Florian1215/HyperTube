@@ -64,7 +64,8 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
             {media && <GenreTags genreIds={media.genres} limit={maxGenres} setFilterGenreAction={setFilterGenre}/>}
         </td>
         <td className="*:hidden sm:*:flex">
-            <Rating media={media}/>
+            {/* on the small tablets, only the number: the title needs the space */}
+            <Rating media={media} starsClassName="hidden md:block"/>
         </td>
         {extras.map(({from, content}, i) => <td key={i} className={EXTRA_CELL_CLASS[from]}>{content}</td>)}
         {date !== undefined ? <td className="*:hidden sm:*:block text-right">{date}</td> :

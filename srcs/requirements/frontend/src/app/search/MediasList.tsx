@@ -114,7 +114,7 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
                 <col />
                 <col className="w-0" />
                 <col className={maxGenres < DEFAULT_GENRES ? "w-0 lg:w-[15%]" : "w-0 lg:w-1/5"} />
-                <col className="w-0 sm:w-32" />
+                <col className="w-0 sm:w-14 md:w-32" />
                 {extraColumns.map(({label, from}) => <col key={label} className={EXTRA_WIDTH_CLASS[from]} />)}
                 <col className="w-0 sm:w-34 xl:w-44" />
             </colgroup>

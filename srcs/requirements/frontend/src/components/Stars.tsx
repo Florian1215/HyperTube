@@ -17,16 +17,18 @@ export function useRatingLabel() {
     return (rating: number) => t("rated", {rating: rating.toLocaleString(locale, {maximumFractionDigits: 2})});
 }
 
-/** A rating out of 5 drawn with stars. The last one is cut from its left: 3.2 is three stars and the first 20% of another one. The exact rating is in the title, unless another one is given. */
+/** The part of the star that is drawn for a quarter: a bit more than 0.25, which is hard to see. */
+const QUARTER_WIDTH = 0.35;
+
+/** A rating out of 5 drawn with stars. To the closest quarter: 3.2 is three stars and the left quarter of another one, less than that would not look like a star. The exact rating is in the title, unless another one is given. */
 export default function Stars({rating, size = 14, color = "accent", title, className = "gap-0.5"}: {rating: number, size?: number, color?: string, title?: string, className?: string}) {
     const getLabel = useRatingLabel();
-    // in tenths, like the number displayed next to the ratings of TMDB
-    const tenths = Math.round(rating * 10);
-    const lastStar = (tenths % 10) / 10;
+    const stars = Math.round(rating * 4) / 4;
+    const lastStar = stars % 1;
     const label = title ?? getLabel(rating);
 
     return (<span role="img" title={label} aria-label={label} className={`flex items-center shrink-0 ${className}`}>
-        {Array.from({length: Math.floor(tenths / 10)}, (_, i) => <StarIcon key={i} size={size} color={color}/>)}
-        {lastStar > 0 && <span className="overflow-hidden" style={{width: size * lastStar}}><StarIcon size={size} color={color}/></span>}
+        {Array.from({length: Math.floor(stars)}, (_, i) => <StarIcon key={i} size={size} color={color}/>)}
+        {lastStar > 0 && <span className="overflow-hidden" style={{width: size * (lastStar === 0.25 ? QUARTER_WIDTH : lastStar)}}><StarIcon size={size} color={color}/></span>}
     </span>);
 }
