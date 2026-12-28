@@ -6,9 +6,10 @@ import {getApiFileUrl} from "@/services/apiClient";
 import {useHoverEffect} from "@/components/ui/HoverEffect";
 
 /** Centers the capitals in the circle: the font draws them under the middle of their line, and the letter spacing is also added after the last one.
- * The small ones are less low, the browser rounds the position of their line. */
+ * The small ones are not moved: at 17px their capitals are 12px high, an even number like the circle, so the same space is left above and below.
+ * At 16px they are 11px high, always half a pixel too high or too low on the screens that aren't Retina. */
 const CENTERED = "-translate-y-[0.06em] -mr-[0.025em]";
-const SMALL_CENTERED = "-translate-y-[0.035em] -mr-[0.025em]";
+const SMALL_CENTERED = "text-[1.0625rem] -mr-[0.025em]";
 
 export default function ProfilePicture({user, size = 0, color, className}: {user: iUser, size?: 0 | 1 | 2 | 3, color?: string, className?: string}) {
     const sizes = ["size-10", "size-20 sm:size-26", "size-38 sm:size-45", "size-8"];
