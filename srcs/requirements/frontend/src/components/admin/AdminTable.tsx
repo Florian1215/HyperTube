@@ -53,6 +53,13 @@ export function MediaThumbnail({media, href, pourcent = 0}: {media: iAdminMedia,
     </Link>);
 }
 
+/** The title of a media in the same font as on the media cards, followed by the code of its episode. */
+export function MediaTitle({title, episode}: {title: string, episode?: string | null}) {
+    return (<p className="custom-condensed text-2xl sm:text-3xl leading-tight sm:leading-tight truncate" title={title}>
+        {title}{episode && <span className="font-hairline tracking-normal text-sm sm:text-base ml-2">{episode}</span>}
+    </p>);
+}
+
 export function UserCell({user}: {user: iUser | null}) {
     if (!user)
         return (<span className="text-gray">—</span>);
@@ -65,6 +72,17 @@ export function UserCell({user}: {user: iUser | null}) {
 /** Always the time of Paris, on 24 hours, whatever the language and the time zone of the browser. */
 export function formatDateTime(date: string, locale: string) {
     return new Date(date).toLocaleString(locale, {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris"});
+}
+
+/** "5 sept. 2026", with the time after it if asked ("21h12" in French, "21:12" in the other languages): the month is always in lowercase and followed by a dot. In Paris too. */
+export function formatMonthDate(date: string, locale: string, withTime = false) {
+    const parts = new Intl.DateTimeFormat(locale, {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris"})
+        .formatToParts(new Date(date));
+    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+    // depending on the language and the month, there is already a dot
+    const month = get("month").toLocaleLowerCase(locale).replace(/\.$/, "");
+
+    return `${get("day")} ${month}. ${get("year")}` + (withTime ? ` ${get("hour")}${locale === "fr" ? "h" : ":"}${get("minute")}` : "");
 }
 
 export function episodeCode(season: number | null, episode: number | null) {

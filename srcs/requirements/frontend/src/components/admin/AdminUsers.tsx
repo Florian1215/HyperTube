@@ -7,7 +7,7 @@ import computeTotalPage from "@/utils/computeTotalPage";
 import formatRelativeDate from "@/utils/formatRelativeDate";
 import {RetryError} from "@/components/LoadError";
 import Pagination from "@/components/ui/Pagination";
-import {AdminCell, AdminRow, AdminTable, episodeCode, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
+import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
 /** Every registered user with a quick look at their stats and their last activity. */
 export default function AdminUsers() {
@@ -52,7 +52,7 @@ function UserRow({user}: {user: iAdminUser}) {
             </div>
         </AdminCell>
         <AdminCell className="whitespace-nowrap">
-            <p>{new Date(user.created_at).toLocaleDateString(locale, {day: "2-digit", month: "2-digit", year: "numeric"})}</p>
+            <p>{formatMonthDate(user.created_at, locale)}</p>
             <p className="text-xs text-gray">{user.last_login ? t("lastLogin", {date: formatRelativeDate(user.last_login, locale)}) : t("neverLoggedIn")}</p>
         </AdminCell>
         <AdminCell>
@@ -70,7 +70,7 @@ function UserRow({user}: {user: iAdminUser}) {
                 <div className="flex items-center gap-3">
                     <MediaThumbnail media={activity.media} href={`/${activity.media.type}/${activity.media.id}`} pourcent={activity.complete ? 100 : activity.pourcent}/>
                     <div className="min-w-0 max-w-56">
-                        <p className="font-semibold uppercase truncate">{activity.media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
+                        <MediaTitle title={activity.media.title} episode={episode}/>
                         <p className="text-xs text-gray">{formatRelativeDate(activity.date, locale)}</p>
                     </div>
                 </div> :

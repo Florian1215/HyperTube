@@ -13,7 +13,7 @@ import SmallText from "@/components/ui/SmallText";
 import IconButton from "@/components/ui/Button/IconButton";
 import {TrashIcon} from "@/components/Icons";
 import DownloadStatus from "@/components/admin/DownloadStatus";
-import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail, UserCell} from "@/components/admin/AdminTable";
+import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
 /** Every download of the site, like the Django admin list: who asked for it, when, and its status. */
 export default function AdminDownloads() {
@@ -103,14 +103,17 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
     return (<AdminRow>
         <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={download.watched_pourcent}/></AdminCell>
         <AdminCell className="max-w-80">
-            <p className="font-semibold uppercase truncate">{media.title}{episode && <span className="font-light ml-2">{episode}</span>}</p>
-            <p className="text-xs text-gray truncate" title={download.torrent_title}>{download.torrent_title}</p>
-            <p className="mt-1 text-xs text-gray uppercase">{[download.is_imported && t("sourceImport"), download.quality, download.language].filter(Boolean).join(" · ")}</p>
+            <MediaTitle title={media.title} episode={episode}/>
+            {/* only the name of the torrent is cut when it's too long */}
+            <p className="flex text-xs text-gray whitespace-pre">
+                <span className="truncate" title={download.torrent_title}>{download.torrent_title}</span>
+                <span className="shrink-0 uppercase">{[download.is_imported && t("sourceImport"), download.quality, download.language].filter(Boolean).map((detail) => ` · ${detail}`).join("")}</span>
+            </p>
         </AdminCell>
         <AdminCell><UserCell user={download.requested_by}/></AdminCell>
         <AdminCell className="whitespace-nowrap">
-            <p>{formatDateTime(download.created_at, locale)}</p>
-            <p className="text-xs text-gray">{t("lastWatched", {date: formatDateTime(download.last_watched_at, locale)})}</p>
+            <p>{formatMonthDate(download.created_at, locale, true)}</p>
+            <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(download.last_watched_at, locale, true)})}</p>
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
