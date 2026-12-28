@@ -5,11 +5,8 @@ import {useTranslations} from "next-intl";
 import {getApiFileUrl} from "@/services/apiClient";
 import {useHoverEffect} from "@/components/ui/HoverEffect";
 
-/** Centers the capitals in the circle: the font draws them under the middle of their line, and the letter spacing is also added after the last one.
- * The small ones are not moved: at 17px their capitals are 12px high, an even number like the circle, so the same space is left above and below.
- * At 16px they are 11px high, always half a pixel too high or too low on the screens that aren't Retina. */
-const CENTERED = "-translate-y-[0.06em] -mr-[0.025em]";
-const SMALL_CENTERED = "text-[1.0625rem] -mr-[0.025em]";
+/** At 17px and 20px, the capitals are 12px and 14px high: an even number like their circle, for the same space above and below on every screen. */
+const INITIALS_SIZES = ["text-[1.25rem]", "text-3xl sm:text-5xl", "text-6xl", "text-[1.0625rem]"];
 
 export default function ProfilePicture({user, size = 0, color, className}: {user: iUser, size?: 0 | 1 | 2 | 3, color?: string, className?: string}) {
     const sizes = ["size-10", "size-20 sm:size-26", "size-38 sm:size-45", "size-8"];
@@ -25,12 +22,11 @@ export default function ProfilePicture({user, size = 0, color, className}: {user
         if (color === undefined)
             color = user.color;
 
-        if (size === 0 || size === 3)
-            children = <h6 className={SMALL_CENTERED}>{initial}</h6>;
-        else if (size === 1)
-            children = <h4 className={`text-3xl sm:text-5xl ${CENTERED}`}>{initial}</h4>;
-        else
-            children = <h1 className={`text-6xl ${CENTERED}`}>{initial}</h1>;
+        // in SVG, the line under the letters is placed from the center of the circle: half the height of the capitals lower.
+        // In HTML, each browser places it in its own way: the initials were too high on Firefox
+        children = <svg className={`custom-condensed size-full overflow-visible pointer-events-none ${INITIALS_SIZES[size]}`}>
+            <text x="50%" y="50%" dy="0.345em" textAnchor="middle" fill="currentColor">{initial}</text>
+        </svg>;
     }
 
     return (<div {...hover.handlers} {...hover.moveProps} className={`group/hover ${hover.hoverClassName} ${hover.moveClassName} text-black relative overflow-hidden rounded-full bg-${color} hover:bg-${color}-hover ${sizes[size]} flex items-center justify-center border shrink-0 motion-reduce:hover:cursor-pointer ${className}`}>
