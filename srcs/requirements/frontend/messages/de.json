@@ -295,7 +295,6 @@
       "rating": "Bewertung",
       "displayedRating": "Angezeigte Bewertung",
       "severalRatings": "{count} Bewertungen angezeigt",
-      "severalRatingsHint": "Strg oder Umschalt + Klick, um mehrere anzuzeigen",
       "generalRating": "Allgemeine Bewertung",
       "ownerRating": "Bewertung von {username}",
       "anyRating": "Alle Bewertungen",

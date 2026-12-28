@@ -26,9 +26,10 @@ export interface iDateColumn<T> {
     getDate: (media: T) => ReactNode
 }
 
-/** Other ratings than the one of TMDB: one title for each, to sort by it. */
+/** Other ratings than the one of TMDB. */
 export interface iRatingColumn<T> {
-    titles: {label: string, sort: tSort}[]
+    label: string
+    sort: tSort
     getContent: (media: T) => ReactNode
 }
 
@@ -117,7 +118,7 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
                 <col />
                 <col className="w-0" />
                 <col className="w-0 lg:w-1/5" />
-                <col className={ratingColumn && ratingColumn.titles.length > 1 ? "w-0 sm:w-20 md:w-40" : "w-0 sm:w-14 md:w-32"} />
+                <col className={ratingColumn ? "w-0 sm:w-20 md:w-40" : "w-0 sm:w-14 md:w-32"} />
                 {extraColumns.map(({label, from}) => <col key={label} className={EXTRA_WIDTH_CLASS[from]} />)}
                 <col className="w-0 sm:w-34 xl:w-44" />
             </colgroup>
@@ -128,9 +129,9 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
                 <th className="px-2 sm:*:hidden">{dateHeader}</th>
                 {sortOptions.map((sortOption, i) =>
                     sortOption.type === "grade" && ratingColumn ? <th key={sortOption.type} className={classNames[i]}>
-                        {ratingColumn.titles.map(({label, sort: type}) => <IconButton key={type} accent={true} title={label} className="gap-1 flex items-center max-w-full font-normal text-xs md:text-base" onClick={() => handleSort(type)}>
-                            <span className="truncate">{label}</span> {type === sort.type && <SortIcon sideUp={sort.side} color="current"/>}
-                        </IconButton>)}
+                        <IconButton accent={true} title={ratingColumn.label} className="gap-1 flex items-center max-w-full font-normal text-xs sm:text-base" onClick={() => handleSort(ratingColumn.sort)}>
+                            <span className="truncate">{ratingColumn.label}</span> {ratingColumn.sort === sort.type && <SortIcon sideUp={sort.side} color="current"/>}
+                        </IconButton>
                     </th> : <th key={sortOption.type} className={classNames[i]}>
                         <IconButton accent={true} className={`relative gap-1 flex items-center capitalize whitespace-nowrap font-normal text-xs sm:text-base ${sortOption.type === "year" ? " -left-14 sm:-left-20 md:-left-30 xl:-left-45 2xl:-left-80" : ""}`}
                                 onClick={() => handleSort(sortOption.type)}>

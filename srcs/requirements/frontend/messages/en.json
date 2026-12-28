@@ -295,7 +295,6 @@
       "rating": "Rating",
       "displayedRating": "Displayed rating",
       "severalRatings": "{count} ratings displayed",
-      "severalRatingsHint": "Ctrl or Shift + click to display several",
       "generalRating": "General rating",
       "ownerRating": "Rating of {username}",
       "anyRating": "All ratings",

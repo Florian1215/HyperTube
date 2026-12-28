@@ -111,6 +111,8 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     // a source without any rating in this list is not displayed, even when it was chosen for the other type
     const displayedSources = [chosenSources ?? [], [defaultSource], ["general" as const]].map((sources) => sources.filter((source) => hasRatings[source])).find((sources) => sources.length > 0) ?? [];
     const severalRatings = displayedSources.length > 1;
+    // the title sorts by the rating already used among the displayed ones, or by the first one
+    const sortedSource = displayedSources.find((source) => sort.type === RATING_SORTS[source]) ?? displayedSources[0];
     const changeRatingSources = (sources: tRatingSource[]) => {
         setChosenSources(sources);
         // still sorted by a rating that is displayed
@@ -119,8 +121,9 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     };
     const getSourceRating = (media: iLibraryMedia, source: tRatingSource) => source === "general" ? <Rating media={media} starsClassName="sm:hidden md:block"/> :
         <GivenRating rating={source === "user" ? media.user_rating : media.owner_rating} liked={source === "user" && media.liked} withNumber={severalRatings}/>;
-    // one under the other, each one with its name
-    const getRating = (media: iLibraryMedia) => !severalRatings ? getSourceRating(media, displayedSources[0]) :
+    const hasGivenRating = (media: iLibraryMedia, source: tRatingSource) => source === "general" || (source === "user" ? media.user_rating !== null || media.liked : media.owner_rating !== null);
+    // one under the other, each one with its name. Nothing when the only one displayed is missing
+    const getRating = (media: iLibraryMedia) => (severalRatings || hasGivenRating(media, displayedSources[0])) &&
         <div className="flex flex-col gap-1.5 min-w-0">{displayedSources.map((source) => <div key={source} className="min-w-0 max-w-full">
             <p className="truncate text-xs text-gray">{ratingLabels[source]}</p>
             {getSourceRating(media, source)}
@@ -149,7 +152,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                     {getDecadeYears(decade).map((value) => <option key={value} value={value}>{value}</option>)}
                 </optgroup>)}
             </FilterSelect>
-            <MultiSelect label={tLibrary("displayedRating")} hint={tLibrary("severalRatingsHint")} text={severalRatings ? tLibrary("severalRatings", {count: displayedSources.length}) : ratingLabels[displayedSources[0]]}
+            <MultiSelect label={tLibrary("displayedRating")} text={severalRatings ? tLibrary("severalRatings", {count: displayedSources.length}) : ratingLabels[displayedSources[0]]}
                          options={ratingSources.map((source) => ({value: source, label: ratingLabels[source], disabled: !hasRatings[source]}))} values={displayedSources} onChange={changeRatingSources}/>
             <FilterSelect label={tLibrary("rating")} value={filters.rating} onChange={(value) => setFilter("rating", value)} active={!!filters.rating}>
                 <option value="">{tLibrary("anyRating")}</option>
@@ -179,7 +182,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                         }}}
                         isFaded={(media) => canFade && fadeWatched && media.viewer_watched}
                         dateColumn={{label: tLibrary(`dateColumn.${list}`), onSort: (side) => setSort({side}), getDate: (media) => <LibraryDate media={media} list={list}/>}}
-                        ratingColumn={{titles: displayedSources.map((source) => ({label: severalRatings || source === "user" ? ratingLabels[source] : tLibrary("rating"), sort: RATING_SORTS[source]})), getContent: getRating}}
+                        ratingColumn={{label: severalRatings ? tLibrary("rating") : ratingLabels[displayedSources[0]], sort: RATING_SORTS[sortedSource], getContent: getRating}}
                         extraColumns={hasEpisodes ? [{label: tLibrary("episodes"), from: "md", getContent: (media) => <span className="font-medium">{getEpisodes(media)}</span>}] : []}
                         getDetails={(media) => <>
                             {hasEpisodes && <p className="md:hidden mt-1 text-xs sm:text-sm text-gray">{tLibrary("watchedEpisodes", {episodes: getEpisodes(media)})}</p>}

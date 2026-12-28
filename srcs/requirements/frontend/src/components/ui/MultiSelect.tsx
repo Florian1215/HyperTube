@@ -4,17 +4,14 @@ import {menuExit} from "@/utils/exitAnimation";
 
 const MENU_WIDTH = 256;
 
-const isModified = (e: React.MouseEvent | React.KeyboardEvent) => e.ctrlKey || e.shiftKey || e.metaKey;
-
-/** Looks like a FilterSelect. A click chooses one option, with Ctrl, Shift or Cmd it adds or removes it: there is always at least one.
- * Without a keyboard, on the touch screens, each tap adds or removes. */
-export default function MultiSelect<T extends string>({label, text, hint, options, values, onChange}: {label: string, text: string, hint: string, options: {value: T, label: string, disabled?: boolean}[], values: T[], onChange: (values: T[]) => void}) {
+/** Looks like a FilterSelect. A click on a name chooses this option only. Its circle, or Ctrl with the click, adds or removes it: there is
+ * always at least one. */
+export default function MultiSelect<T extends string>({label, text, options, values, onChange}: {label: string, text: string, options: {value: T, label: string, disabled?: boolean}[], values: T[], onChange: (values: T[]) => void}) {
     const [isOpen, setIsOpen] = useState(false);
     const [alignRight, setAlignRight] = useState(false);
     const container = useRef<HTMLDivElement>(null);
     const button = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
-    const isTouch = useRef(false);
 
     useEffect(() => {
         if (!isOpen)
@@ -23,7 +20,7 @@ export default function MultiSelect<T extends string>({label, text, hint, option
             if (!container.current?.contains(e.target as Node))
                 setIsOpen(false);
         };
-        menu.current?.querySelector<HTMLElement>("[aria-checked=true]")?.focus({preventScroll: true});
+        menu.current?.querySelector<HTMLElement>("[data-checked=true]")?.focus({preventScroll: true});
         document.addEventListener("pointerdown", closeOutside);
         return () => document.removeEventListener("pointerdown", closeOutside);
     }, [isOpen]);
@@ -38,14 +35,21 @@ export default function MultiSelect<T extends string>({label, text, hint, option
             onChange(newValues);
     };
 
+    // up and down between the options, left and right between the circle and the name
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "Escape")
             return close();
+        const focused = document.activeElement as HTMLElement;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            focused.parentElement?.querySelector<HTMLElement>(`[data-column=${e.key === "ArrowLeft" ? "check" : "name"}]`)?.focus();
+            return;
+        }
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp")
             return;
         e.preventDefault();
-        const items = [...menu.current?.querySelectorAll<HTMLElement>("button:enabled") ?? []];
-        const index = items.indexOf(document.activeElement as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1);
+        const items = [...menu.current?.querySelectorAll<HTMLElement>(`[data-column=${focused.dataset.column ?? "name"}]:enabled`) ?? []];
+        const index = items.indexOf(focused) + (e.key === "ArrowDown" ? 1 : -1);
         items[(index + items.length) % items.length]?.focus();
     };
 
@@ -59,36 +63,46 @@ export default function MultiSelect<T extends string>({label, text, hint, option
         </button>
         {isOpen && <div ref={menuExit} className={`animate-menu-in absolute z-50 top-full pt-1 ${alignRight ? "right-0 origin-top-right" : "left-0 origin-top-left"}`} style={{width: MENU_WIDTH}}>
             <div ref={menu} role="menu" aria-label={label} onKeyDown={handleKeyDown} onContextMenu={(e) => e.preventDefault()} className="custom-shadow-m rounded-media bg-dwhite p-1 border select-none">
-                {options.map((option) => <button key={option.value} role="menuitemcheckbox" aria-checked={values.includes(option.value)} disabled={option.disabled}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-left text-sm rounded-media hover:bg-dwhite-light disabled:opacity-40 disabled:pointer-events-none"
-                    onPointerDown={(e) => {
-                        isTouch.current = e.pointerType !== "mouse";
-                        // on a Mac, a click with Ctrl is a right click: there is no click event after it
-                        if (!isTouch.current && isModified(e) && (e.button === 0 || (e.button === 2 && e.ctrlKey)))
-                            toggle(option.value);
-                    }}
-                    onKeyDown={(e) => {
-                        isTouch.current = false;
-                        if (!isModified(e) || (e.key !== "Enter" && e.key !== " "))
-                            return;
-                        e.preventDefault();
-                        if (!e.repeat)
-                            toggle(option.value);
-                    }}
-                    onClick={(e) => {
-                        // already done when the key or the button was pressed
-                        if (isModified(e))
-                            return;
-                        if (isTouch.current)
-                            return toggle(option.value);
-                        onChange([option.value]);
-                        close();
-                    }}>
-                    <span className="w-4 shrink-0">{values.includes(option.value) && <CheckIcon size={14}/>}</span>
-                    <span className="truncate">{option.label}</span>
-                </button>)}
-                <p className="pointer-coarse:hidden px-3 pt-1 pb-2 text-xs text-gray">{hint}</p>
+                {options.map((option) => {
+                    const checked = values.includes(option.value);
+
+                    return (<div key={option.value} className={`flex items-stretch rounded-media ${option.disabled ? "opacity-40 pointer-events-none" : "hover:bg-dwhite-light"}`}>
+                        <OptionButton role="menuitemcheckbox" aria-label={option.label} aria-checked={checked} disabled={option.disabled} data-column="check"
+                            className="group flex shrink-0 items-center pl-3 pr-2 py-2.5" toggleAction={() => toggle(option.value)} clickAction={() => toggle(option.value)}>
+                            <span className={`flex size-5 items-center justify-center rounded-full border border-dblack ${checked ? "bg-dblack" : "group-hover:bg-dblack/15"}`}>
+                                {checked && <CheckIcon color="dwhite" size={10} className="*:stroke-2"/>}
+                            </span>
+                        </OptionButton>
+                        <OptionButton role="menuitem" disabled={option.disabled} data-column="name" data-checked={checked}
+                            className={`flex-1 min-w-0 truncate pl-1 pr-3 py-2.5 text-left text-sm ${checked ? "font-medium" : ""}`} toggleAction={() => toggle(option.value)} clickAction={() => {
+                                onChange([option.value]);
+                                close();
+                            }}>{option.label}</OptionButton>
+                    </div>);
+                })}
             </div>
         </div>}
     </div>);
+}
+
+/** A button with another action when Ctrl is pressed. */
+function OptionButton({toggleAction, clickAction, ...props}: {toggleAction: () => void, clickAction: () => void, "data-column": string, "data-checked"?: boolean} & React.ComponentProps<"button">) {
+    return (<button {...props} type="button"
+        onPointerDown={(e) => {
+            // on a Mac, a click with Ctrl is a right click: there is no click event after it
+            if (e.ctrlKey && (e.button === 0 || e.button === 2))
+                toggleAction();
+        }}
+        onKeyDown={(e) => {
+            if (!e.ctrlKey || (e.key !== "Enter" && e.key !== " "))
+                return;
+            e.preventDefault();
+            if (!e.repeat)
+                toggleAction();
+        }}
+        onClick={(e) => {
+            // already done when the key or the button was pressed
+            if (!e.ctrlKey)
+                clickAction();
+        }}/>);
 }
