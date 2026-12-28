@@ -19,10 +19,12 @@ from config.errors import DOWNLOAD_FAILED, DOWNLOAD_INACTIVE, DOWNLOAD_NOT_START
 from config.exceptions import ServiceUnavailable
 from config.notify import notify, redact
 from config.settings import DOWNLOAD_RETENTION, STREAM_DIR, TORRENT_DIR, TRANSCODE_URL
+from series.models import Episode
 from torrents.fetch import fetch_torrents, get_or_fetch_torrent
 from torrents.models import DownloadMedia, FileDeletionError, Torrent, TorrentReplacement, TorrentRequest
 from torrents.selection import get_best_torrent
-from torrents.storage import MIN_FREE_SPACE, ensure_disk_space, make_room, notify_not_enough_space
+from torrents.storage import MIN_FREE_SPACE, ensure_disk_space, get_watched_previous_downloads, make_room, notify_not_enough_space
+from users.models import User
 
 
 def set_status(torrent, stream_id, status, error=None):
@@ -442,6 +444,24 @@ def delete_expired_downloads():
             notify('Files not deleted: expired download', f'{download} ({download.id})\n{exc}')
             continue
         print(f'Download {download.id}: expired, deleted', flush=True)
+
+
+@shared_task
+def delete_previous_episode(user_id, episode_id):
+    """The user really started this episode: the one before, that they finished, isn't kept."""
+    user = User.objects.filter(id=user_id).first()
+    episode = Episode.objects.filter(id=episode_id).select_related('serie', 'season').first()
+    if user is None or episode is None:
+        return
+    for download in get_watched_previous_downloads(user, episode):
+        download_id = download.id
+        try:
+            download.delete()
+        except FileDeletionError as exc:
+            print(f'Download {download_id}: watched, {exc}', flush=True)
+            notify('Files not deleted: watched episode', f'{download} ({download_id})\n{exc}')
+            continue
+        print(f'Download {download_id}: watched and the next episode started, deleted', flush=True)
 
 
 @shared_task

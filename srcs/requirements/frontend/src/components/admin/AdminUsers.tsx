@@ -7,7 +7,7 @@ import computeTotalPage from "@/utils/computeTotalPage";
 import formatRelativeDate from "@/utils/formatRelativeDate";
 import {RetryError} from "@/components/LoadError";
 import Pagination from "@/components/ui/Pagination";
-import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
+import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
 /** Every registered user with a quick look at their stats and their last activity. */
 export default function AdminUsers() {
@@ -68,9 +68,9 @@ function UserRow({user}: {user: iAdminUser}) {
         <AdminCell>
             {activity ?
                 <div className="flex items-center gap-3">
-                    <MediaThumbnail media={activity.media} href={`/${activity.media.type}/${activity.media.id}`} pourcent={activity.complete ? 100 : activity.pourcent}/>
+                    <MediaThumbnail media={activity.media} href={getMediaHref(activity.media, activity.season_number, activity.episode_number)} pourcent={activity.complete ? 100 : activity.pourcent}/>
                     <div className="min-w-0 max-w-56">
-                        <MediaTitle title={activity.media.title} episode={episode}/>
+                        <MediaTitle title={activity.media.title} episode={episode} href={getMediaHref(activity.media, activity.season_number, activity.episode_number)}/>
                         <p className="text-xs text-gray">{formatRelativeDate(activity.date, locale)}</p>
                     </div>
                 </div> :

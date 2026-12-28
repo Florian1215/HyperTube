@@ -121,6 +121,57 @@ class WatchedPourcentTests(TestCase):
         self.assertEqual(self.get_pourcents(), {'t0/s2e1': 0, 't0/s2e2': 60, 't1/s2e1': 15})
 
 
+@override_settings(NTFY_TOPIC='')
+class ViewsInDownloadsTests(TestCase):
+    """The list of the downloads also has who watched a video."""
+    def setUp(self):
+        self.torrents = create_torrents(2)
+        self.media = self.torrents[0].media
+        self.user = User.objects.create_user('user')
+        self.other = User.objects.create_user('other')
+        self.client = APIClient()
+        self.client.force_authenticate(User.objects.create_superuser('admin', password='x'))
+        self.now = timezone.now()
+
+    def download(self, number, hours):
+        DownloadMedia.objects.create(id=f't{number}', torrent=self.torrents[number], requested_by=self.user, status='completed', size=1)
+        DownloadMedia.objects.filter(id=f't{number}').update(created_at=self.now - timedelta(hours=hours))
+
+    def get(self, query=''):
+        response = self.client.get(f'/api/v1/admin-panel/downloads/{query}')
+        self.assertEqual(response.status_code, 200)
+        return response.data
+
+    def test_order(self):
+        self.download(0, 10)
+        self.download(1, 2)
+        view = UserHistory.objects.create(user=self.other, media=self.media, progress=6000, pourcent=100, complete=True, watched_minutes=[1],
+                                          watched_at=self.now - timedelta(hours=5))
+        data = self.get()
+        self.assertEqual([row['id'] for row in data['results']], ['t1', f'view-{view.id}', 't0'])
+        self.assertEqual(data['count'], 3)
+        row = data['results'][1]
+        self.assertEqual((row['kind'], row['user']['username'], row['media']['id'], row['watched_pourcent']), ('view', 'other', 1, 100))
+        self.assertEqual((row['season_number'], row['episode_number'], row['seen_at'][:16]), (None, None, timezone.localtime(view.watched_at).isoformat()[:16]))
+        self.assertEqual([len(self.get(f'?per_page=2&page={page}')['results']) for page in (1, 2)], [2, 1])
+        self.assertEqual(self.get('?imported=1')['count'], 0)
+
+    def test_only_what_was_played(self):
+        # marked as watched, or logged
+        UserHistory.objects.create(user=self.other, media=self.media, pourcent=100, complete=True, watched_at=self.now)
+        self.assertEqual(self.get()['count'], 0)
+        UserHistory.objects.create(user=self.other, media=self.media, progress=400, pourcent=6)
+        self.assertEqual([row['watched_pourcent'] for row in self.get()['results']], [6])
+
+    def test_episode(self):
+        self.media.type = 'series'
+        self.media.save()
+        season = self.media.seasons.create(season_number=2, rating=8, release_date='2025-01-01')
+        episode = season.episodes.create(serie=self.media, episode_number=3, episode_type='standard', runtime=50, rating=8)
+        UserHistory.objects.create(user=self.other, media=self.media, episode=episode, progress=400, pourcent=20)
+        self.assertEqual([(row['season_number'], row['episode_number']) for row in self.get()['results']], [(2, 3)])
+
+
 @override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'launch'}, 'local': LOCAL})
 class LaunchTests(TestCase):
     def setUp(self):

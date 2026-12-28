@@ -2,6 +2,10 @@ import AVFoundation
 import Observation
 
 private let MIN_5 = 5.0 * 60
+/// The seconds of video ready after the position to resume before going there is offered
+private let RESUME_MARGIN = 5.0
+/// How long the button to resume stays over the video once it's ready, before it follows the other controls
+private let RESUME_ANNOUNCE_SECONDS = 15.0
 
 /// The playback of a stream, whatever shows it (the player of tvOS or of macOS): resume, progress saved like the website,
 /// the audio language chosen first, the subtitles of tracks.json and the "next episode" moment (the last 5 minutes)
@@ -28,6 +32,10 @@ final class PlaybackSession {
     private(set) var nextVisible = false
     /// There is an episode after this one
     private(set) var hasFollowing = false
+    /// Where the user stopped, once it's transcoded: the video started from its beginning meanwhile
+    private(set) var resumePoint: Double?
+    /// The position to resume was just made available
+    private(set) var resumeAnnounced = false
 
     @ObservationIgnored var hasNext: () -> Bool = { false }
     /// Position, pourcent, minutes played and duration: returns whether this save finished the video
@@ -46,6 +54,9 @@ final class PlaybackSession {
     @ObservationIgnored private var finished = false
     @ObservationIgnored private var watchedMinutes = WatchedMinutes()
     @ObservationIgnored private var lastSent = 0.0
+    /// The position to resume, until it's reached
+    @ObservationIgnored private var resumeTarget: Double?
+    @ObservationIgnored private var resumeTask: Task<Void, Never>?
 
     init(config: Config, api: APIClient) {
         self.config = config
@@ -68,6 +79,7 @@ final class PlaybackSession {
     func stop() {
         guard !stopped else { return }
         stopped = true
+        clearResume()
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
         }
@@ -113,13 +125,78 @@ final class PlaybackSession {
     private func begin() {
         guard !started, !stopped else { return }
         started = true
-        let time = CMTime(seconds: max(0, config.startAt), preferredTimescale: 600)
+        guard config.startAt > 0 else { return begin(at: 0) }
+        Task {
+            // The length can be known a little after the item is ready
+            for _ in 0..<30 where available == nil && !stopped {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard !stopped else { return }
+            if let available, available <= config.startAt {
+                waitForResume(config.startAt)
+                begin(at: 0)
+            } else {
+                begin(at: config.startAt)
+            }
+        }
+    }
+
+    private func begin(at position: Double) {
+        let time = CMTime(seconds: position, preferredTimescale: 600)
         player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             Task { @MainActor in
                 guard let self, !self.stopped else { return }
                 self.player.play()
             }
         }
+    }
+
+    /* -------------------------------------------------- RESUME ------------------------------------------------ */
+    /// The end of the video that can be played now, nil until it's known
+    private var available: Double? {
+        guard let item = player.currentItem else { return nil }
+        if item.duration.seconds.isFinite, item.duration.seconds > 0 {
+            return item.duration.seconds
+        }
+        guard let end = item.seekableTimeRanges.last?.timeRangeValue.end.seconds, end.isFinite, end > 0 else { return nil }
+        return end
+    }
+
+    /// The position isn't transcoded yet: going there is offered as soon as it is, even if the video is paused
+    private func waitForResume(_ target: Double) {
+        resumeTarget = target
+        resumeTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.resumeTarget != nil else { return }
+                if let available = self.available {
+                    if available >= target + RESUME_MARGIN { break }
+                    // The whole video is shorter (another version of it): there is nowhere to go
+                    if self.player.currentItem?.duration.seconds.isFinite == true { return self.clearResume() }
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+            guard !Task.isCancelled else { return }
+            self?.resumePoint = target
+            self?.resumeAnnounced = true
+            try? await Task.sleep(for: .seconds(RESUME_ANNOUNCE_SECONDS))
+            guard !Task.isCancelled else { return }
+            self?.resumeAnnounced = false
+        }
+    }
+
+    func goToResumePoint() {
+        guard let resumePoint else { return }
+        player.seek(to: CMTime(seconds: resumePoint, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.play()
+        clearResume()
+    }
+
+    private func clearResume() {
+        resumeTask?.cancel()
+        resumeTask = nil
+        resumeTarget = nil
+        if resumePoint != nil { resumePoint = nil }
+        if resumeAnnounced { resumeAnnounced = false }
     }
 
     private func fail(_ message: String) {
@@ -145,15 +222,21 @@ final class PlaybackSession {
             fullDuration = duration
         }
         watchedMinutes.track(position)
+        // Reached, with the button or by itself
+        if let resumeTarget, position >= resumeTarget {
+            clearResume()
+        }
         let seconds = position.rounded(.down)
         if config.trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15 {
             let minutes = watchedMinutes.minutes
             // A few seconds after a move in the video are not a playback
             if !minutes.isEmpty {
                 lastSent = seconds
-                let pourcent = min(100, (position / fullDuration * 100).rounded(.up))
+                // The position to resume isn't lost while the video plays before it
+                let saved = max(seconds, (resumeTarget ?? 0).rounded(.down))
+                let pourcent = min(100, (max(position, saved) / fullDuration * 100).rounded(.up))
                 Task { [onProgress, fullDuration, weak self] in
-                    if await onProgress(seconds, pourcent, minutes, fullDuration) {
+                    if await onProgress(saved, pourcent, minutes, fullDuration) {
                         self?.finished = true
                     }
                 }

@@ -53,10 +53,15 @@ export function MediaThumbnail({media, href, pourcent = 0}: {media: iAdminMedia,
     </Link>);
 }
 
-/** The title of a media in the same font as on the media cards, followed by the code of its episode. */
-export function MediaTitle({title, episode}: {title: string, episode?: string | null}) {
+/** The page of a media, with its episode if there's one. */
+export function getMediaHref(media: iAdminMedia, season: number | null, episode: number | null) {
+    return `/${media.type}/${media.id}` + (episode !== null ? `?season=${season}&episode=${episode}` : "");
+}
+
+/** The title of a media in the same font as on the media cards, followed by the code of its episode: a link to its page. */
+export function MediaTitle({title, episode, href}: {title: string, episode?: string | null, href: string}) {
     return (<p className="custom-condensed text-2xl sm:text-3xl leading-tight sm:leading-tight truncate" title={title}>
-        {title}{episode && <span className="font-hairline tracking-normal text-sm sm:text-base ml-2">{episode}</span>}
+        <Link href={href} className="hover:text-accent">{title}{episode && <span className="font-hairline tracking-normal text-sm sm:text-base ml-2">{episode}</span>}</Link>
     </p>);
 }
 

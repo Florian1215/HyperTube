@@ -12,6 +12,7 @@ export interface iAdminMedia {
 }
 
 export interface iAdminDownload {
+    kind: "download"
     id: string
     media: iAdminMedia
     torrent_title: string
@@ -34,6 +35,19 @@ export interface iAdminDownload {
     launch: "launched" | "waiting" | "left" | null
     /** in seconds, between the click on Watch and the departure of who left before the launch */
     left_after: number | null
+}
+
+/** Someone who watched a video, whoever downloaded it. */
+export interface iAdminView {
+    kind: "view"
+    id: string
+    media: iAdminMedia
+    user: iUser
+    season_number: number | null
+    episode_number: number | null
+    watched_pourcent: number
+    /** the end of the view, or the last time it was played while it's not finished */
+    seen_at: string
 }
 
 /** A subtitle of a download; `offset` is in seconds, later when it's positive. */

@@ -11,6 +11,8 @@ CREDITS_SHARE = 0.15
 WATCHED_SHARE = 0.9
 # a video already watched is watched again from this number of minutes, before it only was reopened (to see the credits, a scene...)
 REWATCH_MINUTES = 5
+# an episode is really started from this number of minutes: the one before is deleted (torrents.tasks.delete_previous_episode)
+STARTED_MINUTES = 5
 
 
 def count_main_minutes(duration, is_episode):
@@ -24,6 +26,11 @@ def is_entirely_watched(minutes, duration, is_episode):
     main = {minute for minute in minutes if minute < count}
     # the last one too: someone still in the middle of the last scenes didn't finish
     return count - 1 in main and len(main) >= count * WATCHED_SHARE
+
+
+def is_just_started(before, after):
+    """Whether these minutes are the ones that make the difference between a video opened and one really being watched."""
+    return len(before) < STARTED_MINUTES <= len(after)
 
 
 def is_rewatch(last_view, minutes, duration, is_episode):

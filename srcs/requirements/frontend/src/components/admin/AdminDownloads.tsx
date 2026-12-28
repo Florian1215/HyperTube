@@ -6,7 +6,7 @@ import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
-import {iAdminDownload} from "@/types/admin";
+import {iAdminDownload, iAdminView} from "@/types/admin";
 import formatDuration from "@/utils/formatDuration";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
@@ -14,9 +14,9 @@ import SmallText from "@/components/ui/SmallText";
 import IconButton from "@/components/ui/Button/IconButton";
 import {TrashIcon} from "@/components/Icons";
 import DownloadStatus from "@/components/admin/DownloadStatus";
-import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
+import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
-/** Every download of the site, like the Django admin list: who asked for it, when, and its status. */
+/** Every download of the site, like the Django admin list: who asked for it, when, and its status. Between them, who watched a video and when. */
 export default function AdminDownloads() {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");
@@ -68,15 +68,40 @@ export default function AdminDownloads() {
     // the page is emptied before the next downloads are loaded: the table is loading until then
     const loading = !downloads || (downloads.results.length === 0 && downloads.count > 0);
 
+    // a view isn't a file: there is nothing to delete
+    const downloadIds = downloads?.results.filter(({kind}) => kind === "download").map(({id}) => id) ?? [];
+
     if (downloads && downloads.count === 0)
         return (<SmallText>{t("noDownloads")}</SmallText>);
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
-        <AdminTable loading={loading} headers={["", t("media"), t("requestedBy"), t("requestedAt"), t("size"), t("status"),
-            !loading && <IconButton key="delete-all" onClick={() => confirmDeleteAll(downloads.results.map((download) => download.id))} disabled={deletingAll}
+        <AdminTable loading={loading} headers={["", t("media"), t("user"), t("date"), t("size"), t("status"),
+            !loading && downloadIds.length > 0 && <IconButton key="delete-all" onClick={() => confirmDeleteAll(downloadIds)} disabled={deletingAll}
                                     hoverColor="red" title={t("deleteAllTitle")} className="block ml-auto uppercase disabled:opacity-50">{t("deleteAll")}</IconButton>]}>
-            {downloads?.results.map((download) => <DownloadRow key={download.id} download={download} disabled={deletingAll}/>)}
+            {downloads?.results.map((row) => row.kind === "view" ?
+                <ViewRow key={row.id} view={row}/> :
+                <DownloadRow key={row.id} download={row} disabled={deletingAll}/>)}
         </AdminTable>
     </Pagination>);
+}
+
+function ViewRow({view}: {view: iAdminView}) {
+    const t = useTranslations("adminPanel");
+    const locale = useLocale();
+    const {media} = view;
+    const href = getMediaHref(media, view.season_number, view.episode_number);
+
+    return (<AdminRow>
+        <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={view.watched_pourcent}/></AdminCell>
+        <AdminCell className="max-w-80"><MediaTitle title={media.title} episode={episodeCode(view.season_number, view.episode_number)} href={href}/></AdminCell>
+        <AdminCell><UserCell user={view.user}/></AdminCell>
+        <AdminCell className="whitespace-nowrap">{formatMonthDate(view.seen_at, locale, true)}</AdminCell>
+        <AdminCell>—</AdminCell>
+        <AdminCell className="max-w-64">
+            <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap">{t("view")}</span>
+            <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: view.watched_pourcent})}</p>
+        </AdminCell>
+        <AdminCell/>
+    </AdminRow>);
 }
 
 function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: boolean}) {
@@ -101,12 +126,12 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
     // its last view is the date of its creation until a player loads it: the only sign for the ones nobody waited for
     const neverLaunched = download.launch ? download.launch !== "launched" : Date.parse(download.last_watched_at) - Date.parse(download.created_at) < 1000;
     const episode = episodeCode(download.season_number, download.episode_number);
-    const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
+    const href = getMediaHref(media, download.season_number, download.episode_number);
 
     return (<AdminRow>
         <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={download.watched_pourcent}/></AdminCell>
         <AdminCell className="max-w-80">
-            <MediaTitle title={media.title} episode={episode}/>
+            <MediaTitle title={media.title} episode={episode} href={href}/>
             {/* only the name of the torrent is cut when it's too long */}
             <p className="flex text-xs text-gray whitespace-pre">
                 <span className="truncate" title={download.torrent_title}>{download.torrent_title}</span>

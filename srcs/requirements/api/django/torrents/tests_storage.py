@@ -8,13 +8,14 @@ from unittest.mock import patch
 from django.conf import settings
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from config.exceptions import InsufficientStorage
 from medias.models import Media
 from torrents import storage
 from torrents.models import DownloadMedia, Torrent
 from torrents.storage import GB, ensure_disk_space
-from torrents.tasks import free_disk_space
+from torrents.tasks import delete_previous_episode, free_disk_space
 from users.models import User, UserHistory
 
 LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
@@ -156,3 +157,67 @@ class DiskSpaceTests(TestCase):
         with patch('torrents.storage.notify') as notify:
             free_disk_space()
         self.assertEqual(notify.call_args.args[0], 'Not enough disk space')
+
+    def get_kept(self, episode):
+        delete_previous_episode(self.user.id, episode.id)
+        return set(DownloadMedia.objects.values_list('id', flat=True))
+
+    def create_pack(self, episodes=3):
+        episodes = self.create_serie(episodes)
+        pack = self.create_torrent('pack', episodes[0].serie, season_number=1)
+        for episode in episodes:
+            self.download(pack, 5, f'pack/e{episode.episode_number}')
+        return episodes
+
+    def test_previous_episode(self):
+        first, second, third = self.create_pack()
+        # not finished: kept
+        self.assertEqual(len(self.get_kept(second)), 3)
+        self.watch(first.serie, first)
+        # only the one just before
+        self.assertEqual(len(self.get_kept(third)), 3)
+        self.assertEqual(len(self.get_kept(first)), 3)
+        self.assertEqual(self.get_kept(second), {'pack/e2', 'pack/e3'})
+        self.assertFalse((settings.STREAM_DIR / 'pack/e1').exists())
+        self.assertTrue((settings.STREAM_DIR / 'pack/e2').exists())
+
+    def test_previous_episode_of_the_season_before(self):
+        last = self.create_serie(1)[0]
+        season = last.serie.seasons.create(season_number=2, rating=8, release_date='2025-01-01')
+        following = season.episodes.create(serie=last.serie, episode_number=1, episode_type='standard', runtime=50, rating=8)
+        self.download(self.create_torrent('last', last.serie, season_number=1, episode_number=1), 5)
+        self.watch(last.serie, last)
+        self.assertEqual(self.get_kept(following), set())
+
+    def test_previous_episode_watched_by_someone_else(self):
+        first, second, _ = self.create_pack()
+        self.watch(first.serie, first)
+        self.watch(first.serie, first, user=self.other, complete=False)
+        self.assertEqual(len(self.get_kept(second)), 3)
+        # they just opened it: nothing is saved yet
+        UserHistory.objects.filter(user=self.other).delete()
+        DownloadMedia.objects.filter(id='pack/e1').update(last_watched_at=timezone.now())
+        self.assertEqual(len(self.get_kept(second)), 3)
+
+    def test_previous_episode_downloaded_by_someone_else(self):
+        first, second, _ = self.create_pack()
+        DownloadMedia.objects.update(requested_by=self.other)
+        self.watch(first.serie, first)
+        self.assertEqual(len(self.get_kept(second)), 3)
+        self.watch(first.serie, first, user=self.other)
+        self.assertEqual(self.get_kept(second), {'pack/e2', 'pack/e3'})
+
+    def test_previous_episode_once_the_next_one_is_started(self):
+        _, second, _ = self.create_pack()
+        client = APIClient()
+        client.force_authenticate(self.user)
+        with patch('medias.views.get_or_fetch_media', return_value=second.serie), \
+                patch('medias.views.get_or_fetch_season', return_value=second.season), \
+                patch('medias.views.delete_previous_episode.delay') as delay:
+            for count, calls in ((4, 0), (5, 1), (6, 1)):
+                response = client.patch(f'/api/v1/series/{second.serie.tmdb_id}/progress/', {
+                    'progress': 60 * count, 'pourcent': 10, 'watched_minutes': list(range(count)), 'duration': 3000,
+                    'season_number': 1, 'episode_number': 2}, format='json')
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(delay.call_count, calls)
+            delay.assert_called_once_with(self.user.id, second.id)

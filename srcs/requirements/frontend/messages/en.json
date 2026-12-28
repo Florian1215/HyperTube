@@ -52,6 +52,7 @@
     "watch": "Watch",
     "resume": "Resume",
     "nextEpisode": "Next episode",
+    "goToPosition": "Go to {time}",
     "release": "Release",
     "status": "Status",
     "statuses": {
@@ -482,7 +483,9 @@
     "deleteDownload": "Delete the download",
     "deleteAll": "Delete all",
     "deleteAllTitle": "Delete the downloads of this page",
-    "noDownloads": "No download.",
+    "noDownloads": "No download or viewing.",
+    "view": "Viewing",
+    "date": "Date",
     "noRequests": "No request.",
     "uploadTorrent": "Upload a torrent",
     "uploadingTorrent": "Uploading…",

@@ -1,12 +1,13 @@
 import useApiQuery from "@/hooks/useApiQuery";
 import apiClient, {getApiFileUrl} from "@/services/apiClient";
 import {tListResponse} from "@/types/api";
-import {iAdminDownload, iAdminRequest, iAdminSubtitle, iAdminUser} from "@/types/admin";
+import {iAdminDownload, iAdminRequest, iAdminSubtitle, iAdminUser, iAdminView} from "@/types/admin";
 
+/** The downloads, and who watched a video, the last ones first. */
 export function useAdminDownloads(page: number, enabled = true) {
     return useApiQuery(
         ["admin-downloads", page],
-        (locale, signal) => apiClient<tListResponse<iAdminDownload>>(`admin-panel/downloads/?page=${page}`, locale, {signal}),
+        (locale, signal) => apiClient<tListResponse<iAdminDownload | iAdminView>>(`admin-panel/downloads/?page=${page}`, locale, {signal}),
         enabled
     );
 }

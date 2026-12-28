@@ -52,6 +52,7 @@
     "watch": "Ansehen",
     "resume": "Fortsetzen",
     "nextEpisode": "Nächste Folge",
+    "goToPosition": "Zu {time} springen",
     "release": "Veröffentlichung",
     "status": "Status",
     "statuses": {
@@ -482,7 +483,9 @@
     "deleteDownload": "Download löschen",
     "deleteAll": "Alle löschen",
     "deleteAllTitle": "Downloads dieser Seite löschen",
-    "noDownloads": "Kein Download.",
+    "noDownloads": "Kein Download und keine Wiedergabe.",
+    "view": "Wiedergabe",
+    "date": "Datum",
     "noRequests": "Keine Anfrage.",
     "uploadTorrent": "Torrent hochladen",
     "uploadingTorrent": "Wird hochgeladen…",

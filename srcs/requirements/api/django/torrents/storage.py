@@ -10,6 +10,7 @@ from config.errors import NOT_ENOUGH_DISK_SPACE
 from config.exceptions import InsufficientStorage
 from config.notify import notify
 from config.settings import DATA_DIR
+from medias.next_episode import get_ordered_episodes
 from medias.progress import get_serie_progress
 from torrents.models import DownloadMedia, FileDeletionError
 from users.models import UserHistory
@@ -67,6 +68,24 @@ def get_deletion_priority(download):
     if any(get_serie_progress(media, user)['complete'] for user in watchers):
         return WATCHED_SERIE
     return WATCHED_EPISODE
+
+
+def get_watched_previous_downloads(user, episode):
+    """The downloads of the episode before this one, that the user finished and nobody else needs."""
+    episodes = [item[2] for item in get_ordered_episodes(episode.serie)]
+    index = episodes.index(episode) if episode in episodes else 0
+    previous = episodes[index - 1] if index > 0 else None
+    if previous is None:
+        return []
+    view = UserHistory.objects.filter(user=user, episode=previous, complete=True).order_by('-updated_at').first()
+    if view is None:
+        return []
+    numbers = (previous.season.season_number, previous.episode_number)
+    # a video loaded since the end of the view: someone else is watching it, or the user again
+    downloads = DownloadMedia.objects.filter(
+        torrent__media=episode.serie, status='completed', created_at__lt=view.updated_at, last_watched_at__lt=view.updated_at
+    ).select_related('torrent__media').defer('torrent__file')
+    return [d for d in downloads if d.get_episode_numbers() == numbers and get_deletion_priority(d) != NOT_WATCHED]
 
 
 def make_room(needed):

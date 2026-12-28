@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from django.db import transaction
 from django.db.models import Max
 from django.utils.translation import get_language_from_request
+from kombu.exceptions import OperationalError
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -17,14 +18,14 @@ from medias.pagination import TMDBPagination
 from medias.permissions import CanRecommendMedia, CanSetDefaultTorrent
 from medias.serializers import MediaDetailSerializer, MediaSerializer, MediaFeatureSerializer, MediaProgressSerializer, \
     MediaTorrentSerializer, MediaDirectStreamSerializer, CollectionPartSerializer
-from medias.watched_minutes import is_rewatch
+from medias.watched_minutes import is_just_started, is_rewatch
 from series.fetch import get_or_fetch_season
 from series.models import Episode
 from torrents.fetch import get_or_fetch_torrent, to_int
 from torrents.models import DefaultTorrent, Torrent, TorrentRequest
 from torrents.pack_seasons import remember_season
 from torrents.selection import get_best_torrent
-from torrents.tasks import expire_inactive_downloads
+from torrents.tasks import delete_previous_episode, expire_inactive_downloads
 from users.models import PausedSerie, UserHistory, UserWatchlist
 
 
@@ -120,12 +121,19 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
                     return Response({**self.get_serializer(last_view).data, 'finished': False})
             if obj is None:
                 obj, _ = UserHistory.objects.select_for_update().get_or_create(**target, complete=False)
+            minutes_before = obj.watched_minutes
             serializer = self.get_serializer(obj, data=data, partial=partial)
             serializer.is_valid(raise_exception=True)
             serializer.save()
         # an episode is being watched: a paused series is resumed. Not when it's marked as watched (null) or logged (a date)
         if target['media'].type == 'series' and 'watched_at' not in data:
             PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
+        if 'episode' in target and is_just_started(minutes_before, serializer.instance.watched_minutes):
+            try:
+                delete_previous_episode.delay(request.user.id, target['episode'].id)
+            except OperationalError:
+                # Redis is down: the episode is deleted later, like the other ones
+                pass
         # finished: by this save, the player has nothing else to send
         return Response({**serializer.data, 'finished': serializer.instance.complete})
 

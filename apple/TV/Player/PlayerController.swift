@@ -73,10 +73,13 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         withObservationTracking {
             _ = session.nextVisible
             _ = session.hasFollowing
+            _ = session.resumePoint
+            _ = session.resumeAnnounced
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.observing else { return }
-                self.viewController.contextualActions = self.session.nextVisible ? [self.nextAction()] : []
+                let resume = self.session.resumeAnnounced ? self.resumeAction() : nil
+                self.viewController.contextualActions = self.session.nextVisible ? [self.nextAction()] : [resume].compactMap { $0 }
                 self.updateMenus()
                 self.observeSession()
             }
@@ -111,7 +114,15 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         }
     }
 
-    /// Subtitles and next episode in the transport bar, next to the audio menu of tvOS
+    /// Where the user stopped, once it's transcoded
+    private func resumeAction() -> UIAction? {
+        guard let point = session.resumePoint else { return nil }
+        return UIAction(title: L("player_go_to", formatTime(point)), image: UIImage(systemName: "arrow.uturn.forward")) { [weak self] _ in
+            self?.session.goToResumePoint()
+        }
+    }
+
+    /// Subtitles, position to resume and next episode in the transport bar, next to the audio menu of tvOS
     private func updateMenus() {
         var items: [UIMenuElement] = []
         let subtitles = session.subtitles
@@ -121,6 +132,9 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
                 UIAction(title: option.label, state: subtitles.selected == option.index ? .on : .off) { _ in subtitles.select(option.index) }
             }
             items.append(UIMenu(title: L("player_subtitles"), image: UIImage(systemName: "captions.bubble"), options: .singleSelection, children: [off] + tracks))
+        }
+        if let resume = resumeAction() {
+            items.append(resume)
         }
         if session.hasFollowing {
             items.append(nextAction())

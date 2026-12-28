@@ -35,6 +35,7 @@
     <string name="media_watch">Watch</string>
     <string name="media_resume">Resume</string>
     <string name="media_next_episode">Next episode</string>
+    <string name="player_go_to">Go to %1$s</string>
     <string name="media_release">Release</string>
     <string name="media_directors">Directors</string>
     <string name="media_creators">Creators</string>

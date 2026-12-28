@@ -43,6 +43,10 @@ const SUBTITLE_OFF = "off";
 const SUBTITLE_RELOAD_DELAY = 15000;
 // Safari chooses the tracks itself while the stream starts: the changes made during this time are not the ones of the user
 const NATIVE_SETTLE_DELAY = 1500;
+// the seconds of video ready after the position to resume before going there is offered
+const RESUME_MARGIN = 5;
+// how long the button to resume stays displayed once it's ready, before it follows the other controls
+const RESUME_ANNOUNCE_DELAY = 15000;
 
 function getSaved(key: string) {
     try {
@@ -109,6 +113,9 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
     const [streamEnded, setStreamEnded] = useState(false);
     const queryClient = useQueryClient();
     const resumed = useRef(false);
+    // where the user stopped, while it's not transcoded yet: the video starts from its beginning meanwhile
+    const [resumeTarget, setResumeTarget] = useState<number>();
+    const [resumeAnnounced, setResumeAnnounced] = useState(false);
     const pointerTypeRef = useRef("mouse");
     const tapRef = useRef<{time: number, timeout?: ReturnType<typeof setTimeout>}>({time: 0});
     const seekFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -116,6 +123,22 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
     const barDuration = Math.max(fullDuration, downloadDuration);
     const controlsVisible = showControls || showAudioMenu || showSubtitleMenu;
     const showNextEpisode = !!nextEpisodeAction && fullDuration > 0 && seekTime + min5 > fullDuration;
+
+    const resumeReady = resumeTarget !== undefined && downloadDuration >= resumeTarget + RESUME_MARGIN;
+    const showResume = resumeReady && !showNextEpisode;
+
+    useEffect(() => {
+        if (!resumeReady)
+            return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setResumeAnnounced(true);
+        const timeout = setTimeout(() => setResumeAnnounced(false), RESUME_ANNOUNCE_DELAY);
+        return () => clearTimeout(timeout);
+    }, [resumeReady]);
+
+    // the whole video is shorter than the position (another version of it): there is nowhere to go
+    if (resumeTarget !== undefined && streamEnded && downloadDuration > 0 && !resumeReady)
+        setResumeTarget(undefined);
 
     const {data: letterboxd} = useLetterboxd(media.type === "movies" ? user?.id : undefined);
     // the end credits of a movie
@@ -205,6 +228,8 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                 resumed.current = true;
                 if (startAt > 0 && startAt < available)
                     video.currentTime = startAt;
+                else if (startAt > 0)
+                    setResumeTarget(startAt);
             }
             // the duration is infinite while the stream is being transcoded
             if (Number.isFinite(duration) && isLiveRef.current) {
@@ -270,6 +295,8 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                     resumed.current = true;
                     if (startAt > 0 && startAt < data.details.totalduration)
                         video.currentTime = startAt;
+                    else if (startAt > 0)
+                        setResumeTarget(startAt);
                 }
                 if (!data.details.live && isLiveRef.current) {
                     isLiveRef.current = false;
@@ -398,6 +425,9 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
             setSeekTime(video.currentTime);
 
         watchedMinutes.track(video.currentTime);
+        // reached, with the button or by itself
+        if (resumeTarget !== undefined && video.currentTime >= resumeTarget)
+            setResumeTarget(undefined);
 
         if (setComplete.current || fullDuration <= 0)
             return;
@@ -416,7 +446,10 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                 updateVisitorProgress(streamId, pourcent).catch(() => {});
                 return;
             }
-            savePlayback(media.id, media.type, progress, pourcent, minutes, fullDuration, seasonNumber, episodeNumber).then((data) => {
+            // the position to resume isn't lost while the video plays before it
+            const saved = Math.max(progress, Math.floor(resumeTarget ?? 0));
+            const savedPourcent = Math.max(pourcent, Math.min(100, Math.ceil((saved / fullDuration) * 100)));
+            savePlayback(media.id, media.type, saved, savedPourcent, minutes, fullDuration, seasonNumber, episodeNumber).then((data) => {
                 setComplete.current ||= !!data.finished;
                 // already watched and only reopened: nothing changed
                 if (!data.complete || data.finished)
@@ -429,6 +462,15 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
         // the controls stay visible with the button to log the movie
         setShowControls(true);
         endedAction?.();
+    };
+
+    const goToResume = () => {
+        const video = videoRef.current;
+        if (!video || resumeTarget === undefined)
+            return;
+        video.currentTime = resumeTarget;
+        setResumeTarget(undefined);
+        video.play().then(() => {}).catch(() => {});
     };
 
     const logOnLetterboxd = () => {
@@ -689,6 +731,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                 <div className="shrink-0 whitespace-pre leading-tight" dangerouslySetInnerHTML={{ __html: currentText }}/>
             </div>
         </div>}
+        {showResume && <button onClick={goToResume} className={`absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black hover:bg-white-light transition-opacity duration-300 ${controlsVisible || resumeAnnounced ? "opacity-100" : "opacity-0 pointer-events-none"}`}>{tAction("goToPosition", {time: formatTime(resumeTarget)})}</button>}
         <div className={`absolute inset-0 flex items-end pointer-events-none transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "opacity-0"}`}>
             {showNextEpisode &&
                 <button onClick={nextEpisodeAction} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black hover:bg-white-light">{tAction("nextEpisode")}</button>}

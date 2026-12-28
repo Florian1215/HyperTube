@@ -33,6 +33,7 @@
     <string name="media_watch">Regarder</string>
     <string name="media_resume">Reprendre</string>
     <string name="media_next_episode">Épisode suivant</string>
+    <string name="player_go_to">Aller à %1$s</string>
     <string name="media_release">Sortie</string>
     <string name="media_directors">Réalisateurs</string>
     <string name="media_creators">Créateurs</string>

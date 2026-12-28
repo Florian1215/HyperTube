@@ -20,6 +20,7 @@ struct PlayerScreen: View {
             controls
                 .opacity(controlsVisible ? 1 : 0)
                 .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+            resumeButton
         }
         .ignoresSafeArea()
         .onContinuousHover { phase in
@@ -118,6 +119,29 @@ struct PlayerScreen: View {
         }
         .padding(.top, navigation.fullScreen ? 20 : 34)
         .padding(.horizontal, 20)
+    }
+
+    /// Where the user stopped, once it's transcoded: shown by itself for a moment, then with the controls
+    @ViewBuilder private var resumeButton: some View {
+        if let point = session.resumePoint, !session.nextVisible {
+            let visible = controlsVisible || session.resumeAnnounced
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    Button(action: session.goToResumePoint) {
+                        Label(L("player_go_to", formatTime(point)), systemImage: "arrow.uturn.forward")
+                    }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.extraLarge)
+                }
+            }
+            .padding(.bottom, 90)
+            .padding(.horizontal, 20)
+            .opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .animation(.easeInOut(duration: 0.25), value: visible)
+        }
     }
 
     private var subtitleMenu: some View {

@@ -104,6 +104,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val SEEK_STEP_MS = 15_000L
 private const val BAR_SEEK_STEP_MS = 60_000L
 private const val MIN_5 = 5 * 60
+// The seconds of video ready after the position to resume before going there is offered
+private const val RESUME_MARGIN = 5
+// How long the controls stay shown with the button to resume once it's ready
+private const val RESUME_ANNOUNCE_MS = 15_000L
 private const val SUBTITLE_PREFIX = "hypertube-sub-"
 private const val PREFS = "player"
 private const val SUBTITLE_LANG_KEY = "subtitleLang"
@@ -156,6 +160,8 @@ fun VideoPlayer(
     var controlsVisible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<PlayerMenu?>(null) }
+    // Where the user stopped, while it's not transcoded yet: the video starts from its beginning meanwhile
+    var resumeTarget by remember { mutableStateOf<Double?>(null) }
     // Total of the seeks in the same direction while the indicator is shown (+15s, +30s...)
     var seekFeedback by remember { mutableStateOf<Long?>(null) }
 
@@ -188,8 +194,17 @@ fun VideoPlayer(
             .setPreferredAudioLanguage(preferredAudio)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
-        player.setMediaItem(item, (startAt * 1000).toLong().coerceAtLeast(0))
+        player.setMediaItem(item, 0)
         player.prepare()
+        if (startAt > 0) {
+            // The length is known once the playlist is loaded: the position may not be transcoded yet
+            while (player.duration == C.TIME_UNSET)
+                delay(50)
+            if (startAt * 1000 < player.duration)
+                player.seekTo((startAt * 1000).toLong())
+            else
+                resumeTarget = startAt
+        }
         player.playWhenReady = true
     }
 
@@ -247,6 +262,11 @@ fun VideoPlayer(
                 fullDuration = player.duration / 1000.0
 
             watchedMinutes.track(position)
+            // Reached with the button or by itself, or the whole video is shorter (another version of it)
+            resumeTarget?.let { target ->
+                if (position >= target || (!player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET && available < target + RESUME_MARGIN))
+                    resumeTarget = null
+            }
 
             val seconds = floor(position)
             if (trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15) {
@@ -254,9 +274,11 @@ fun VideoPlayer(
                 // A few seconds after a move in the video are not a playback
                 if (minutes.isNotEmpty()) {
                     lastSent = seconds
-                    val pourcent = min(100.0, ceil(position / fullDuration * 100))
+                    // The position to resume isn't lost while the video plays before it
+                    val saved = max(seconds, floor(resumeTarget ?: 0.0))
+                    val pourcent = min(100.0, ceil(max(position, saved) / fullDuration * 100))
                     val duration = fullDuration
-                    launch { if (onProgress(seconds, pourcent, minutes, duration)) finished = true }
+                    launch { if (onProgress(saved, pourcent, minutes, duration)) finished = true }
                 }
             }
             delay(500)
@@ -269,7 +291,26 @@ fun VideoPlayer(
             onNextShown()
     }
 
+    val resumePoint = resumeTarget?.takeIf { available >= it + RESUME_MARGIN && !showNext }
+
     /* ---------------------------------------------- CONTROLS ------------------------------------------------ */
+    var resumeAnnounced by remember { mutableStateOf(false) }
+    LaunchedEffect(resumePoint != null) {
+        resumeAnnounced = resumePoint != null
+        if (resumePoint != null) {
+            controlsVisible = true
+            delay(RESUME_ANNOUNCE_MS)
+            resumeAnnounced = false
+        }
+    }
+
+    fun goToResume(target: Double) {
+        player.seekTo((target * 1000).toLong())
+        player.play()
+        resumeTarget = null
+        controlsVisible = false
+    }
+
     fun togglePlay() {
         if (player.isPlaying) player.pause() else player.play()
         controlsVisible = true
@@ -290,8 +331,8 @@ fun VideoPlayer(
             seekFeedback = null
         }
     }
-    LaunchedEffect(controlsVisible, interaction, isPlaying, menu) {
-        if (controlsVisible && isPlaying && menu == null) {
+    LaunchedEffect(controlsVisible, interaction, isPlaying, menu, resumeAnnounced) {
+        if (controlsVisible && isPlaying && menu == null && !resumeAnnounced) {
             delay(4000)
             controlsVisible = false
         }
@@ -434,6 +475,10 @@ fun VideoPlayer(
                 }
                 if (showNext)
                     HtButton(stringResource(R.string.media_next_episode), onClick = onNext, icon = HtIcons.Next, modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 48.dp, vertical = 32.dp))
+
+                resumePoint?.let { point ->
+                    HtButton(stringResource(R.string.player_go_to, formatTime(point.toLong())), onClick = { goToResume(point) }, icon = HtIcons.Next, modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 48.dp, vertical = 32.dp))
+                }
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SeekBar(
