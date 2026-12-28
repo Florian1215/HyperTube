@@ -19,6 +19,8 @@ import FollowButton from "@/components/FollowButton";
 import PageMeta from "@/components/PageMeta";
 import {UserContextMenu} from "@/components/UserRightClick";
 import useModal from "@/contexts/ModalContext";
+import {LetterboxdIcon, UpRightArrowIcon} from "@/components/Icons";
+import {getLetterboxdProfileUrl, useLetterboxd} from "@/services/letterboxd.service";
 
 const PAGE_CLASSNAME = `flex flex-col gap-6 sm:gap-12 xl:gap-16 ${PAGE_PX} mt-8 sm:mt-12`;
 
@@ -77,6 +79,7 @@ export default function Page() {
                                 {tProfile(list, {count: (list === "following" ? user.following_count : user.followers_count) ?? 0})}
                             </button>)}
                     </div>
+                    {authUser?.id === user.id && <LetterboxdLink userId={user.id}/>}
                 </div>
             </div></UserContextMenu>
             <FollowButton user={user} className="w-32"/>
@@ -85,6 +88,21 @@ export default function Page() {
         <ActiveTab user={user}/>
         <div />
     </div>);
+}
+
+/** The Letterboxd account of the user, only on their own profile. Nothing when it isn't connected. */
+function LetterboxdLink({userId}: {userId: number}) {
+    const {data: account} = useLetterboxd(userId);
+
+    if (!account?.username)
+        return null;
+    // the arrow is out of the layout: nothing moves when it appears
+    return (<a className="group relative mt-1 flex items-center gap-1.5 text-sm font-light hover:text-accent animate-fade-in" title="Letterboxd"
+               href={getLetterboxdProfileUrl(account.username)} target="_blank" rel="noopener noreferrer">
+        <LetterboxdIcon className="h-2.5 w-auto shrink-0"/>
+        {account.username}
+        <span className="absolute left-full inset-y-0 ml-1 flex items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><UpRightArrowIcon size={8} color="current"/></span>
+    </a>);
 }
 
 /** Same layout as the loaded profile: picture, username, member since, follows, follow button, tabs and the media grid. */
