@@ -9,7 +9,8 @@ import {iSort, MEDIA_TYPES, tMedia} from "@/types/utils";
 import {GAP} from "@/utils/spacing";
 import LibraryDate from "@/app/users/[id]/LibraryDate";
 import MediasList from "@/app/search/MediasList";
-import {FilterIcon, HeartIcon, StarIcon} from "@/components/Icons";
+import {FilterIcon, HeartIcon} from "@/components/Icons";
+import Stars, {getStarsText} from "@/components/Stars";
 import LoadingText from "@/components/LoadingText";
 import CloseButton from "@/components/ui/Button/CloseButton";
 import IconButton from "@/components/ui/Button/IconButton";
@@ -122,11 +123,11 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
             </FilterSelect>
             <FilterSelect label={tLibrary("rating")} value={filters.rating} onChange={(value) => setFilter("rating", value)} active={!!filters.rating}>
                 <option value="">{tLibrary("anyRating")}</option>
-                {RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("minRating", {rating: String(Number(rating) / 2)})}</option>)}
+                {RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("minRating", {rating: getStarsText(Number(rating) / 2)})}</option>)}
             </FilterSelect>
             {hasUserRating && <FilterSelect label={tLibrary("yourRating")} value={filters.user_rating} onChange={(value) => setFilter("user_rating", value)} active={!!filters.user_rating}>
                 <option value="">{tLibrary("anyUserRating")}</option>
-                {USER_RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("ratedStars", {rating})}</option>)}
+                {USER_RATINGS.map((rating) => <option key={rating} value={rating}>{getStarsText(Number(rating))}</option>)}
                 <option value="none">{tLibrary("notRated")}</option>
             </FilterSelect>}
             <FilterSelect label={tLibrary("language")} value={filters.language} onChange={(value) => setFilter("language", value)} active={!!filters.language}>
@@ -170,8 +171,8 @@ function GivenRating({media}: {media: iLibraryMedia}) {
         return null;
     // the hearts are aligned in the column, even without a rating
     return (<div><div className="flex items-center gap-2">
-        <div title={media.user_rating === null ? undefined : t("yourRating")} className="flex items-center gap-1.5 lg:min-w-13 max-lg:empty:hidden">
-            {media.user_rating !== null && <><p className="font-medium tracking-widest">{media.user_rating.toFixed(1)}</p><StarIcon color="accent"/></>}
+        <div className="lg:min-w-19.5 max-lg:empty:hidden">
+            {media.user_rating !== null && <Stars rating={media.user_rating}/>}
         </div>
         {media.liked && <span title={t("liked")}><HeartIcon color="red" filled={true}/></span>}
     </div></div>);

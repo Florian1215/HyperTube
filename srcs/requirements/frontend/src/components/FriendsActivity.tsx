@@ -12,16 +12,20 @@ import HoverEffect from "@/components/ui/HoverEffect";
 import ProfilePicture from "@/components/ProfilePicture";
 import {UserContextMenu} from "@/components/UserRightClick";
 import EpisodeLabel from "@/components/EpisodeLabel";
+import Stars, {useRatingLabel} from "@/components/Stars";
 import {TitleMedia} from "@/components/Title";
 import {iMediaActivity} from "@/types/media";
-import {CommentIcon, EyeIcon, HeartIcon, RewatchIcon, StarIcon} from "@/components/Icons";
+import {CommentIcon, EyeIcon, HeartIcon, RewatchIcon} from "@/components/Icons";
 import {useMediaRightClick} from "@/components/MediaRightClick";
 
 export function FriendsActivityList({activities}: {activities?: iMediaActivity[]}) {
-    return (<div className="divide-gray divide-y lg:grid lg:grid-cols-[auto_auto_auto_1fr]">
+    return (<div className="divide-gray divide-y lg:grid lg:grid-cols-[auto_auto_1fr_repeat(5,auto)]">
         {activities?.map((activity, index) => <FriendActivityRow key={index} activity={activity}/>)}
     </div>);
 }
+
+/** The columns of the opinion: they keep their place when they are empty, except on mobile. */
+const OPINION_CLASS = "flex items-center shrink-0 max-sm:empty:hidden";
 
 function FriendActivityRow({activity}: {activity: iMediaActivity}) {
     const tMedia = useTranslations("media");
@@ -46,21 +50,23 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
                 </div>}
             </Link>
             <div className="flex items-center gap-3 min-w-0 lg:contents">
-                <UserContextMenu user={activity.user}><Link href={`/users/${activity.user.id}`} className="flex items-center gap-2 min-w-0 lg:ml-4">
+                <UserContextMenu user={activity.user}><Link href={`/users/${activity.user.id}`} className="flex items-center gap-2 max-sm:shrink-0 min-w-0 lg:ml-4">
                     <ProfilePicture size={3} user={activity.user}/>
                     <span className="hidden sm:block font-semibold truncate">{activity.user.username}</span>
                 </Link></UserContextMenu>
-                <div className="flex items-center justify-end gap-2 sm:gap-4 ml-auto shrink-0">
-                    {!!activity.stars && <span title={tMedia("rated", {rating: activity.stars})} className="flex items-center gap-1 text-sm font-medium">
-                        {activity.stars}<StarIcon size={14} color="accent"/>
-                    </span>}
-                    {activity.has_like && <span title={tMedia("liked")} className="flex items-center"><HeartIcon size={14} color="red" filled={true}/></span>}
-                    {activity.has_comment && <span title={tMedia("commented")} className="flex items-center"><CommentIcon size={14}/></span>}
-                    {activity.rewatch && <span title={tMedia("rewatch")} className="flex items-center gap-1 text-sm">
+                {/* each information has its own column, even when it's empty: the stars are aligned from one row to the other.
+                    On mobile, they start after the picture, with the date under them */}
+                <div className="flex max-sm:flex-wrap items-center gap-x-2 gap-y-1 sm:gap-3 sm:ml-auto sm:shrink-0 lg:contents">
+                    <span className={`sm:w-19.5 ${OPINION_CLASS}`}>{!!activity.stars && <Stars rating={activity.stars}/>}</span>
+                    <span className={`sm:w-3.5 ${OPINION_CLASS}`}>{activity.has_like && <span title={tMedia("liked")}><HeartIcon size={14} color="red" filled={true}/></span>}</span>
+                    <span className={`sm:w-3.5 ${OPINION_CLASS}`}>{activity.has_comment && <span title={tMedia("commented")}><CommentIcon size={14}/></span>}</span>
+                    <span className={`sm:min-w-4.5 ${OPINION_CLASS}`}>{activity.rewatch && <span title={tMedia("rewatch")} className="flex items-center gap-1 text-sm">
                         <RewatchIcon/>
-                        <span className="hidden sm:inline">{tMedia("rewatch")}</span>
-                    </span>}
-                    {activity.watched_at && <SmallText>{new Date(activity.watched_at).toLocaleDateString(locale, {day: "numeric", month: "long", year: "numeric"})}</SmallText>}
+                        <span className="hidden lg:inline">{tMedia("rewatch")}</span>
+                    </span>}</span>
+                    <span className="flex max-sm:basis-full sm:w-32 lg:w-auto sm:justify-end whitespace-nowrap">
+                        {activity.watched_at && <SmallText>{new Date(activity.watched_at).toLocaleDateString(locale, {day: "numeric", month: "long", year: "numeric"})}</SmallText>}
+                    </span>
                 </div>
             </div>
         </div>
@@ -129,6 +135,8 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
     const hiddenUsers = users.length - MAX_AVATARS;
     const raters = users.filter((activity) => activity.stars);
     const averageStars = raters.reduce((sum, activity) => sum + activity.stars!, 0) / raters.length;
+    const getRatingLabel = useRatingLabel();
+    const ratersLabel = raters.map((activity) => `${activity.user.username} · ${getRatingLabel(activity.stars!)}`).join("\n");
     const likers = users.filter((activity) => activity.has_like).map((activity) => activity.user.username);
     const commenters = users.filter((activity) => activity.has_comment).map((activity) => activity.user.username);
 
@@ -192,9 +200,9 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
                                                className="absolute -top-px -left-px z-10 flex items-center gap-1 px-2 py-1 border-dblack border-b border-r rounded-b-media rounded-tr-media bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200">
                         {media.rewatch ? <RewatchIcon size={11} color="black"/> : <EyeIcon size={13} color="black"/>}
                         {formatRelativeDate(media.watched_at, locale)}
-                        {/* the average when several friends rated it, the rating of each one is in the title */}
-                        {raters.length > 0 && <span title={raters.map((activity) => `${activity.user.username} · ${tMedia("rated", {rating: activity.stars!})}`).join(", ")} className="flex items-center gap-0.5 ml-1">
-                            {Number(averageStars.toFixed(1))}<StarIcon size={12} color="black"/>
+                        {/* the average when several friends rated it, the exact one and the rating of each friend are in the title */}
+                        {raters.length > 0 && <span className="ml-1">
+                            <Stars rating={averageStars} size={12} color="black" title={raters.length > 1 ? `${getRatingLabel(averageStars)}\n${ratersLabel}` : ratersLabel}/>
                         </span>}
                         {likers.length > 0 && <span title={`${tMedia("liked")} · ${likers.join(", ")}`} className="flex items-center ml-1">
                             <HeartIcon size={13} color="red" filled={true}/>

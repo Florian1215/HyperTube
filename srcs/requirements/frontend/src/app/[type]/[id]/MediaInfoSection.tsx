@@ -15,6 +15,7 @@ import ProfilePicture from "@/components/ProfilePicture";
 import OpinionBadges from "@/components/OpinionBadges";
 import UserRating from "@/components/UserRating";
 import Rating from "@/components/Rating";
+import {useRatingLabel} from "@/components/Stars";
 import {openMenuOnTouch, useMediaRightClick} from "@/components/MediaRightClick";
 
 const MAX_WATCHED_BY = 10;
@@ -22,6 +23,7 @@ const MAX_WATCHED_BY = 10;
 export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDetails | iSerieDetails, watchedBy: iWatchedBy[]}) {
     const t = useTranslations("media");
     const tSerie = useTranslations("serie");
+    const getRatingLabel = useRatingLabel();
     const {openModal} = useModal();
     const formattedReleaseDate = useFormatDate(media?.release_date);
     const {onContextMenu, menu} = useMediaRightClick(media);
@@ -61,13 +63,13 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
             </InfoMedia>
         }
         {media.rating > 0 && <InfoMedia name={t("rating")}>
-            <Rating media={media} after={true}/>
+            <Rating media={media} size={18}/>
         </InfoMedia>}
         {
             watchedBy.length > 0 &&
             <InfoMedia name={t("watchedBy")} onClick={openWatchedBy}>
                 <div className="flex flex-wrap items-center gap-1.5">
-                    {watchedBy.slice(0, MAX_WATCHED_BY).map((user) => (<Link key={user.id} href={`/users/${user.id}`} title={user.username + (user.stars ? ` · ${t("rated", {rating: user.stars})}` : "")} className="flex isolate">
+                    {watchedBy.slice(0, MAX_WATCHED_BY).map((user) => (<Link key={user.id} href={`/users/${user.id}`} title={user.username + (user.stars ? ` · ${getRatingLabel(user.stars)}` : "")} className="flex isolate">
                         {Array.from({length: Math.min(Math.max(user.watch_count, 1), 15)}, (_, i) => (<div key={i} className={`relative ${i > 0 ? "-ml-6.5" : ""}`} style={{zIndex: 5 - i}}>
                             <ProfilePicture size={3} user={user}/>
                             {i === 0 && <OpinionBadges user={user}/>}
