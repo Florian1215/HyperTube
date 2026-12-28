@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 from config.exceptions import InsufficientStorage, external_service
 from medias.models import Media
 from torrents.models import DownloadMedia, Torrent
-from torrents.tasks import TorrentFileError, download_and_transcode
+from torrents.tasks import TorrentFileError, download_and_transcode, replace_unavailable_torrent
 from users.models import User, UserHistory
 
 LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
@@ -119,6 +119,104 @@ class WatchedPourcentTests(TestCase):
         UserHistory.objects.create(user=self.user, media=media, episode=episodes[1], pourcent=60)
         self.assertEqual(self.watch('t1/s2e1', 15), 204)
         self.assertEqual(self.get_pourcents(), {'t0/s2e1': 0, 't0/s2e2': 60, 't1/s2e1': 15})
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'launch'}, 'local': LOCAL})
+class LaunchTests(TestCase):
+    def setUp(self):
+        caches['default'].clear()
+        create_torrents(2)
+        self.admin = User.objects.create_superuser('admin', password='x')
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        for setting in (override_settings(STREAM_DIR=self.directory), patch('torrents.tasks.STREAM_DIR', self.directory),
+                        patch('torrents.views.settings.STREAM_DIR', self.directory),
+                        patch('torrents.tasks.download_and_transcode.delay'), patch('torrents.tasks.ensure_disk_space')):
+            setting.__enter__()
+            self.addCleanup(setting.__exit__, None, None, None)
+        self.client.post('/api/v1/torrents/t0/')
+
+    def get_launch(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        return {d['id']: d['launch'] for d in client.get('/api/v1/admin-panel/downloads/').data['results']}['t0']
+
+    def wait(self, seconds_ago=0):
+        self.assertEqual(self.client.get('/api/v1/torrents/t0/').status_code, 200)
+        if seconds_ago:
+            DownloadMedia.objects.filter(id='t0').update(waited_at=timezone.now() - timedelta(seconds=seconds_ago))
+
+    def load(self, filename):
+        (self.directory / 't0').mkdir(exist_ok=True)
+        for name in ('stream.m3u8', 'track_0.m3u8'):
+            (self.directory / 't0' / name).write_text('#EXTM3U')
+        response = self.client.get(f'/api/v1/stream/t0/{filename}')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b''.join(response.streaming_content), b'#EXTM3U')
+
+    def test_downloaded_in_advance(self):
+        self.assertIsNone(self.get_launch())
+
+    def test_launched(self):
+        self.wait()
+        self.assertEqual(self.get_launch(), 'waiting')
+        self.load('stream.m3u8')
+        self.assertEqual(self.get_launch(), 'launched')
+        # leaving after the launch changes nothing
+        self.wait(3600)
+        self.assertEqual(self.get_launch(), 'launched')
+
+    def test_left_before_the_launch(self):
+        self.wait(3600)
+        self.assertEqual(self.get_launch(), 'left')
+        # the preview of the subtitles by an admin is not a launch
+        self.load('stream.m3u8?preview=1')
+        self.load('track_0.m3u8')
+        self.assertEqual(self.get_launch(), 'left')
+        # back on the page
+        self.wait()
+        self.assertEqual(self.get_launch(), 'waiting')
+
+    def test_left_before_the_torrent_is_replaced(self):
+        self.wait(3600)
+        old = Torrent.objects.get(id='t0')
+        with patch('torrents.tasks.find_replacement', return_value=Torrent.objects.get(id='t1')), patch('torrents.tasks.drop_unavailable_torrent'):
+            replace_unavailable_torrent(old, 't0', self.directory, 'en', None, None, 0)
+        self.assertEqual(DownloadMedia.objects.get(id='t1').launch, 'left')
+
+    def test_time_waited(self):
+        def left_after():
+            return DownloadMedia.objects.get(id='t0').left_after
+
+        now = timezone.now()
+        DownloadMedia.objects.filter(id='t0').update(asked_at=now - timedelta(seconds=3684))
+        self.wait()
+        self.assertIsNone(left_after())
+        self.wait(3600)
+        self.assertEqual(left_after(), 84)
+        # downloaded in advance by someone else since: the wait of who left is kept
+        self.client.post('/api/v1/torrents/t0/')
+        self.assertEqual(left_after(), 84)
+        # a new click starts from zero
+        self.wait()
+        waiting_since = DownloadMedia.objects.get(id='t0').waiting_since
+        self.assertLess(timezone.now() - waiting_since, timedelta(seconds=30))
+        self.load('stream.m3u8')
+        self.wait(3600)
+        self.assertIsNone(left_after())
+
+    def test_error(self):
+        self.wait(3600)
+        DownloadMedia.objects.filter(id='t0').update(status='error')
+        self.assertEqual(self.get_launch(), 'left')
+        # still there when it failed: they were told, they didn't leave
+        self.wait()
+        self.assertIsNone(self.get_launch())
+        # started again
+        DownloadMedia.objects.filter(id='t0').update(waited_at=timezone.now(), launched_at=timezone.now())
+        self.assertEqual(self.client.post('/api/v1/torrents/t0/').status_code, 201)
+        self.assertIsNone(self.get_launch())
 
 
 @override_settings(NTFY_TOPIC='topic', C411_API_KEY=KEY, CACHES={'default': {**LOCAL, 'LOCATION': 'errors'}, 'local': LOCAL})

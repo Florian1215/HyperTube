@@ -1429,6 +1429,9 @@ every player has the same ones. `?raw` on a `.vtt` gives it without its delay. F
 
 - `GET /admin-panel/downloads/?imported=1`: only the downloads of the .torrent files given to the requests (`is_imported` in the whole list)
 - `watched_pourcent` in this list: % watched by the user who started the download, or by the last visitor without an account when it was one
+- `launch` in this list: `launched` once a player loaded the video, `waiting` while one waits for it to be ready, `left` when it stopped asking
+  (for 90 seconds) before, `null` when nobody waited for it (next episode downloaded in advance, import, failure shown to the user)
+- `left_after` in this list: for `left`, the seconds between the click on Watch and the departure, else `null`
 - `GET /admin-panel/downloads/{id}/imdb/`: `{"imdb_id"}` of a movie, to search its subtitles on OpenSubtitles
 - `GET /admin-panel/downloads/{id}/subtitles/`: `[{"file", "language", "title", "forced", "is_added", "offset"}]`, also returned by the next ones
 - `POST /admin-panel/downloads/{id}/subtitles/`: adds a `file` (.srt or .vtt, 5 MB maximum) in a `language` (`fr`)

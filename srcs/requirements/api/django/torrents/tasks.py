@@ -261,7 +261,7 @@ def start_download(torrent, lang, user=None, episode_number=None, season_number=
     if not start:
         start = DownloadMedia.objects.filter(id=stream_id, status='error').update(
             status='downloading', language=lang, error=None, requested_by=user, job=job, progress=0, visitor_pourcent=0,
-            active_at=timezone.now()) == 1
+            active_at=timezone.now(), waited_at=None, waiting_since=None, launched_at=None) == 1
     if not start:
         return download, False
     try:
@@ -292,6 +292,10 @@ def replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_
     try:
         download, _ = start_download(replacement, lang, old.requested_by if old else None,
                                      episode_number, season_number, replacements + 1)
+        if old is not None:
+            # who left before the replacement never asks for the new download
+            DownloadMedia.objects.filter(id=download.id, waited_at__isnull=True).update(
+                asked_at=old.asked_at, waiting_since=old.waiting_since, waited_at=old.waited_at)
     except APIException as exc:
         # not enough disk space: shown like any download error
         raise DownloadError(str(exc)) from exc

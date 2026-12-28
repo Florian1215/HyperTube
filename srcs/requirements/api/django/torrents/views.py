@@ -2,6 +2,7 @@ import json
 import re
 
 import requests
+from django.db.models.functions import Coalesce
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils.http import content_disposition_header
 from django.utils import timezone
@@ -16,7 +17,7 @@ from config.exceptions import external_service
 from config.limits import Limit, get_visitor
 from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
-from torrents.native_hls import get_native_file
+from torrents.native_hls import MASTER_PLAYLIST, NATIVE_PLAYLIST, get_native_file
 from torrents.pack_seasons import recall_season
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
@@ -99,9 +100,14 @@ class TorrentsApiView(APIView):
         download = DownloadMedia.objects.filter(id=stream_id).first()
         if download is None:
             return self.get_response(torrent, stream_id, 'not-downloaded', status.HTTP_200_OK)
+        # only asked by the players waiting for the video: an episode downloaded in advance is started without following it
+        now = timezone.now()
+        DownloadMedia.objects.filter(id=stream_id).update(
+            waited_at=None if download.status == 'error' else now, waiting_since=Coalesce('asked_at', now))
         return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error, download.progress)
 
     def post(self, request, *args, **kwargs):
+        asked_at = timezone.now()
         expire_inactive_downloads()
         torrent, season_number, episode_number = self.get_target(request.data)
         lang = get_download_language(request.user, torrent.media)
@@ -120,6 +126,7 @@ class TorrentsApiView(APIView):
             # nothing was started: not enough disk space, or someone else just did
             if slot is not None and not started:
                 ANONYMOUS_DOWNLOADS.release(slot)
+        DownloadMedia.objects.filter(id=download.id).update(asked_at=asked_at)
         if not started:
             return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error, download.progress)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)
@@ -192,7 +199,11 @@ class TorrentHLSApiView(APIView):
             raise Http404()
         if file_path.suffix.lower() == '.m3u8':
             stream_id = file_path.parent.relative_to(settings.STREAM_DIR).as_posix()
-            DownloadMedia.objects.filter(id=stream_id).update(last_watched_at=timezone.now())
+            now = timezone.now()
+            DownloadMedia.objects.filter(id=stream_id).update(last_watched_at=now)
+            # the first playlist a player loads. The preview of the subtitles, for the admins, isn't someone watching the video
+            if file_path.name in (MASTER_PLAYLIST, NATIVE_PLAYLIST) and 'preview' not in request.query_params:
+                DownloadMedia.objects.filter(id=stream_id, launched_at__isnull=True).update(launched_at=now)
         content_types = {
             '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t',
             '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json',

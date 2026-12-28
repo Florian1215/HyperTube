@@ -30,6 +30,10 @@ export interface iAdminDownload {
     is_imported: boolean
     /** by the user who started it, or by the last visitor without an account when it was one */
     watched_pourcent: number
+    /** who clicked on Watch saw the video start, still waits for it, or left before; null when nobody waited for it */
+    launch: "launched" | "waiting" | "left" | null
+    /** in seconds, between the click on Watch and the departure of who left before the launch */
+    left_after: number | null
 }
 
 /** A subtitle of a download; `offset` is in seconds, later when it's positive. */

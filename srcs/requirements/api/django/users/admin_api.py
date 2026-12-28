@@ -82,11 +82,12 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     # annotated: reading the .torrent of every row would be slow
     is_imported = serializers.BooleanField()
     watched_pourcent = serializers.SerializerMethodField()
+    left_after = serializers.IntegerField()
 
     class Meta:
         model = DownloadMedia
         fields = ['id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
-                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent']
+                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'launch', 'left_after']
 
     def get_watched_pourcent(self, obj):
         return self.context['watched'][obj.id]

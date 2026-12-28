@@ -132,7 +132,7 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
     return (<ModalLayout title={[download.media.title, episode].filter(Boolean).join(" ")} onCloseAction={closeAction} addMaxWTitle={false} titleClassName="min-w-0 break-words">
         <div className="grid gap-6 lg:grid-cols-[3fr_2fr] w-full sm:w-[min(70rem,85vw)] max-h-[75dvh] overflow-y-auto">
             {playable ?
-                <SubtitlePreview src={getStreamUrl(download.id, "stream.m3u8")} subs={loaded && loaded.file === file ? loaded.subs : NO_SUBS} offset={offset}
+                <SubtitlePreview src={`${getStreamUrl(download.id, "stream.m3u8")}?preview=1`} subs={loaded && loaded.file === file ? loaded.subs : NO_SUBS} offset={offset}
                                  moveSubtitleAction={selected && moveSubtitle}/> :
                 <div className="flex items-center justify-center w-full aspect-video p-6 text-center bg-black text-white rounded-media">
                     {t(download.status === "error" ? "importFailed" : "waitingVideo")}

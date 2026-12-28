@@ -473,6 +473,12 @@
       "completed": "Fertig",
       "error": "Fehler"
     },
+    "launch": {
+      "launched": "Alles in Ordnung: Das Video wurde gestartet",
+      "waiting": "Wartet auf den Start des Videos",
+      "left": "Vor dem Start des Videos verlassen",
+      "leftAfter": "Vor dem Start verlassen, nach {duration}"
+    },
     "watchedPourcent": "Zu {pourcent} % angesehen",
     "deleteDownload": "Download löschen",
     "deleteAll": "Alle löschen",

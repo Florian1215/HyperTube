@@ -1,5 +1,6 @@
 import re
 import shutil
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
@@ -13,6 +14,11 @@ from medias.models import Media
 
 # the episode of a pack, at the end of the id of its stream (Torrent.get_stream_id)
 STREAM_EPISODE_RE = re.compile(r'/(?:s(\d+))?e(\d+)$')
+
+
+# without a request of the player in this time, who waited for the video left. They are sent every 2 seconds,
+# but only once a minute by a browser whose tab is in the background
+WAITING_TIMEOUT = timedelta(seconds=90)
 
 
 class FileDeletionError(Exception):
@@ -106,9 +112,34 @@ class DownloadMedia(models.Model):
     last_watched_at = models.DateTimeField(default=timezone.now)
     # % watched by the last visitor without an account, when it was started by one: they have no UserHistory
     visitor_pourcent = models.IntegerField(default=0)
+    # the last time the download was asked: a click on Watch, or an episode downloaded in advance
+    asked_at = models.DateTimeField(null=True, blank=True)
+    # the click on Watch of who waits for the video, or waited for it last
+    waiting_since = models.DateTimeField(null=True, blank=True)
+    # the last time a player waiting for the video asked if it's ready, None once it was told that the download failed
+    waited_at = models.DateTimeField(null=True, blank=True)
+    # the first time a player loaded the video
+    launched_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.torrent.title
+
+    @property
+    def launch(self):
+        """What became of who clicked on Watch: the video was 'launched', they are still 'waiting' for it, or they 'left' before.
+        None when nobody waited for it: the next episode downloaded in advance, an import, a failure they were told about."""
+        if self.launched_at is not None:
+            return 'launched'
+        if self.waited_at is None:
+            return None
+        return 'waiting' if timezone.now() - self.waited_at < WAITING_TIMEOUT else 'left'
+
+    @property
+    def left_after(self):
+        """The seconds between the click on Watch and the departure, None for who didn't leave before the launch."""
+        if self.launch != 'left' or self.waiting_since is None:
+            return None
+        return max(0, round((self.waited_at - self.waiting_since).total_seconds()))
 
     def get_episode_numbers(self):
         """The (season, episode) of the stream, (None, None) for a movie."""

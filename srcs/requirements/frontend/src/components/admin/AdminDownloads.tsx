@@ -7,6 +7,7 @@ import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
 import {iAdminDownload} from "@/types/admin";
+import formatDuration from "@/utils/formatDuration";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
@@ -97,6 +98,8 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         });
         setDeleting(false);
     };
+    // its last view is the date of its creation until a player loads it: the only sign for the ones nobody waited for
+    const neverLaunched = download.launch ? download.launch !== "launched" : Date.parse(download.last_watched_at) - Date.parse(download.created_at) < 1000;
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = `/${media.type}/${media.id}` + (download.episode_number !== null ? `?season=${download.season_number}&episode=${download.episode_number}` : "");
 
@@ -113,11 +116,14 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         <AdminCell><UserCell user={download.requested_by}/></AdminCell>
         <AdminCell className="whitespace-nowrap">
             <p>{formatMonthDate(download.created_at, locale, true)}</p>
-            <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(download.last_watched_at, locale, true)})}</p>
+            {!neverLaunched && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(download.last_watched_at, locale, true)})}</p>}
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
             <DownloadStatus download={download}/>
+            {download.launch && <p className={`text-xs mt-1 whitespace-normal ${download.launch === "left" ? "text-red" : "text-gray"}`}>
+                {download.launch === "left" && download.left_after !== null ? t("launch.leftAfter", {duration: formatDuration(download.left_after)}) : t(`launch.${download.launch}`)}
+            </p>}
         </AdminCell>
         <AdminCell className="w-0 text-right pr-6">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>
