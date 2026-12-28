@@ -9,6 +9,7 @@ from medias.models import Media, Cast, Crew
 from medias.next_episode import get_next_episode
 from medias.progress import count_watched_serie_episodes, get_views, get_watched_by, MediaProgressMixin, MediaWatchlistMixin, \
     is_to_log_on_letterboxd, remove_watched_from_watchlist
+from medias.watched_minutes import is_entirely_watched
 from users.models import LETTERBOXD_OPINIONS, UserHistory, UserRating
 from users.serializers import UserSerializer
 
@@ -251,10 +252,15 @@ class MediaProgressSerializer(serializers.ModelSerializer):
     season_number = serializers.IntegerField(min_value=0, required=False)
     episode_number = serializers.IntegerField(min_value=0, required=False)
     rewatch = serializers.BooleanField(required=False)
+    # sent by the players: every minute played since they were opened, and the length of the video in seconds
+    watched_minutes = serializers.ListField(child=serializers.IntegerField(min_value=0, max_value=1439), max_length=1440, required=False, write_only=True)
+    duration = serializers.IntegerField(min_value=1, required=False, write_only=True)
 
     class Meta:
         model = UserHistory
         fields = [
+            'watched_minutes',
+            'duration',
             'progress',
             'complete',
             'pourcent',
@@ -268,8 +274,20 @@ class MediaProgressSerializer(serializers.ModelSerializer):
             'episode_number'
         ]
 
+    def validate(self, attrs):
+        if ('watched_minutes' in attrs) != ('duration' in attrs):
+            raise serializers.ValidationError('watched_minutes and duration go together.')
+        return attrs
+
     def update(self, instance, validated_data):
         rewatch = validated_data.pop('rewatch', False)
+        duration = validated_data.pop('duration', None)
+        if duration is not None:
+            minutes = sorted({*instance.watched_minutes, *validated_data['watched_minutes']})
+            validated_data['watched_minutes'] = minutes
+            # the player says what was played, not whether it's enough
+            validated_data['complete'] = is_entirely_watched(minutes, duration, instance.episode_id is not None)
+            validated_data['pourcent'] = min(99, validated_data.get('pourcent', instance.pourcent))
         if validated_data.get('complete'):
             validated_data['pourcent'] = 100
             if 'watched_at' not in validated_data:

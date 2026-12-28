@@ -284,6 +284,8 @@ data class Progress(
     val complete: Boolean = false,
     val pourcent: Double = 0.0,
     @SerialName("watched_at") val watchedAt: String? = null,
+    // This save finished the view
+    val finished: Boolean = false,
 )
 
 @Serializable

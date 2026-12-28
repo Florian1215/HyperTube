@@ -1017,11 +1017,9 @@ function MediaScreen(el, type, id, options) {
             title: media.title,
             subtitle: series ? t('serie_season_episode', target.season, target.episode) + (episode && episode.name ? ' · ' + episode.name : '') : null,
             language: me ? me.preferred_language === 'vf' ? 'fr' : media.original_language : null,
-            completeBefore: series ? 180 : 900,
             hasNext: !!following(),
-            onProgress: me ? (progress, pourcent, complete) => {
-                orNull(api(base + 'progress/', 'PATCH', Object.assign({progress, pourcent, complete}, place(target))));
-            } : null,
+            onProgress: me ? (progress, pourcent, minutes, length) => orNull(api(base + 'progress/', 'PATCH',
+                Object.assign({progress, pourcent, watched_minutes: minutes, duration: length}, place(target)))) : null,
             onNextShown: preload,
             onNext: () => select(following(), true),
             onEnded: () => following() ? select(following(), true) : closePlayer(),
@@ -1325,7 +1323,11 @@ function Player(options) {
     let hideTimer;
     let ticker;
     let lastSent = 0;
-    let completeSent = false;
+    let finished = false;
+    // The minutes really played: the API decides with them whether the video is watched
+    let tracked = null;
+    const secondsPlayed = {};
+    const minutesPlayed = {};
     let nextShown = false;
     let retries = 0;
     let audio = [];
@@ -1559,16 +1561,30 @@ function Player(options) {
 
     /* ----------------------------------------------- PROGRESS ----------------------------------------------- */
     function report() {
-        const seconds = Math.floor(position);
-        if (!options.onProgress || completeSent || !ready || !duration)
-            return;
-        if (position + options.completeBefore > duration) {
-            completeSent = true;
-            options.onProgress(seconds, 100, true);
-        } else if (seconds > 300 && Math.abs(seconds - lastSent) >= 15) {
-            lastSent = seconds;
-            options.onProgress(seconds, Math.min(100, Math.ceil(position / duration * 100)), false);
+        // More than 3 seconds between two ticks is a move in the video
+        const step = tracked === null ? 0 : position - tracked;
+        if (step > 0 && step <= 3) {
+            for (let second = Math.floor(tracked); second < Math.floor(position); second++) {
+                if (secondsPlayed[second])
+                    continue;
+                secondsPlayed[second] = true;
+                const minute = Math.floor(second / 60);
+                minutesPlayed[minute] = (minutesPlayed[minute] || 0) + 1;
+            }
         }
+        tracked = position;
+
+        const seconds = Math.floor(position);
+        if (!options.onProgress || finished || !ready || !(duration > 0) || seconds <= 300 || Math.abs(seconds - lastSent) < 15)
+            return;
+        const minutes = Object.keys(minutesPlayed).filter((minute) => minutesPlayed[minute] >= 30).map(Number);
+        // A few seconds after a move in the video are not a playback
+        if (!minutes.length)
+            return;
+        lastSent = seconds;
+        options.onProgress(seconds, Math.min(100, Math.ceil(position / duration * 100)), minutes, Math.round(duration)).then((saved) => {
+            finished = finished || !!(saved && saved.finished);
+        });
     }
 
     function tick() {

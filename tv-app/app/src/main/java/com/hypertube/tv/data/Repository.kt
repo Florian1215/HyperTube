@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -91,6 +92,28 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
             put("complete", complete)
             if (!addWatchedAt)
                 put("watched_at", JsonNull)
+            season?.let { put("season_number", it) }
+            episode?.let { put("episode_number", it) }
+        }
+        return api.updateProgress(type, id, body).decode()
+    }
+
+    // The API decides whether the video is watched, with the minutes played (WatchedMinutes). duration: in seconds
+    suspend fun savePlayback(
+        type: String,
+        id: String,
+        progress: Double,
+        pourcent: Double,
+        minutes: List<Int>,
+        duration: Double,
+        season: Int?,
+        episode: Int?,
+    ): Progress? {
+        val body = buildJsonObject {
+            put("progress", progress.toInt())
+            put("pourcent", pourcent.toInt())
+            put("watched_minutes", JsonArray(minutes.map { JsonPrimitive(it) }))
+            put("duration", duration.toInt())
             season?.let { put("season_number", it) }
             episode?.let { put("episode_number", it) }
         }

@@ -1638,28 +1638,36 @@ Saves playback progress for the authenticated user and movie. Requires
 
 ### Request body
 
-Only `progress`, `pourcent` and `complete` are accepted. `progress` is the playback position
-in seconds and must be a non-negative integer. `complete` marks whether the
-movie was fully watched. And `pourcent` is the percentage of the movie watched, an integer between 0 and 100.
+`progress` is the playback position in seconds and must be a non-negative integer. `pourcent` is the position
+in the movie, an integer between 0 and 100.
+
+The players also send `watched_minutes`, every minute really played since they were opened (from 0), and `duration`,
+the length of the video in seconds. The server adds these minutes to the ones of the previous sessions and decides alone
+whether the movie is watched: 90% of the minutes before the credits, with the last one. Moving to the end is not enough.
+A movie already watched is only watched again from 5 minutes played, before that nothing is saved.
+
+Without `watched_minutes`, `complete` marks the movie as watched (the "watched" button).
 
 ```json
 {
-  "progress": 1804,
-  "pourcent": 54,
-  "complete": false
+  "progress": 124,
+  "pourcent": 4,
+  "watched_minutes": [0, 1],
+  "duration": 3340
 }
 ```
 
 ### Response
 
-`200 OK`
+`200 OK`. `finished` is true when this save finished the movie: the player stops sending.
 
 ```json
 {
   "data": {
-    "progress": 1804,
-    "pourcent": 54,
-    "complete": false
+    "progress": 124,
+    "pourcent": 4,
+    "complete": false,
+    "finished": false
   }
 }
 ```

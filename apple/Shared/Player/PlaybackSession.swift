@@ -30,7 +30,8 @@ final class PlaybackSession {
     private(set) var hasFollowing = false
 
     @ObservationIgnored var hasNext: () -> Bool = { false }
-    @ObservationIgnored var onProgress: (Double, Double, Bool) -> Void = { _, _, _ in }
+    /// Position, pourcent, minutes played and duration: returns whether this save finished the video
+    @ObservationIgnored var onProgress: (Double, Double, [Int], Double) async -> Bool = { _, _, _, _ in false }
     /// The next episode is about to be needed: its download starts
     @ObservationIgnored var onNextShown: () -> Void = {}
     @ObservationIgnored var onEnded: () -> Void = {}
@@ -42,7 +43,8 @@ final class PlaybackSession {
     @ObservationIgnored private var stopped = false
     @ObservationIgnored private var started = false
     @ObservationIgnored private var fullDuration: Double
-    @ObservationIgnored private var completeSent = false
+    @ObservationIgnored private var finished = false
+    @ObservationIgnored private var watchedMinutes = WatchedMinutes()
     @ObservationIgnored private var lastSent = 0.0
 
     init(config: Config, api: APIClient) {
@@ -134,7 +136,7 @@ final class PlaybackSession {
         }
     }
 
-    /// Progress saved like the website: every 15 s after the first 5 minutes, complete near the end (the credits)
+    /// Progress saved like the website: every 15 s after the first 5 minutes, with the minutes really played
     private func tick(_ position: Double) {
         guard !stopped, position.isFinite else { return }
         subtitles.update(position)
@@ -142,15 +144,19 @@ final class PlaybackSession {
         if let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
             fullDuration = duration
         }
-        if config.trackProgress && !completeSent && fullDuration > 0 {
-            let seconds = position.rounded(.down)
-            let completeBefore = config.isEpisode ? 3 * 60.0 : 15 * 60.0
-            if position + completeBefore > fullDuration {
-                completeSent = true
-                onProgress(seconds, 100, true)
-            } else if seconds > MIN_5 && abs(seconds - lastSent) >= 15 {
+        watchedMinutes.track(position)
+        let seconds = position.rounded(.down)
+        if config.trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15 {
+            let minutes = watchedMinutes.minutes
+            // A few seconds after a move in the video are not a playback
+            if !minutes.isEmpty {
                 lastSent = seconds
-                onProgress(seconds, min(100, (position / fullDuration * 100).rounded(.up)), false)
+                let pourcent = min(100, (position / fullDuration * 100).rounded(.up))
+                Task { [onProgress, fullDuration, weak self] in
+                    if await onProgress(seconds, pourcent, minutes, fullDuration) {
+                        self?.finished = true
+                    }
+                }
             }
         }
 

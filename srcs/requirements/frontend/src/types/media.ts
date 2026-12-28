@@ -136,4 +136,6 @@ export interface iProgress {
     complete: boolean
     pourcent: number
     watched_at: string
+    // this save finished the view
+    finished?: boolean
 }

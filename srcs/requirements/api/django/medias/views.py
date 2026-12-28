@@ -17,6 +17,7 @@ from medias.pagination import TMDBPagination
 from medias.permissions import CanRecommendMedia, CanSetDefaultTorrent
 from medias.serializers import MediaDetailSerializer, MediaSerializer, MediaFeatureSerializer, MediaProgressSerializer, \
     MediaTorrentSerializer, MediaDirectStreamSerializer, CollectionPartSerializer
+from medias.watched_minutes import is_rewatch
 from series.fetch import get_or_fetch_season
 from series.models import Episode
 from torrents.fetch import get_or_fetch_torrent, to_int
@@ -112,14 +113,31 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
             raise ValidationError()
         with transaction.atomic():
             # two saves at the same time (two devices, the end of the video): the second one waits for the first one
-            obj, _ = UserHistory.objects.select_for_update().get_or_create(**target, complete=False)
+            obj = UserHistory.objects.select_for_update().filter(**target, complete=False).first()
+            if obj is None and 'watched_minutes' in data:
+                last_view = self.get_view_reopened(target, data, partial)
+                if last_view is not None:
+                    return Response({**self.get_serializer(last_view).data, 'finished': False})
+            if obj is None:
+                obj, _ = UserHistory.objects.select_for_update().get_or_create(**target, complete=False)
             serializer = self.get_serializer(obj, data=data, partial=partial)
             serializer.is_valid(raise_exception=True)
             serializer.save()
         # an episode is being watched: a paused series is resumed. Not when it's marked as watched (null) or logged (a date)
         if target['media'].type == 'series' and 'watched_at' not in data:
             PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
-        return Response(serializer.data)
+        # finished: by this save, the player has nothing else to send
+        return Response({**serializer.data, 'finished': serializer.instance.complete})
+
+    def get_view_reopened(self, target, data, partial):
+        """The last view when it's already finished and the video is not being watched again: nothing to save, it would be a duplicate."""
+        last_view = UserHistory.objects.filter(**target, complete=True).order_by('-updated_at').first()
+        if last_view is None:
+            return None
+        serializer = self.get_serializer(last_view, data=data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        minutes, duration = serializer.validated_data['watched_minutes'], serializer.validated_data['duration']
+        return None if is_rewatch(last_view, minutes, duration, 'episode' in target) else last_view
 
     def get_queryset(self):
         media = get_or_fetch_media(self.request, self.kwargs['media_id'], self.kwargs['type'])

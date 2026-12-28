@@ -9,7 +9,7 @@ import {getNativeAudio, getNativeSubtitle, iNativeVideo, setNativeAudio, setNati
 import {useLocale} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {patchUser} from "@/services/users.service";
-import {syncMediaProgress, updateMediaProgress, updateVisitorProgress} from "@/services/medias.service";
+import {savePlayback, syncMediaProgress, updateVisitorProgress} from "@/services/medias.service";
 import {openLetterboxd, useLetterboxd} from "@/services/letterboxd.service";
 import {iMediaDetails} from "@/types/media";
 import IconButton from "@/components/ui/Button/IconButton";
@@ -17,6 +17,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {iUser} from "@/types/user";
 import {tT} from "@/types/utils";
 import formatTime from "@/utils/formatTime";
+import WatchedMinutes from "@/utils/watchedMinutes";
 import EpisodeLabel from "@/components/EpisodeLabel";
 
 interface iAudioTrack {
@@ -100,6 +101,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
     const playStateBeforeSeeking = useRef(false);
     const lastSent = useRef(0);
     const setComplete = useRef(false);
+    const [watchedMinutes] = useState(() => new WatchedMinutes());
     const min15 = 15 * 60;
     const min5 = 5 * 60;
     const min3 = 3 * 60;
@@ -395,28 +397,31 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
         if (!isSeeking)
             setSeekTime(video.currentTime);
 
-        if (!setComplete.current && fullDuration > 0) {
-            const progress = Math.floor(video.currentTime);
-            if (video.currentTime + completeBefore > fullDuration) {
-                setComplete.current = true;
-                if (!user) {
-                    updateVisitorProgress(streamId, 100).catch(() => {setComplete.current = false;});
-                    return;
-                }
-                updateMediaProgress(media.id, media.type, progress, 100, true, true, seasonNumber, episodeNumber).then((data) => {
-                    syncMediaProgress(queryClient, user.id, media, data, episodeNumber);
-                }).catch(() => {setComplete.current = false;});
-            } else if (progress > min5 && Math.abs(progress - lastSent.current) >= 15) {
-                lastSent.current = progress;
-                const pourcent = Math.min(100, Math.ceil((video.currentTime / fullDuration) * 100));
-                if (!user) {
-                    updateVisitorProgress(streamId, pourcent).catch(() => {});
-                    return;
-                }
-                updateMediaProgress(media.id, media.type, progress, pourcent, false, true, seasonNumber, episodeNumber).then((data) => {
-                    syncMediaProgress(queryClient, user.id, media, data, episodeNumber);
-                }).catch(() => {});
+        watchedMinutes.track(video.currentTime);
+
+        if (setComplete.current || fullDuration <= 0)
+            return;
+        const progress = Math.floor(video.currentTime);
+        if (!user && video.currentTime + completeBefore > fullDuration) {
+            setComplete.current = true;
+            updateVisitorProgress(streamId, 100).catch(() => {setComplete.current = false;});
+        } else if (progress > min5 && Math.abs(progress - lastSent.current) >= 15) {
+            const pourcent = Math.min(100, Math.ceil((video.currentTime / fullDuration) * 100));
+            const {minutes} = watchedMinutes;
+            // a few seconds after a move in the video are not a playback
+            if (user && !minutes.length)
+                return;
+            lastSent.current = progress;
+            if (!user) {
+                updateVisitorProgress(streamId, pourcent).catch(() => {});
+                return;
             }
+            savePlayback(media.id, media.type, progress, pourcent, minutes, fullDuration, seasonNumber, episodeNumber).then((data) => {
+                setComplete.current ||= !!data.finished;
+                // already watched and only reopened: nothing changed
+                if (!data.complete || data.finished)
+                    syncMediaProgress(queryClient, user.id, media, data, episodeNumber);
+            }).catch(() => {});
         }
     };
 

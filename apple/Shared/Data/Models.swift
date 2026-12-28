@@ -501,6 +501,11 @@ struct TorrentRequestState: Decodable, Equatable {
     enum CodingKeys: String, CodingKey { case requested }
 }
 
+struct PlaybackSaved: Decodable {
+    /// This save finished the video
+    let finished: Bool
+}
+
 struct WatchlistState: Decodable {
     var inWatchlist = false
 

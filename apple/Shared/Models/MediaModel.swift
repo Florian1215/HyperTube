@@ -228,7 +228,9 @@ final class MediaModel {
     /// Connects the playback to the page: progress, next episode, end and errors
     func bind(_ session: PlaybackSession) {
         session.hasNext = { [weak self] in self?.following != nil }
-        session.onProgress = { [weak self] progress, pourcent, complete in self?.reportProgress(progress, pourcent: pourcent, complete: complete) }
+        session.onProgress = { [weak self] progress, pourcent, minutes, duration in
+            await self?.reportProgress(progress, pourcent: pourcent, minutes: minutes, duration: duration) ?? false
+        }
         session.onNextShown = { [weak self] in self?.preloadFollowing() }
         session.onEnded = { [weak self] in
             if self?.isSeries == true { self?.playFollowing() } else { self?.closePlayer() }
@@ -265,13 +267,12 @@ final class MediaModel {
         playerKey += 1
     }
 
-    func reportProgress(_ progress: Double, pourcent: Double, complete: Bool) {
-        guard let media, let repository, app?.user != nil else { return }
-        let watched = watched
-        Task {
-            try? await repository.updateProgress(media.type, media.id, progress: progress, pourcent: pourcent, complete: complete, addWatchedAt: true,
-                                                 season: media.isSeries ? watched.season : nil, episode: media.isSeries ? watched.episode : nil)
-        }
+    /// Whether this save finished the video
+    func reportProgress(_ progress: Double, pourcent: Double, minutes: [Int], duration: Double) async -> Bool {
+        guard let media, let repository, app?.user != nil else { return false }
+        let saved = try? await repository.savePlayback(media.type, media.id, progress: progress, pourcent: pourcent, minutes: minutes, duration: duration,
+                                                       season: media.isSeries ? watched.season : nil, episode: media.isSeries ? watched.episode : nil)
+        return saved?.finished ?? false
     }
 
     /// Starts the download of the next episode when the "next episode" button shows up

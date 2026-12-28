@@ -16,6 +16,7 @@ import com.hypertube.tv.util.isFuture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -252,19 +253,21 @@ class MediaViewModel(
 
     fun reloadPlayer() = _state.update { it.copy(playerError = null, playerKey = it.playerKey + 1) }
 
-    fun reportProgress(progress: Double, pourcent: Double, complete: Boolean) {
+    // Whether this save finished the video
+    suspend fun reportProgress(progress: Double, pourcent: Double, minutes: List<Int>, duration: Double): Boolean {
         val current = _state.value
-        val media = current.media ?: return
+        val media = current.media ?: return false
         if (container.session.user.value == null)
-            return
+            return false
         val watched = current.watched
 
-        viewModelScope.launch {
+        // The player can be closed during the save
+        return viewModelScope.async {
             runCatching {
-                repository.updateProgress(media.type, media.id, progress, pourcent, complete, true,
+                repository.savePlayback(media.type, media.id, progress, pourcent, minutes, duration,
                     if (media.isSeries) watched.season else null, if (media.isSeries) watched.episode else null)
-            }
-        }
+            }.getOrNull()?.finished == true
+        }.await()
     }
 
     // Starts the download of the next episode when the "next episode" button shows up

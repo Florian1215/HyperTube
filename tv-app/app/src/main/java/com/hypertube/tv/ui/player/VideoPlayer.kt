@@ -97,6 +97,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Left/right on the video seeks a little, on the progress bar and with the fast forward/rewind keys a lot
@@ -126,7 +127,8 @@ fun VideoPlayer(
     preferredAudio: String?,
     trackProgress: Boolean,
     hasNext: Boolean,
-    onProgress: (progress: Double, pourcent: Double, complete: Boolean) -> Unit,
+    // Returns whether this save finished the video
+    onProgress: suspend (progress: Double, pourcent: Double, minutes: List<Int>, duration: Double) -> Boolean,
     onNextShown: () -> Unit,
     onNext: () -> Unit,
     onEnded: () -> Unit,
@@ -232,9 +234,9 @@ fun VideoPlayer(
     }
 
     /* ---------------------------------------------- PROGRESS ------------------------------------------------ */
-    var completeSent by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+    val watchedMinutes = remember { WatchedMinutes() }
     var lastSent by remember { mutableDoubleStateOf(0.0) }
-    val completeBefore = if (episodeNumber == null) 15 * 60 else 3 * 60
 
     LaunchedEffect(player) {
         while (true) {
@@ -244,14 +246,17 @@ fun VideoPlayer(
             if (!player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET && player.duration > 0)
                 fullDuration = player.duration / 1000.0
 
-            if (trackProgress && !completeSent && fullDuration > 0) {
-                val seconds = floor(position)
-                if (position + completeBefore > fullDuration) {
-                    completeSent = true
-                    onProgress(seconds, 100.0, true)
-                } else if (seconds > MIN_5 && abs(seconds - lastSent) >= 15) {
+            watchedMinutes.track(position)
+
+            val seconds = floor(position)
+            if (trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15) {
+                val minutes = watchedMinutes.minutes
+                // A few seconds after a move in the video are not a playback
+                if (minutes.isNotEmpty()) {
                     lastSent = seconds
-                    onProgress(seconds, min(100.0, ceil(position / fullDuration * 100)), false)
+                    val pourcent = min(100.0, ceil(position / fullDuration * 100))
+                    val duration = fullDuration
+                    launch { if (onProgress(seconds, pourcent, minutes, duration)) finished = true }
                 }
             }
             delay(500)

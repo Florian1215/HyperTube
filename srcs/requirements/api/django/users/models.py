@@ -104,6 +104,8 @@ class UserHistory(models.Model):
     progress = models.IntegerField(default=0)
     complete = models.BooleanField(default=False)
     pourcent = models.IntegerField(default=0)
+    # the minutes really played, from 0 (medias/watched_minutes.py)
+    watched_minutes = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     watched_at = models.DateTimeField(null=True, blank=True)

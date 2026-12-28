@@ -79,6 +79,15 @@ final class Repository: @unchecked Sendable {
         try await api.send("PATCH", "\(type)/\(id)/progress/", body: body)
     }
 
+    /// The API decides whether the video is watched, with the minutes played. duration: in seconds
+    func savePlayback(_ type: String, _ id: String, progress: Double, pourcent: Double, minutes: [Int], duration: Double,
+                      season: Int?, episode: Int?) async throws -> PlaybackSaved {
+        var body: [String: Any] = ["progress": Int(progress), "pourcent": Int(pourcent), "watched_minutes": minutes, "duration": Int(duration)]
+        if let season { body["season_number"] = season }
+        if let episode { body["episode_number"] = episode }
+        return try await api.send("PATCH", "\(type)/\(id)/progress/", body: body)
+    }
+
     func deleteProgress(_ type: String, _ id: String, season: Int? = nil, episode: Int? = nil) async throws {
         if type == SERIES && episode == nil {
             try await api.send("DELETE", "series/\(id)/watched/", body: season.map { ["season_number": $0] } ?? [:])
