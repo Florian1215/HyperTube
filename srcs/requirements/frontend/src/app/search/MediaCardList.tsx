@@ -21,7 +21,7 @@ import Rating from "@/components/Rating";
 import {EXTRA_CELL_CLASS, iExtraColumn} from "@/app/search/MediasList";
 
 
-export default function MediaCardList({media, user, setFilterGenre, details, date, extras, maxGenres, faded=false} : {extras: {from: iExtraColumn<iMedia>["from"], content: ReactNode}[], maxGenres: number, faded?: boolean, media?: iMedia, details?: ReactNode, date?: ReactNode, user?: iUser, setFilterGenre: Dispatch<SetStateAction<iGenre[]>>}) {
+export default function MediaCardList({media, user, setFilterGenre, details, date, extras, rating, faded=false} : {extras: {from: iExtraColumn<iMedia>["from"], content: ReactNode}[], rating?: ReactNode, faded?: boolean, media?: iMedia, details?: ReactNode, date?: ReactNode, user?: iUser, setFilterGenre: Dispatch<SetStateAction<iGenre[]>>}) {
     const router = useRouter();
     const t = useTranslations("media");
     const [contextMenu, setContextMenu] = useState<iAxe>();
@@ -61,11 +61,11 @@ export default function MediaCardList({media, user, setFilterGenre, details, dat
         </td>
         <td/>
         <td className="*:hidden lg:*:flex">
-            {media && <GenreTags genreIds={media.genres} limit={maxGenres} setFilterGenreAction={setFilterGenre}/>}
+            {media && <GenreTags genreIds={media.genres} limit={3} setFilterGenreAction={setFilterGenre}/>}
         </td>
         <td className="*:hidden sm:*:flex">
             {/* on the small tablets, only the number: the title needs the space */}
-            <Rating media={media} starsClassName="hidden md:block"/>
+            {rating !== undefined ? rating : <Rating media={media} starsClassName="hidden md:block"/>}
         </td>
         {extras.map(({from, content}, i) => <td key={i} className={EXTRA_CELL_CLASS[from]}>{content}</td>)}
         {date !== undefined ? <td className="*:hidden sm:*:block text-right">{date}</td> :

@@ -56,16 +56,21 @@ class MediaLibrarySerializer(SmallMediaSerializer):
     watched_episodes = serializers.SerializerMethodField()
     listed_at = serializers.DateTimeField(read_only=True)
     viewer_watched = serializers.BooleanField(read_only=True)
-    # the stars given by the viewer, not by the user of the list
+    # the stars given by the viewer, then the ones given by the user of the list
     user_rating = serializers.SerializerMethodField()
+    owner_rating = serializers.SerializerMethodField()
 
     class Meta(SmallMediaSerializer.Meta):
         fields = SMALL_MEDIA_FIELDS + ['genres', 'rating', 'views', 'watched_episodes', 'number_of_episodes', 'listed_at', 'viewer_watched',
-                                       'user_rating']
+                                       'user_rating', 'owner_rating']
 
     @staticmethod
     def get_user_rating(obj):
         return obj.viewer_half_stars and obj.viewer_half_stars / 2
+
+    @staticmethod
+    def get_owner_rating(obj):
+        return obj.owner_half_stars and obj.owner_half_stars / 2
 
     def get_views(self, obj):
         user = self.context['user_history']

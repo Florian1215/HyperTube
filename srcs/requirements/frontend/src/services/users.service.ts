@@ -106,7 +106,7 @@ export interface iLibraryFilters {
 }
 
 type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort};
-type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[], has_letterboxd: boolean};
+type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[], has_letterboxd: boolean, has_user_ratings: boolean, has_owner_ratings: boolean};
 
 /** The medias of a list of the user, each one once, filtered and sorted by the API. */
 export function useUserLibrary(userId: number, list: tLibrary, {search, type, genres, sort, ...filters}: tLibraryParams) {

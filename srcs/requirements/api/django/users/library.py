@@ -10,6 +10,8 @@ from users.models import LETTERBOXD_OPINIONS, UserHistory, UserLike, UserRating
 # the date that puts a media at the top of each list
 LIST_DATES = {'history': Coalesce('history__watched_at', 'history__updated_at'), 'watchlist': F('watchlist__created_at')}
 SORTS = {'title': 'sort_title', 'year': 'release_date', 'grade': 'rating'}
+# the stars given by the viewer, or by the user of the list
+STARS_SORTS = {'user_rating': 'viewer_half_stars', 'owner_rating': 'owner_half_stars'}
 
 
 class WithoutAccents(Func):
@@ -37,11 +39,11 @@ def watched_by(viewer):
                              output_field=BooleanField())
 
 
-def rated_by(viewer):
+def rated_by(user_id):
     """The half stars given to the media, None without a rating."""
-    if not viewer.is_authenticated:
+    if user_id is None:
         return Value(None, output_field=IntegerField())
-    return Subquery(UserRating.objects.filter(user=viewer, media=OuterRef('pk'), **LETTERBOXD_OPINIONS).values('half_stars'), output_field=IntegerField())
+    return Subquery(UserRating.objects.filter(user=user_id, media=OuterRef('pk'), **LETTERBOXD_OPINIONS).values('half_stars'), output_field=IntegerField())
 
 
 def filter_type(queryset, params):
@@ -50,15 +52,18 @@ def filter_type(queryset, params):
     return queryset
 
 
-def get_options(queryset, params, user_id):
-    """What the medias can be filtered by, whatever the other filters."""
+def get_options(queryset, params, viewer, user_id):
+    """What the medias can be filtered by, and whose ratings can be displayed, whatever the other filters."""
     medias = filter_type(queryset, params)
     values = list(medias.values_list('year', 'original_language'))
     views = UserHistory.objects.filter(user=user_id, complete=True, watched_at__isnull=False, media__in=medias.values('pk'))
+    ratings = UserRating.objects.filter(media__in=medias.values('pk'), **LETTERBOXD_OPINIONS)
     return {
         'years': sorted({year for year, _ in values if year}, reverse=True),
         'languages': sorted({language for _, language in values if language}),
         'viewed_years': [date.year for date in views.dates('watched_at', 'year', order='DESC')],
+        'has_user_ratings': viewer.is_authenticated and ratings.filter(user=viewer).exists(),
+        'has_owner_ratings': ratings.filter(user=user_id).exists(),
     }
 
 
@@ -69,7 +74,8 @@ def filter_library(queryset, params, lang, viewer, user_id):
     title = MediaLanguage.objects.filter(media=OuterRef('pk'), lang=lang).values('title')[:1]
     queryset = queryset.annotate(lang_title=Coalesce(Subquery(title), 'original_title'))
 
-    queryset = filter_type(queryset, params).annotate(viewer_watched=watched_by(viewer), viewer_half_stars=rated_by(viewer))
+    queryset = filter_type(queryset, params).annotate(viewer_watched=watched_by(viewer), viewer_half_stars=rated_by(viewer.id),
+                                                     owner_half_stars=rated_by(user_id))
     year = params.get('year', '')
     if re.fullmatch(r'[0-9]{4}', year):
         queryset = queryset.filter(year=year)
@@ -97,13 +103,13 @@ def filter_library(queryset, params, lang, viewer, user_id):
         if genre.isdecimal():
             queryset = queryset.filter(pk__in=Media.objects.filter(genres__genre_id=genre).values('pk'))
 
-    order = ['listed_at', 'id'] if params.get('order') == 'asc' and params.get('sort') not in (*SORTS, 'user_rating') else ['-listed_at', '-id']
+    order = ['listed_at', 'id'] if params.get('order') == 'asc' and params.get('sort') not in (*SORTS, *STARS_SORTS) else ['-listed_at', '-id']
     if params.get('sort') in SORTS:
         # the database sorts the accents and the lower case after Z
         queryset = queryset.annotate(sort_title=Collate('lang_title', 'und-x-icu'))
         order.insert(0, ('-' if params.get('order') == 'desc' else '') + SORTS[params['sort']])
-    elif params.get('sort') == 'user_rating':
+    elif params.get('sort') in STARS_SORTS:
         # the medias without a rating are always at the end
-        stars = F('viewer_half_stars')
+        stars = F(STARS_SORTS[params['sort']])
         order.insert(0, stars.desc(nulls_last=True) if params.get('order') == 'desc' else stars.asc(nulls_last=True))
     return queryset.order_by(*order).prefetch_related('genres')

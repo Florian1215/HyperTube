@@ -1052,6 +1052,35 @@ class LibraryTests(TestCase):
         self.assertEqual(self.library(sort='user_rating', order='desc'), [2, 1, 3, 4])
         self.assertEqual(self.library(sort='user_rating', order='asc'), [3, 1, 2, 4])
 
+    def test_library_with_the_ratings_of_its_user(self):
+        friend = User.objects.create_user('friend', password='x')
+        zodiac, serie, existenz = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 2, 3))
+        for user, media, half_stars in ((self.user, zodiac, 9), (self.user, existenz, 1), (friend, serie, 2)):
+            LetterboxdAccount.objects.get_or_create(user=user, defaults={'username': user.username})
+            self.give_opinion(user, media, half_stars)
+
+        def library(client, **params):
+            data = client.get(f'/api/v1/users/{self.user.id}/library/watchlist/', params).data
+            return [(int(media['id']), media['owner_rating']) for media in data['results']], data['has_user_ratings'], data['has_owner_ratings']
+
+        by_date = [(4, None), (3, 0.5), (2, None), (1, 4.5)]
+        other = APIClient()
+        self.assertEqual(library(self.client), (by_date, True, True))
+        self.assertEqual(library(other), (by_date, False, True))
+        other.force_authenticate(friend)
+        self.assertEqual(library(other), (by_date, True, True))
+        self.assertEqual(library(other, sort='owner_rating', order='desc')[0], [(1, 4.5), (3, 0.5), (4, None), (2, None)])
+        self.assertEqual(library(other, sort='owner_rating', order='asc')[0], [(3, 0.5), (1, 4.5), (4, None), (2, None)])
+        # only among the medias of this type
+        self.assertEqual(library(other, type='movies')[1:], (False, True))
+        self.assertEqual(library(other, type='series')[1:], (True, False))
+        # the other filters don't change whose ratings can be displayed
+        self.assertEqual(library(other, search='nothing'), ([], True, True))
+        LetterboxdAccount.objects.filter(user=self.user).delete()
+        self.assertEqual(library(other), ([(4, None), (3, None), (2, None), (1, None)], True, False))
+        User.objects.filter(id=self.user.id).update(history_visibility='private')
+        self.assertEqual(library(other), ([], False, False))
+
     def test_opinions_of_the_friends(self):
         friend = User.objects.create_user('friend', password='x')
         UserFollow.objects.create(follower=self.user, followed=friend)

@@ -8,6 +8,7 @@ import {iGenre} from "@/types/genre";
 import {iSort, MEDIA_TYPES, tMedia} from "@/types/utils";
 import {GAP} from "@/utils/spacing";
 import LibraryDate from "@/app/users/[id]/LibraryDate";
+import Rating from "@/components/Rating";
 import MediasList from "@/app/search/MediasList";
 import {FilterIcon, HeartIcon} from "@/components/Icons";
 import Stars, {getStarsText} from "@/components/Stars";
@@ -16,12 +17,16 @@ import CloseButton from "@/components/ui/Button/CloseButton";
 import IconButton from "@/components/ui/Button/IconButton";
 import RadioButton from "@/components/ui/Button/RadioButton";
 import FilterSelect from "@/components/ui/FilterSelect";
+import MultiSelect from "@/components/ui/MultiSelect";
 import InfiniteScroll from "@/components/ui/InfiniteScroll";
 
 const NO_FILTERS: iLibraryFilters = {year: "", rating: "", language: "", viewed: "", liked: "", user_rating: ""};
 // out of 10, displayed out of 5
 const RATINGS = ["9", "8", "7", "6", "5"];
 const USER_RATINGS = ["5", "4.5", "4", "3.5", "3", "2.5", "2", "1.5", "1", "0.5"];
+/** Whose rating is displayed: TMDB, the user who is looking at the list, or the user of the list. */
+type tRatingSource = "general" | "user" | "owner";
+const RATING_SORTS = {general: "grade", user: "user_rating", owner: "owner_rating"} as const;
 const DEFAULT_SORT: iSort = {side: true};
 
 /** Loads the list before it's displayed, as it is when it opens. Given up after `maxWait` (ms): the list then shows its own loading. */
@@ -54,6 +59,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     // kept for all the lists, like the view of the search. Only rendered in the browser, once the user is loaded
     const [fadeWatched, setFadeWatched] = useState(() => typeof window !== "undefined" && localStorage.getItem("fadeWatched") === "true");
     const [sort, setSort] = useState<iSort>(DEFAULT_SORT);
+    const [chosenSources, setChosenSources] = useState<tRatingSource[]>();
     const {data, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage} = useUserLibrary(user.id, list, {search, type: type ?? filterType, genres: genres.map((genre) => genre.id), sort, ...filters});
     const medias = useMemo(() => {
         // a media can be on two pages when the list changed between them
@@ -95,8 +101,30 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     const hasEpisodes = type === "series" && list === "history";
     // the likes and the ratings come from Letterboxd
     const hasLetterboxd = !!data?.pages[0].has_letterboxd;
-    // the ratings of the others are not displayed
-    const hasUserRating = isSelf && list === "history" && hasLetterboxd;
+    const canFilterByRating = isSelf && list === "history" && hasLetterboxd;
+
+    // in their own list, the user of the list is the one who is looking at it
+    const hasRatings = {general: true, user: !!data?.pages[0].has_user_ratings, owner: !!data?.pages[0].has_owner_ratings};
+    const ratingSources: tRatingSource[] = isSelf ? ["general", "user"] : authUser ? ["general", "user", "owner"] : ["general", "owner"];
+    const ratingLabels = {general: tLibrary("generalRating"), user: tLibrary("yourRating"), owner: tLibrary("ownerRating", {username: user.username})};
+    const defaultSource: tRatingSource = isSelf ? "user" : "owner";
+    // a source without any rating in this list is not displayed, even when it was chosen for the other type
+    const displayedSources = [chosenSources ?? [], [defaultSource], ["general" as const]].map((sources) => sources.filter((source) => hasRatings[source])).find((sources) => sources.length > 0) ?? [];
+    const severalRatings = displayedSources.length > 1;
+    const changeRatingSources = (sources: tRatingSource[]) => {
+        setChosenSources(sources);
+        // still sorted by a rating that is displayed
+        if (displayedSources.some((source) => sort.type === RATING_SORTS[source]) && !sources.some((source) => sort.type === RATING_SORTS[source]))
+            setSort({...sort, type: RATING_SORTS[sources[0]]});
+    };
+    const getSourceRating = (media: iLibraryMedia, source: tRatingSource) => source === "general" ? <Rating media={media} starsClassName="sm:hidden md:block"/> :
+        <GivenRating rating={source === "user" ? media.user_rating : media.owner_rating} liked={source === "user" && media.liked} withNumber={severalRatings}/>;
+    // one under the other, each one with its name
+    const getRating = (media: iLibraryMedia) => !severalRatings ? getSourceRating(media, displayedSources[0]) :
+        <div className="flex flex-col gap-1.5 min-w-0">{displayedSources.map((source) => <div key={source} className="min-w-0 max-w-full">
+            <p className="truncate text-xs text-gray">{ratingLabels[source]}</p>
+            {getSourceRating(media, source)}
+        </div>)}</div>;
 
     return (<div className={`flex flex-col ${GAP}`}>
         {/* the line goes on under the buttons. Above the grid, that slides behind it when the view changes */}
@@ -121,11 +149,13 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                     {getDecadeYears(decade).map((value) => <option key={value} value={value}>{value}</option>)}
                 </optgroup>)}
             </FilterSelect>
+            <MultiSelect label={tLibrary("displayedRating")} hint={tLibrary("severalRatingsHint")} text={severalRatings ? tLibrary("severalRatings", {count: displayedSources.length}) : ratingLabels[displayedSources[0]]}
+                         options={ratingSources.map((source) => ({value: source, label: ratingLabels[source], disabled: !hasRatings[source]}))} values={displayedSources} onChange={changeRatingSources}/>
             <FilterSelect label={tLibrary("rating")} value={filters.rating} onChange={(value) => setFilter("rating", value)} active={!!filters.rating}>
                 <option value="">{tLibrary("anyRating")}</option>
                 {RATINGS.map((rating) => <option key={rating} value={rating}>{tLibrary("minRating", {rating: getStarsText(Number(rating) / 2)})}</option>)}
             </FilterSelect>
-            {hasUserRating && <FilterSelect label={tLibrary("yourRating")} value={filters.user_rating} onChange={(value) => setFilter("user_rating", value)} active={!!filters.user_rating}>
+            {canFilterByRating && <FilterSelect label={tLibrary("yourRating")} value={filters.user_rating} onChange={(value) => setFilter("user_rating", value)} active={!!filters.user_rating}>
                 <option value="">{tLibrary("anyUserRating")}</option>
                 {USER_RATINGS.map((rating) => <option key={rating} value={rating}>{getStarsText(Number(rating))}</option>)}
                 <option value="none">{tLibrary("notRated")}</option>
@@ -149,31 +179,28 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                         }}}
                         isFaded={(media) => canFade && fadeWatched && media.viewer_watched}
                         dateColumn={{label: tLibrary(`dateColumn.${list}`), onSort: (side) => setSort({side}), getDate: (media) => <LibraryDate media={media} list={list}/>}}
-                        maxGenres={hasUserRating ? 2 : undefined}
-                        extraColumns={[
-                            ...(hasUserRating ? [{label: tLibrary("yourRating"), from: "lg" as const, sort: "user_rating" as const, getContent: (media: iLibraryMedia) => <GivenRating media={media}/>}] : []),
-                            ...(hasEpisodes ? [{label: tLibrary("episodes"), from: "md" as const, getContent: (media: iLibraryMedia) => <span className="font-medium">{getEpisodes(media)}</span>}] : []),
-                        ]}
+                        ratingColumn={{titles: displayedSources.map((source) => ({label: severalRatings || source === "user" ? ratingLabels[source] : tLibrary("rating"), sort: RATING_SORTS[source]})), getContent: getRating}}
+                        extraColumns={hasEpisodes ? [{label: tLibrary("episodes"), from: "md", getContent: (media) => <span className="font-medium">{getEpisodes(media)}</span>}] : []}
                         getDetails={(media) => <>
                             {hasEpisodes && <p className="md:hidden mt-1 text-xs sm:text-sm text-gray">{tLibrary("watchedEpisodes", {episodes: getEpisodes(media)})}</p>}
-                            {hasUserRating && <div className="lg:hidden mt-1 text-xs sm:text-sm"><GivenRating media={media}/></div>}
+                            <div className="sm:hidden mt-1 text-xs">{getRating(media)}</div>
                             <div className="sm:hidden mt-1"><LibraryDate media={media} list={list}/></div>
                         </>}/>
         </InfiniteScroll></div>
     </div>);
 }
 
-/** The stars of the user, and a heart when they liked the media. */
-function GivenRating({media}: {media: iLibraryMedia}) {
+/** The stars given by a user, and a heart when they liked the media. `withNumber`: like the rating of TMDB, to have their stars aligned, and a dash without any rating. */
+function GivenRating({rating, liked=false, withNumber=false}: {rating: number | null, liked?: boolean, withNumber?: boolean}) {
     const t = useTranslations("media");
+    const locale = useLocale();
 
-    if (media.user_rating === null && !media.liked)
+    if (rating === null && !liked && !withNumber)
         return null;
-    // the hearts are aligned in the column, even without a rating
-    return (<div><div className="flex items-center gap-2">
-        <div className="lg:min-w-19.5 max-lg:empty:hidden">
-            {media.user_rating !== null && <Stars rating={media.user_rating}/>}
-        </div>
-        {media.liked && <span title={t("liked")}><HeartIcon color="red" filled={true}/></span>}
-    </div></div>);
+    // on the small tablets, only the number like for the other rating. The hearts are aligned in the column, even without a rating
+    return (<div className={`flex items-center ${withNumber ? "gap-1.5" : "gap-1 md:gap-2"}`}>
+        {(withNumber || rating !== null) && <span className={`font-medium tracking-widest text-dblack ${withNumber ? "w-7 shrink-0" : "hidden sm:block md:hidden"}`}>{rating?.toLocaleString(locale, {minimumFractionDigits: 1}) ?? "–"}</span>}
+        <div className="md:min-w-19.5 empty:hidden md:empty:block sm:max-md:hidden">{rating !== null && <Stars rating={rating}/>}</div>
+        {liked && <span title={t("liked")}><HeartIcon color="red" filled={true}/></span>}
+    </div>);
 }

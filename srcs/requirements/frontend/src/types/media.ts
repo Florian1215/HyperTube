@@ -53,6 +53,8 @@ export interface iLibraryMedia extends iMedia {
     viewer_watched: boolean
     /** the stars given by the user who is looking at the list */
     user_rating: number | null
+    /** the stars given by the user of the list */
+    owner_rating: number | null
 }
 
 export interface iMediaDetails extends iMedia{

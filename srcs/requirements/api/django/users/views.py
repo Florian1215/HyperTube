@@ -233,7 +233,7 @@ class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
         user_id = self.kwargs['user_id']
-        response.data.update(get_options(self.get_queryset(), request.query_params, user_id))
+        response.data.update(get_options(self.get_queryset(), request.query_params, request.user, user_id))
         # without an account, the user has no like and no rating
         response.data['has_letterboxd'] = can_see_history(request.user, user_id) and LetterboxdAccount.objects.filter(user=user_id).exists()
         return response
