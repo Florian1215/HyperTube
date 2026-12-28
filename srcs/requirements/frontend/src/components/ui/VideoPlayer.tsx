@@ -705,14 +705,14 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                         {audioTracks.length > 1 && <button title={tAction("audio")} onClick={() => {
                             setShowSubtitleMenu(false);
                             setShowAudioMenu((prev) => !prev);
-                        }} className="px-2 font-wide border rounded-media hover:text-accent uppercase">{audioTracks.find((track) => track.id === selectedAudio)?.language || tAction("audio")}</button>}
+                        }} className="flex items-center h-6.5 px-2 font-wide border rounded-media hover:text-accent uppercase"><span className="custom-caps-trim">{audioTracks.find((track) => track.id === selectedAudio)?.language || tAction("audio")}</span></button>}
                         {showAudioMenu && <TracksMenu title={tAction("audio")} onClose={() => setShowAudioMenu(false)}>
                             {audioTracks.map((track, index) => <TrackButton key={track.id} selected={track.id === selectedAudio} onClick={() => changeAudio(track)}>{getTrackLabel(track, index)}</TrackButton>)}
                         </TracksMenu>}
                         {subtitleTracks.length > 0 && <button title={tAction("subtitles")} onClick={() => {
                             setShowAudioMenu(false);
                             setShowSubtitleMenu((prev) => !prev);
-                        }} className={`px-2 font-wide border rounded-media ${selectedSubtitle !== undefined ? "text-black bg-white hover:bg-accent" : "hover:text-accent"}`}>CC</button>}
+                        }} className={`flex items-center h-6.5 px-2 font-wide border rounded-media ${selectedSubtitle !== undefined ? "text-black bg-white hover:bg-accent" : "hover:text-accent"}`}><span className="custom-caps-trim">CC</span></button>}
                         {showSubtitleMenu && <TracksMenu title={tAction("subtitles")} onClose={() => setShowSubtitleMenu(false)}>
                             <TrackButton selected={selectedSubtitle === undefined} onClick={() => changeSubtitle()}>{tAction("subtitlesOff")}</TrackButton>
                             {subtitleTracks.map((track, index) => <TrackButton key={index} selected={index === selectedSubtitle} onClick={() => changeSubtitle(index)}>{getTrackLabel(track, index)}</TrackButton>)}
