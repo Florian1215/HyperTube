@@ -6,8 +6,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import CharField, Count, F, OuterRef, Q, Subquery, Value
-from django.db.models.functions import Cast, Coalesce
+from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils.translation import get_language_from_request
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -47,8 +47,13 @@ class AdminMediaSerializer(serializers.Serializer):
         }
 
 
-def get_watched_pourcents(downloads):
-    """{download id: % watched by who started it}, in one query for the whole page."""
+def get_video(download):
+    """The (media, season, episode) of a download, like the ones of the views."""
+    return download.torrent.media_id, *(download.get_episode_numbers() if download.torrent.media.type == 'series' else (None, None))
+
+
+def get_requester_views(downloads):
+    """{download id: (% watched by who started it, when they watched it or None)}, in one query for the whole page."""
     downloads = list(downloads)
     views = {}
     for view in UserHistory.objects.filter(user__in={d.requested_by_id for d in downloads if d.requested_by_id},
@@ -56,18 +61,17 @@ def get_watched_pourcents(downloads):
             .order_by('updated_at').values_list('user_id', 'media_id', 'episode__season__season_number', 'episode__episode_number',
                                                 'complete', 'pourcent', Coalesce('watched_at', 'updated_at')):
         views.setdefault(view[:4], []).append(view[4:])
-    pourcents = {}
+    requester_views = {}
     for download in downloads:
         if download.requested_by_id is None:
-            pourcents[download.id] = download.visitor_pourcent
+            requester_views[download.id] = download.visitor_pourcent, None
             continue
-        season_number, episode_number = download.get_episode_numbers() if download.torrent.media.type == 'series' else (None, None)
         # like torrents/storage.py: a media finished before was downloaded to be watched again
         since = download.created_at - timedelta(days=1)
-        key = (download.requested_by_id, download.torrent.media_id, season_number, episode_number)
-        watched = [100 if complete else pourcent for complete, pourcent, seen_at in views.get(key, []) if not complete or seen_at >= since]
-        pourcents[download.id] = watched[-1] if watched else 0
-    return pourcents
+        watched = [(100 if complete else pourcent, seen_at if seen_at >= download.created_at else None)
+                   for complete, pourcent, seen_at in views.get((download.requested_by_id, *get_video(download)), []) if not complete or seen_at >= since]
+        requester_views[download.id] = watched[-1] if watched else (0, None)
+    return requester_views
 
 
 class AdminDownloadSerializer(serializers.ModelSerializer):
@@ -83,15 +87,21 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     # annotated: reading the .torrent of every row would be slow
     is_imported = serializers.BooleanField()
     watched_pourcent = serializers.SerializerMethodField()
+    seen_at = serializers.SerializerMethodField()
     left_after = serializers.IntegerField()
 
     class Meta:
         model = DownloadMedia
         fields = ['kind', 'id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
-                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'launch', 'left_after']
+                  'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'seen_at',
+                  'launch', 'left_after']
 
     def get_watched_pourcent(self, obj):
-        return self.context['watched'][obj.id]
+        return self.context['watched'][obj.id][0]
+
+    def get_seen_at(self, obj):
+        seen_at = self.context['watched'][obj.id][1]
+        return seen_at and serializers.DateTimeField().to_representation(seen_at)
 
     @staticmethod
     def get_episode_match(obj):
@@ -122,7 +132,7 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
 
 
 class AdminViewSerializer(serializers.ModelSerializer):
-    """Someone who watched a video, in the list of the downloads."""
+    """Someone else than who started the download and watched its video, in the list of the downloads."""
     kind = serializers.ReadOnlyField(default='view')
     # not the one of a download
     id = serializers.SerializerMethodField()
@@ -151,8 +161,27 @@ def get_played_views():
     return UserHistory.objects.exclude(progress=0, watched_minutes=[]).annotate(seen_at=Coalesce('watched_at', 'updated_at'))
 
 
+def get_download_views():
+    """[(date, id)] of the views of the videos still downloaded, since their download: they leave the list with it.
+    Without the ones of who started it: they are on the line of the download."""
+    downloads = {}
+    for download in DownloadMedia.objects.select_related('torrent__media').defer('torrent__file'):
+        downloads.setdefault(get_video(download), []).append(download)
+    views = get_played_views().filter(media__in={media_id for media_id, *_ in downloads}).values_list(
+        'id', 'user_id', 'seen_at', 'updated_at', 'media_id', 'episode__season__season_number', 'episode__episode_number')
+    res = []
+    for view_id, user_id, seen_at, updated_at, *video in views:
+        same_video = downloads.get(tuple(video), [])
+        if any(download.requested_by_id == user_id for download in same_video):
+            continue
+        # the day before: a view linked to a Letterboxd log is saved at noon, maybe before the download of the same evening
+        if any(updated_at >= download.created_at and seen_at >= download.created_at - timedelta(days=1) for download in same_video):
+            res.append((seen_at, view_id))
+    return res
+
+
 class AdminDownloadsApiView(generics.ListAPIView):
-    """Every download, and every time someone watched a video, whoever downloaded it: the last ones first."""
+    """Every download, and every time someone else watched its video: the last ones first."""
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminDownloadSerializer
     filter_backends = []
@@ -171,26 +200,24 @@ class AdminDownloadsApiView(generics.ListAPIView):
 
     def get_serializer(self, *args, **kwargs):
         if args:
-            kwargs['context'] = {**self.get_serializer_context(), 'watched': get_watched_pourcents(args[0])}
+            kwargs['context'] = {**self.get_serializer_context(), 'watched': get_requester_views(args[0])}
         return super().get_serializer(*args, **kwargs)
 
     def list(self, request, *args, **kwargs):
         if 'imported' in request.query_params:
             return super().list(request, *args, **kwargs)
         # only the ids and the dates of both are sorted together, then the rows of the page are read
-        downloads = DownloadMedia.objects.order_by().annotate(
-            kind=Value('download'), key=F('id'), date=F('created_at')).values_list('kind', 'key', 'date')
-        views = get_played_views().order_by().annotate(
-            kind=Value('view'), key=Cast('id', CharField()), date=F('seen_at')).values_list('kind', 'key', 'date')
-        page = self.paginate_queryset(downloads.union(views, all=True).order_by('-date', 'kind', 'key'))
-        keys = {kind: [key for row_kind, key, _ in page if row_kind == kind] for kind in ('download', 'view')}
+        lines = [(date, 'download', key) for date, key in DownloadMedia.objects.values_list('created_at', 'id')]
+        lines += [(date, 'view', str(key)) for date, key in get_download_views()]
+        page = self.paginate_queryset(sorted(lines, reverse=True))
+        keys = {kind: [key for _, line_kind, key in page if line_kind == kind] for kind in ('download', 'view')}
         played = get_played_views().filter(id__in=keys['view']).select_related('media', 'user', 'episode__season') \
             .prefetch_related('media__languages')
         rows = self.get_serializer(self.get_queryset().filter(id__in=keys['download']), many=True).data
         rows += AdminViewSerializer(played, many=True, context=self.get_serializer_context()).data
         # one deleted since the first query is missing
         found = {(row['kind'], row['id'].removeprefix('view-') if row['kind'] == 'view' else row['id']): row for row in rows}
-        return self.get_paginated_response([found[kind, key] for kind, key, _ in page if (kind, key) in found])
+        return self.get_paginated_response([found[kind, key] for _, kind, key in page if (kind, key) in found])
 
 
 class AdminDownloadDeleteApiView(generics.DestroyAPIView):
@@ -366,7 +393,7 @@ class AdminRequestImportApiView(APIView):
         download.refresh_from_db()
         download.is_imported = True
         context = {'request': request, 'lang': get_language_from_request(request)[:2],
-                   'watched': get_watched_pourcents([download])}
+                   'watched': get_requester_views([download])}
         return Response(AdminDownloadSerializer(download, context=context).data, status=status.HTTP_201_CREATED)
 
 

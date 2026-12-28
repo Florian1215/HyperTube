@@ -123,7 +123,7 @@ class WatchedPourcentTests(TestCase):
 
 @override_settings(NTFY_TOPIC='')
 class ViewsInDownloadsTests(TestCase):
-    """The list of the downloads also has who watched a video."""
+    """The list of the downloads also has who watched their videos."""
     def setUp(self):
         self.torrents = create_torrents(2)
         self.media = self.torrents[0].media
@@ -156,20 +156,65 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual([len(self.get(f'?per_page=2&page={page}')['results']) for page in (1, 2)], [2, 1])
         self.assertEqual(self.get('?imported=1')['count'], 0)
 
+    def watch(self, user, hours, **fields):
+        view = UserHistory.objects.create(**{'user': user, 'media': self.media, 'progress': 6000, 'pourcent': 100, 'complete': True, **fields})
+        date = self.now - timedelta(hours=hours)
+        UserHistory.objects.filter(id=view.id).update(watched_at=date, updated_at=date)
+        return f'view-{view.id}'
+
+    def get_ids(self):
+        return [row['id'] for row in self.get()['results']]
+
+    def test_views_leave_with_the_download(self):
+        self.assertEqual((self.watch(self.other, 20), self.get_ids())[1], [])
+        self.download(0, 10)
+        # the ones of a previous download don't come back
+        self.assertEqual(self.get_ids(), ['t0'])
+        views = [self.watch(self.other, hours) for hours in (3, 2, 1)]
+        self.assertEqual(self.get_ids(), [*reversed(views), 't0'])
+        with tempfile.TemporaryDirectory() as directory, override_settings(STREAM_DIR=Path(directory), TORRENT_DIR=Path(directory)):
+            self.assertEqual(self.client.delete('/api/v1/admin-panel/downloads/t0/').status_code, 204)
+        self.assertEqual(self.get()['count'], 0)
+        # still in the history of the user
+        self.assertEqual(self.other.history.count(), 4)
+
+    def test_one_line_for_who_downloaded_and_watched(self):
+        self.download(0, 10)
+        self.assertIsNone(self.get()['results'][0]['seen_at'])
+        self.watch(self.user, 5)
+        self.watch(self.user, 2)
+        data = self.get()
+        self.assertEqual(([row['id'] for row in data['results']], data['count']), (['t0'], 1))
+        row = data['results'][0]
+        self.assertEqual((row['watched_pourcent'], row['seen_at'][:16]), (100, timezone.localtime(self.now - timedelta(hours=2)).isoformat()[:16]))
+        # the others keep their own line, also when someone downloaded another torrent of the same media
+        view = self.watch(self.other, 1)
+        self.assertEqual(self.get_ids(), [view, 't0'])
+        self.download(1, 0.5)
+        DownloadMedia.objects.filter(id='t1').update(requested_by=self.other)
+        self.assertEqual(self.get_ids(), ['t1', 't0'])
+
     def test_only_what_was_played(self):
+        self.download(0, 10)
+        DownloadMedia.objects.update(requested_by=None)
         # marked as watched, or logged
         UserHistory.objects.create(user=self.other, media=self.media, pourcent=100, complete=True, watched_at=self.now)
-        self.assertEqual(self.get()['count'], 0)
+        self.assertEqual(self.get()['count'], 1)
         UserHistory.objects.create(user=self.other, media=self.media, progress=400, pourcent=6)
-        self.assertEqual([row['watched_pourcent'] for row in self.get()['results']], [6])
+        self.assertEqual([row['watched_pourcent'] for row in self.get()['results']], [6, 0])
 
     def test_episode(self):
         self.media.type = 'series'
         self.media.save()
         season = self.media.seasons.create(season_number=2, rating=8, release_date='2025-01-01')
-        episode = season.episodes.create(serie=self.media, episode_number=3, episode_type='standard', runtime=50, rating=8)
-        UserHistory.objects.create(user=self.other, media=self.media, episode=episode, progress=400, pourcent=20)
-        self.assertEqual([(row['season_number'], row['episode_number']) for row in self.get()['results']], [(2, 3)])
+        episodes = [season.episodes.create(serie=self.media, episode_number=n, episode_type='standard', runtime=50, rating=8) for n in (3, 4)]
+        for episode in episodes:
+            UserHistory.objects.create(user=self.other, media=self.media, episode=episode, progress=400, pourcent=20)
+        self.assertEqual(self.get()['count'], 0)
+        DownloadMedia.objects.create(id='t0/s2e3', torrent=self.torrents[0], requested_by=self.user, status='completed', size=1)
+        DownloadMedia.objects.update(created_at=self.now - timedelta(hours=1))
+        # the other episode isn't downloaded
+        self.assertEqual([(row['kind'], row['season_number'], row['episode_number']) for row in self.get()['results']], [('view', 2, 3), ('download', 2, 3)])
 
 
 @override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'launch'}, 'local': LOCAL})

@@ -16,7 +16,7 @@ import {TrashIcon} from "@/components/Icons";
 import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
-/** Every download of the site, like the Django admin list: who asked for it, when, and its status. Between them, who watched a video and when. */
+/** Every download of the site, like the Django admin list: who asked for it, when, and its status. Between them, who else watched their videos and when. */
 export default function AdminDownloads() {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");
@@ -125,6 +125,8 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
     };
     // its last view is the date of its creation until a player loads it: the only sign for the ones nobody waited for
     const neverLaunched = download.launch ? download.launch !== "launched" : Date.parse(download.last_watched_at) - Date.parse(download.created_at) < 1000;
+    // the view of who started it, on the same line: the last time it was played can be by someone else
+    const seenAt = download.seen_at ?? (neverLaunched ? null : download.last_watched_at);
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = getMediaHref(media, download.season_number, download.episode_number);
 
@@ -141,7 +143,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         <AdminCell><UserCell user={download.requested_by}/></AdminCell>
         <AdminCell className="whitespace-nowrap">
             <p>{formatMonthDate(download.created_at, locale, true)}</p>
-            {!neverLaunched && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(download.last_watched_at, locale, true)})}</p>}
+            {seenAt && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(seenAt, locale, true)})}</p>}
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
@@ -149,6 +151,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
             {download.launch && <p className={`text-xs mt-1 whitespace-normal ${download.launch === "left" ? "text-red" : "text-gray"}`}>
                 {download.launch === "left" && download.left_after !== null ? t("launch.leftAfter", {duration: formatDuration(download.left_after)}) : t(`launch.${download.launch}`)}
             </p>}
+            {download.watched_pourcent > 0 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
         </AdminCell>
         <AdminCell className="w-0 text-right pr-6">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>

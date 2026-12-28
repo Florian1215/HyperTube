@@ -31,13 +31,15 @@ export interface iAdminDownload {
     is_imported: boolean
     /** by the user who started it, or by the last visitor without an account when it was one */
     watched_pourcent: number
+    /** when the user who started it watched it, null when they didn't or without an account */
+    seen_at: string | null
     /** who clicked on Watch saw the video start, still waits for it, or left before; null when nobody waited for it */
     launch: "launched" | "waiting" | "left" | null
     /** in seconds, between the click on Watch and the departure of who left before the launch */
     left_after: number | null
 }
 
-/** Someone who watched a video, whoever downloaded it. */
+/** Someone who watched a downloaded video, other than the one who started the download: their view is on its line. */
 export interface iAdminView {
     kind: "view"
     id: string
