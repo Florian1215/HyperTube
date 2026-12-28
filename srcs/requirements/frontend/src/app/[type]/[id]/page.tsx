@@ -15,9 +15,11 @@ import MediaInfoSection from "@/app/[type]/[id]/MediaInfoSection";
 import CommentsSection from "@/app/[type]/[id]/CommentsSection";
 import Button from "@/components/ui/Button/Button";
 import VideoPlayer from "@/components/ui/VideoPlayer";
+import ResumeModal from "@/components/ResumeModal";
+import ResumeWaiting, {ResumeMarker} from "@/components/ResumeWaiting";
 import SmallText from "@/components/ui/SmallText";
 import TextButton from "@/components/ui/Button/TextButton";
-import {iWatchEpisode, tMedia} from "@/types/utils";
+import {iWatchEpisode, tMedia, tResumeChoice} from "@/types/utils";
 import EpisodeLabel from "@/components/EpisodeLabel";
 import SerieSeasonsSection from "@/app/[type]/[id]/SerieSeasonsSection";
 import MovieCollectionSection from "@/app/[type]/[id]/MovieCollectionSection";
@@ -160,6 +162,22 @@ export default function MediaPage() {
         torrentStreaming(followingTorrent.id, followingEpisode.episode, followingEpisode.season).catch(() => {});
     }, [preloadFollowing, followingEpisode, followingTorrent]);
 
+    const runtime = media?.type === "series" ? episodeDetails?.runtime : (media as iMovieDetails | undefined)?.runtime;
+    const resumeAt = media?.type === "series" ? watchedEpisode.runtime : (media && !media.complete ? media.progress : 0);
+    // the position to resume isn't downloaded: asked once by launch
+    const [askingResume, setAskingResume] = useState(false);
+    const [resumeChoice, setResumeChoice] = useState<tResumeChoice>();
+
+    const resetResume = () => {
+        setAskingResume(false);
+        setResumeChoice(undefined);
+    };
+
+    const chooseResume = (choice: tResumeChoice) => {
+        setAskingResume(false);
+        setResumeChoice(choice);
+    };
+
     const [autoPlay, setAutoPlay] = useState(false);
 
     useEffect(() => {
@@ -180,6 +198,9 @@ export default function MediaPage() {
                     const seasonNumber = media?.type === "series" ? watchedEpisode.season : undefined;
                     const isCancelled = () => cancelled;
                     let res = await retry(() => torrentStreaming(torrentId, episode, seasonNumber), START_ATTEMPTS, isCancelled);
+                    // nothing can be played yet, so not the position either. Otherwise, the player knows if it's there
+                    if (!cancelled && !res.ready && res.status !== "error" && resumeAt > 0)
+                        setAskingResume(true);
                     while (!cancelled && !res.ready) {
                         // not-downloaded: it was deleted meanwhile
                         if (res.status === "error" || res.status === "not-downloaded")
@@ -194,6 +215,7 @@ export default function MediaPage() {
                 } catch (error) {
                     if (cancelled)
                         return;
+                    resetResume();
                     // the server can't be reached: the torrent isn't the cause, the same one can be tried again
                     if (isConnectionError(error)) {
                         setStartError({message: tError("network"), code: "connection"});
@@ -237,6 +259,7 @@ export default function MediaPage() {
         setError(undefined);
         setStartError(undefined);
         setPreloadFollowing(false);
+        resetResume();
     }
 
     const startTorrent = (selectTorrentId: string) => {
@@ -317,18 +340,17 @@ export default function MediaPage() {
     }
 
     const onClick = !torrentsLoading && bestTorrent ? handleTorrent : undefined;
-    const runtime = media?.type === "series" ? episodeDetails?.runtime : (media as iMovieDetails | undefined)?.runtime;
-    const resumeAt = media?.type === "series" ? watchedEpisode.runtime : (media && !media.complete ? media.progress : 0);
 
     return (<div className="flex flex-col gap-6 xl:gap-10">
         {meta}
+        {media && askingResume && <ResumeModal time={resumeAt} type={media.type} chooseAction={chooseResume} closeAction={closePlayer}/>}
         <MediaHero media={heroMedia} placeholderSrc={cardImage} childrenAction={() => {
             if (errorStr || !media)
                 return undefined;
             if (startVideo && streamPath && runtime !== undefined) {
                 const isSerie = media.type === "series";
                 return <VideoPlayer key={streamPath} media={media} user={user} src={`${API_URL}${streamPath}`} streamId={streamPath.replace(/^stream\/|\/stream\.m3u8$/g, "")} runtime={runtime ?? 0}
-                                    startAt={resumeAt}
+                                    startAt={resumeAt} resumeChoice={resumeChoice} askingResume={askingResume} askResumeAction={() => setAskingResume(true)} resumeChoiceAction={setResumeChoice}
                                     seasonNumber={isSerie ? watchedEpisode.season : undefined} episodeNumber={isSerie ? watchedEpisode.episode : undefined} episodeName={isSerie ? episodeDetails?.name : undefined}
                                     setErrorAction={setError} tAction={t} nextEpisodeAction={followingEpisode ? showFollowingEpisode : undefined} nextEpisodeShownAction={() => setPreloadFollowing(true)} endedAction={isSerie ? showFollowingEpisode : undefined}/>;
             }
@@ -410,7 +432,13 @@ export default function MediaPage() {
                 <div className="custom-loading-dark opacity-40"/>
             </div>}
 
-            {torrentId && !startVideo && <div className="absolute mx-auto w-full text-center bottom-1/20 max-w-70 animate-fade-in [animation-duration:1s]">
+            {/* the same as in the player, that replaces it once the beginning of the video is ready */}
+            {media && torrentId && !startVideo && resumeChoice === "wait" && <>
+                <ResumeWaiting time={resumeAt} type={media.type} startAction={() => setResumeChoice("start")}/>
+                <div className="absolute inset-x-0 bottom-0 z-20 h-4 bg-black-light"><ResumeMarker time={resumeAt} duration={(runtime ?? 0) * 60}/></div>
+            </>}
+
+            {torrentId && !startVideo && resumeChoice !== "wait" && <div className="absolute mx-auto w-full text-center bottom-1/20 max-w-70 animate-fade-in [animation-duration:1s]">
                 <SmallText className="my-2 xl:my-4 text-white">{t("mediaDownloading", {type})}</SmallText>
             </div>}
         </MediaHero>

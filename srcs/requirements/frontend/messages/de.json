@@ -53,6 +53,17 @@
     "resume": "Fortsetzen",
     "nextEpisode": "Nächste Folge",
     "goToPosition": "Zu {time} springen",
+    "resumeChoice": {
+      "title": "Wiedergabe fortsetzen?",
+      "question": "Möchtest du von Anfang an schauen oder noch ein paar Minuten warten, um dort weiterzuschauen, wo du aufgehört hast?",
+      "explanation": "Du warst bei {time}, und diese Stelle ist noch nicht heruntergeladen. Sobald sie es ist, geht {type, select, series {die Folge} other {der Film}} direkt dort weiter, wo du aufgehört hast.",
+      "wait": "Weiterschauen",
+      "start": "Von Anfang an schauen",
+      "resumeAt": "Weiter bei {time}",
+      "waiting": "Bitte warte ein paar Minuten, bis diese Stelle heruntergeladen ist. Danach geht {type, select, series {die Folge} other {der Film}} direkt dort weiter, wo du aufgehört hast.",
+      "notReady": "Bitte warte einen Moment, bis diese Stelle heruntergeladen ist.",
+      "ready": "Diese Stelle ist bereit: Klicke, um dort weiterzuschauen, wo du aufgehört hast."
+    },
     "release": "Veröffentlichung",
     "status": "Status",
     "statuses": {

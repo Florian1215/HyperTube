@@ -15,10 +15,11 @@ import {iMediaDetails} from "@/types/media";
 import IconButton from "@/components/ui/Button/IconButton";
 import {useQueryClient} from "@tanstack/react-query";
 import {iUser} from "@/types/user";
-import {tT} from "@/types/utils";
+import {tResumeChoice, tT} from "@/types/utils";
 import formatTime from "@/utils/formatTime";
 import WatchedMinutes from "@/utils/watchedMinutes";
 import EpisodeLabel from "@/components/EpisodeLabel";
+import ResumeWaiting, {ResumeMarker} from "@/components/ResumeWaiting";
 
 interface iAudioTrack {
     id: number
@@ -45,7 +46,7 @@ const SUBTITLE_RELOAD_DELAY = 15000;
 const NATIVE_SETTLE_DELAY = 1500;
 // the seconds of video ready after the position to resume before going there is offered
 const RESUME_MARGIN = 5;
-// how long the button to resume stays displayed once it's ready, before it follows the other controls
+// how long the button to resume stays displayed at first and once it's ready, before it follows the other controls
 const RESUME_ANNOUNCE_DELAY = 15000;
 
 function getSaved(key: string) {
@@ -70,7 +71,7 @@ function getSavedSubtitle(tracks: iSubtitleTrack[]) {
     return (sameLanguage.find(({track}) => !track.forced) ?? sameLanguage[0])?.index;
 }
 
-export default function VideoPlayer({media, src, streamId, runtime, startAt=0, seasonNumber, episodeNumber, episodeName, user, setErrorAction, tAction, nextEpisodeAction, nextEpisodeShownAction, endedAction}: {media: iMediaDetails, src: string, streamId: string, runtime: number, startAt?: number, seasonNumber?: number, episodeNumber?: number, episodeName?: string, user?: iUser, setErrorAction: (e: string) => void, tAction: tT, nextEpisodeAction?: () => void, nextEpisodeShownAction?: () => void, endedAction?: () => void}) {
+export default function VideoPlayer({media, src, streamId, runtime, startAt=0, resumeChoice, askingResume=false, askResumeAction, resumeChoiceAction, seasonNumber, episodeNumber, episodeName, user, setErrorAction, tAction, nextEpisodeAction, nextEpisodeShownAction, endedAction}: {media: iMediaDetails, src: string, streamId: string, runtime: number, startAt?: number, resumeChoice?: tResumeChoice, askingResume?: boolean, askResumeAction?: () => void, resumeChoiceAction: (choice: tResumeChoice) => void, seasonNumber?: number, episodeNumber?: number, episodeName?: string, user?: iUser, setErrorAction: (e: string) => void, tAction: tT, nextEpisodeAction?: () => void, nextEpisodeShownAction?: () => void, endedAction?: () => void}) {
     const videoRef = useRef<iNativeVideo>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const pauseCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -113,7 +114,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
     const [streamEnded, setStreamEnded] = useState(false);
     const queryClient = useQueryClient();
     const resumed = useRef(false);
-    // where the user stopped, while it's not transcoded yet: the video starts from its beginning meanwhile
+    // where the user stopped, while it's not transcoded yet: they wait for it, or the video starts from its beginning meanwhile
     const [resumeTarget, setResumeTarget] = useState<number>();
     const [resumeAnnounced, setResumeAnnounced] = useState(false);
     const pointerTypeRef = useRef("mouse");
@@ -121,24 +122,62 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
     const seekFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [seekFeedback, setSeekFeedback] = useState<{side: "left" | "right", amount: number}>();
     const barDuration = Math.max(fullDuration, downloadDuration);
-    const controlsVisible = showControls || showAudioMenu || showSubtitleMenu;
+    // also while the user is still choosing
+    const waitingResume = resumeTarget !== undefined && resumeChoice !== "start";
+    const waitingResumeRef = useRef(false);
+    const controlsVisible = showControls || showAudioMenu || showSubtitleMenu || waitingResume;
     const showNextEpisode = !!nextEpisodeAction && fullDuration > 0 && seekTime + min5 > fullDuration;
 
-    const resumeReady = resumeTarget !== undefined && downloadDuration >= resumeTarget + RESUME_MARGIN;
-    const showResume = resumeReady && !showNextEpisode;
+    const resumeReady = resumeTarget !== undefined && (streamEnded ? downloadDuration > resumeTarget : downloadDuration >= resumeTarget + RESUME_MARGIN);
+    const showResume = resumeTarget !== undefined && !waitingResume && !showNextEpisode;
 
     useEffect(() => {
-        if (!resumeReady)
+        if (!showResume)
             return;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setResumeAnnounced(true);
         const timeout = setTimeout(() => setResumeAnnounced(false), RESUME_ANNOUNCE_DELAY);
         return () => clearTimeout(timeout);
-    }, [resumeReady]);
+    }, [showResume, resumeReady]);
 
     // the whole video is shorter than the position (another version of it): there is nowhere to go
     if (resumeTarget !== undefined && streamEnded && downloadDuration > 0 && !resumeReady)
         setResumeTarget(undefined);
+
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video || waitingResume === waitingResumeRef.current)
+            return;
+        waitingResumeRef.current = waitingResume;
+        if (waitingResume)
+            video.pause();
+        else
+            video.play().catch(() => {});
+    }, [waitingResume]);
+
+    const goToResume = () => {
+        const video = videoRef.current;
+        if (!video || resumeTarget === undefined)
+            return;
+        waitingResumeRef.current = false;
+        video.currentTime = resumeTarget;
+        setResumeTarget(undefined);
+        video.play().then(() => {}).catch(() => {});
+    };
+
+    // asked before the stream was there: the answer decides, even if the position is available right away
+    const isResumeAsked = useEffectEvent(() => askingResume || resumeChoice !== undefined);
+    const onResumeMissing = useEffectEvent(() => askResumeAction?.());
+    const onResumeReady = useEffectEvent(() => goToResume());
+
+    useEffect(() => {
+        if (!waitingResume)
+            return;
+        if (resumeChoice === undefined)
+            onResumeMissing();
+        else if (resumeReady)
+            onResumeReady();
+    }, [waitingResume, resumeChoice, resumeReady]);
 
     const {data: letterboxd} = useLetterboxd(media.type === "movies" ? user?.id : undefined);
     // the end credits of a movie
@@ -226,7 +265,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
             setDownloadDuration(available);
             if (!resumed.current) {
                 resumed.current = true;
-                if (startAt > 0 && startAt < available)
+                if (startAt > 0 && startAt < available && !isResumeAsked())
                     video.currentTime = startAt;
                 else if (startAt > 0)
                     setResumeTarget(startAt);
@@ -293,7 +332,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                     setDownloadDuration(data.details.totalduration);
                 if (!resumed.current) {
                     resumed.current = true;
-                    if (startAt > 0 && startAt < data.details.totalduration)
+                    if (startAt > 0 && startAt < data.details.totalduration && !isResumeAsked())
                         video.currentTime = startAt;
                     else if (startAt > 0)
                         setResumeTarget(startAt);
@@ -322,7 +361,8 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
         const video = videoRef.current;
         if (!video)
             return;
-        video.play().then(() => {});
+        // paused right away when the position to resume is missing
+        video.play().catch(() => {});
     }, []);
 
     useEffect(() => {
@@ -345,7 +385,13 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
             canvas.height = video.videoHeight;
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
         };
-        const onPlay = () => setIsPlaying(true);
+        const onPlay = () => {
+            // hls.js also starts the video itself
+            if (waitingResumeRef.current)
+                video.pause();
+            else
+                setIsPlaying(true);
+        };
         const onPause = () => {
             drawPausedFrame();
             setIsPlaying(false);
@@ -366,7 +412,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
             setShowSubtitleMenu(false);
         setShowAudioMenu(false);
         const video = videoRef.current;
-        if (!video)
+        if (!video || waitingResumeRef.current)
             return;
 
         if (video.paused) {
@@ -382,7 +428,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
     /* ------------------------------------------------- DOUBLE TAP ------------------------------------------------- */
     const seekBy = (side: "left" | "right") => {
         const video = videoRef.current;
-        if (!video)
+        if (!video || waitingResumeRef.current)
             return;
         const delta = side === "left" ? -10 : 10;
         video.currentTime = Math.min(Math.max(0, video.currentTime + delta), video.duration || Infinity);
@@ -464,15 +510,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
         endedAction?.();
     };
 
-    const goToResume = () => {
-        const video = videoRef.current;
-        if (!video || resumeTarget === undefined)
-            return;
-        video.currentTime = resumeTarget;
-        setResumeTarget(undefined);
-        video.play().then(() => {}).catch(() => {});
-    };
-
     const logOnLetterboxd = () => {
         videoRef.current?.pause();
         openLetterboxd(media.id);
@@ -523,7 +560,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
 
     const handleSeekStart = (e: React.MouseEvent<HTMLDivElement>) => {
         const video = videoRef.current;
-        if (!video)
+        if (!video || waitingResume)
             return;
 
         playStateBeforeSeeking.current = isPlaying;
@@ -675,6 +712,9 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
 
             switch (e.code) {
                 case "Space":
+                    // a button of the choice to resume
+                    if (waitingResumeRef.current && active?.tagName === "BUTTON")
+                        return;
                     e.preventDefault();
                     togglePlay();
                     break;
@@ -682,13 +722,14 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                 case "ArrowRight":
                     e.preventDefault();
                     const newTime = video.currentTime + 10;
-                    if (newTime < video.duration)
+                    if (newTime < video.duration && !waitingResumeRef.current)
                         video.currentTime = newTime;
                     break;
 
                 case "ArrowLeft":
                     e.preventDefault();
-                    video.currentTime = Math.max(0, video.currentTime - 10);
+                    if (!waitingResumeRef.current)
+                        video.currentTime = Math.max(0, video.currentTime - 10);
                     break;
 
                 case "KeyF":
@@ -731,7 +772,11 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                 <div className="shrink-0 whitespace-pre leading-tight" dangerouslySetInnerHTML={{ __html: currentText }}/>
             </div>
         </div>}
-        {showResume && <button onClick={goToResume} className={`absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black hover:bg-white-light transition-opacity duration-300 ${controlsVisible || resumeAnnounced ? "opacity-100" : "opacity-0 pointer-events-none"}`}>{tAction("goToPosition", {time: formatTime(resumeTarget)})}</button>}
+        {waitingResume && resumeChoice === "wait" && <ResumeWaiting time={resumeTarget} type={media.type} startAction={() => resumeChoiceAction("start")}/>}
+        {showResume && <div className={`absolute top-2 right-3 sm:top-4 sm:right-6 z-30 flex flex-col items-end gap-1.5 transition-opacity duration-300 ${controlsVisible || resumeAnnounced ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+            <button onClick={goToResume} disabled={!resumeReady} className="px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black enabled:hover:bg-white-light disabled:text-gray disabled:cursor-default">{tAction("goToPosition", {time: formatTime(resumeTarget)})}</button>
+            <p role="status" className="max-w-48 sm:max-w-68 px-2 py-1 text-right text-xs sm:text-sm text-white bg-black/75 rounded-media">{tAction(resumeReady ? "resumeChoice.ready" : "resumeChoice.notReady")}</p>
+        </div>}
         <div className={`absolute inset-0 flex items-end pointer-events-none transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "opacity-0"}`}>
             {showNextEpisode &&
                 <button onClick={nextEpisodeAction} className="pointer-events-auto absolute top-2 right-3 sm:top-4 sm:right-6 z-30 px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white text-black hover:bg-white-light">{tAction("nextEpisode")}</button>}
@@ -770,7 +815,8 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, s
                     </div>
                 </div>
 
-                <div className="w-full h-4 bg-black-light border-t-black">
+                <div className="relative w-full h-4 bg-black-light border-t-black">
+                    {resumeTarget !== undefined && <ResumeMarker time={resumeTarget} duration={barDuration}/>}
                     <div ref={progressBarRef} className="h-full bg-gray cursor-pointer select-none" onMouseDown={handleSeekStart} style={{width: `${barDuration ? (downloadDuration / barDuration) * 100 : 0}%`}}>
                         <div className="pointer-events-none h-full bg-accent" style={{width: `${downloadDuration ? (seekTime / downloadDuration) * 100 : 0}%`}} />
                     </div>

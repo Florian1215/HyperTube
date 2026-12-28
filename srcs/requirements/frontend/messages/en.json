@@ -53,6 +53,17 @@
     "resume": "Resume",
     "nextEpisode": "Next episode",
     "goToPosition": "Go to {time}",
+    "resumeChoice": {
+      "title": "Resume watching?",
+      "question": "Do you want to watch from the start, or wait a few more minutes to get back to where you were?",
+      "explanation": "You were at {time}, and this part isn't downloaded yet. As soon as it is, the {type, select, series {episode} other {movie}} will start right where you left off.",
+      "wait": "Continue watching",
+      "start": "Watch from the start",
+      "resumeAt": "Resuming at {time}",
+      "waiting": "Please wait a few minutes while this part is downloaded. The {type, select, series {episode} other {movie}} will then start right where you left off.",
+      "notReady": "Please wait a moment while this part is downloaded.",
+      "ready": "This part is ready: click to go back to where you were."
+    },
     "release": "Release",
     "status": "Status",
     "statuses": {
