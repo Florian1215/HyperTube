@@ -29,6 +29,7 @@ export default function Stars({rating, size = 14, color = "accent", title, class
 
     return (<span role="img" title={label} aria-label={label} className={`flex items-center shrink-0 ${className}`}>
         {Array.from({length: Math.floor(stars)}, (_, i) => <StarIcon key={i} size={size} color={color}/>)}
-        {lastStar > 0 && <span className="overflow-hidden" style={{width: size * (lastStar === 0.25 ? QUARTER_WIDTH : lastStar)}}><StarIcon size={size} color={color}/></span>}
+        {/* a whole number of pixels: what comes after the stars would be placed between two pixels */}
+        {lastStar > 0 && <span className="overflow-hidden" style={{width: Math.round(size * (lastStar === 0.25 ? QUARTER_WIDTH : lastStar))}}><StarIcon size={size} color={color}/></span>}
     </span>);
 }
