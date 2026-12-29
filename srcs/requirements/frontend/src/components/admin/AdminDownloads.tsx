@@ -103,7 +103,7 @@ function ViewRow({view}: {view: iAdminView}) {
         <AdminCell>—</AdminCell>
         <AdminCell className="max-w-64">
             <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap">{t("view")}</span>
-            <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: view.watched_pourcent})}</p>
+            {view.watched_pourcent < 100 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: view.watched_pourcent})}</p>}
         </AdminCell>
         <AdminCell/>
     </AdminRow>);
@@ -158,7 +158,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
             {showPlayback && <p className="text-xs mt-1 whitespace-normal text-gray">
                 {download.played_seconds ? t("launch.played", {duration: formatDuration(download.played_seconds)}) : t("launch.unconfirmed")}
             </p>}
-            {download.watched_pourcent > 0 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
+            {download.watched_pourcent > 0 && download.watched_pourcent < 100 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
         </AdminCell>
         <AdminCell className="w-0 text-right pr-6">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>
