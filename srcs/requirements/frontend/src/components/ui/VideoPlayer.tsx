@@ -769,10 +769,9 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             </div>
         </div>}
         {waitingResume && <ResumeWaiting time={resumeTarget ?? startAt} type={media.type} startAction={fromStartAction}/>}
-        {/* stays visible under the cursor: its message only appears after a while */}
-        {showResume && <div className={`group/resume absolute top-2 right-3 sm:top-4 sm:right-6 z-30 flex flex-col items-end transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto ${controlsVisible || resumeAnnounced ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
-            <button onClick={goToResume} aria-disabled={!resumeReady} aria-describedby={resumeReady ? undefined : "resume-not-ready"} className={`px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white ${resumeReady ? "text-black hover:bg-white-light" : "text-gray cursor-default"}`}>{tAction("goToPosition", {time: formatTime(resumeTarget)})}</button>
-            {!resumeReady && <p id="resume-not-ready" role="tooltip" className="absolute top-full mt-1.5 w-max max-w-48 sm:max-w-68 px-2 py-1 text-right text-xs sm:text-sm text-white bg-black/75 rounded-media pointer-events-none opacity-0 transition-opacity duration-200 group-hover/resume:opacity-100 group-hover/resume:delay-700 group-has-focus-visible/resume:opacity-100 pointer-coarse:group-focus-within/resume:opacity-100">{tAction("resumeChoice.notReady")}</p>}
+        {/* stays visible under the cursor: the browser only displays its title after a while */}
+        {showResume && <div className={`absolute top-2 right-3 sm:top-4 sm:right-6 z-30 transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto ${controlsVisible || resumeAnnounced ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+            <button onClick={goToResume} aria-disabled={!resumeReady} title={resumeReady ? undefined : tAction("resumeChoice.notReady")} className={`px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white ${resumeReady ? "text-black hover:bg-white-light" : "text-gray cursor-default"}`}>{tAction("goToPosition", {time: formatTime(resumeTarget)})}</button>
         </div>}
         <div className={`absolute inset-0 flex items-end pointer-events-none transition-opacity duration-300 ${controlsVisible ? "opacity-100" : "opacity-0"}`}>
             {showNextEpisode &&
