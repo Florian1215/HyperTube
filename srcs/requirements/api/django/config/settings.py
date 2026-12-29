@@ -49,10 +49,6 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'users.tasks.sync_letterboxd_accounts',
         'schedule': crontab(minute='*/15'),
     },
-    'rotate-featured-medias': {
-        'task': 'medias.tasks.rotate_featured_medias',
-        'schedule': crontab(hour=6, minute=0),
-    },
 }
 
 CACHES = {
