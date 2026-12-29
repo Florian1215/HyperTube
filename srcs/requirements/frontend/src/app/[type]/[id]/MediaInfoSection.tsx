@@ -13,7 +13,6 @@ import useFormatDate from "@/utils/formatDate";
 import ExpandableText from "@/components/ui/ExpandableText";
 import ProfilePicture from "@/components/ProfilePicture";
 import OpinionBadges from "@/components/OpinionBadges";
-import UserRating from "@/components/UserRating";
 import Rating from "@/components/Rating";
 import Stars, {useRatingLabel} from "@/components/Stars";
 import {openMenuOnTouch, useMediaRightClick} from "@/components/MediaRightClick";
@@ -55,7 +54,6 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
             {menu}
             <TitleMedia media={media}/>
         </div>
-        <UserRating media={media}/>
         {
             releaseDate > today &&
             <InfoMedia name={t("release")}>
