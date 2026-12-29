@@ -51,7 +51,8 @@ export default function SearchModal() {
                  if ((e.target as HTMLElement).closest("a"))
                      closeSearch();
              }}>
-            <div className={`relative z-10 bg-dwhite shrink-0 pr-(--scrollbar-width) ${scrolled ? "animate-search-down" : ""}`}>
+            {/* above the input and the close button of the search (z-10 and z-20): the menu of the profile opens over them */}
+            <div className={`relative z-30 bg-dwhite shrink-0 pr-(--scrollbar-width) ${scrolled ? "animate-search-down" : ""}`}>
                 <Navbar/>
             </div>
             <Search modal={true}/>
