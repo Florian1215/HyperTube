@@ -1,4 +1,3 @@
-// Serves dist/ on a computer. The API is proxied: unlike an app installed on a TV, a browser enforces CORS
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {dirname, extname, join, normalize} from 'node:path';

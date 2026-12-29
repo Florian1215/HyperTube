@@ -1,13 +1,11 @@
 import Foundation
 
-/// An answer of the API that is not a success
 struct HTTPError: Error {
     let status: Int
     let body: Data
 
     var isNotFound: Bool { status == 404 }
 
-    /// Message of the API ({"detail": ...}, {"message": ...} or {"field": ["..."]}), nil when unknown
     var message: String? {
         guard let content = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return nil }
         for key in ["detail", "message"] {
@@ -25,8 +23,6 @@ extension Error {
     var isCancellation: Bool { self is CancellationError || (self as? URLError)?.code == .cancelled }
 }
 
-/// JSON requests to the API with the tokens of the current account. A 401 refreshes the access token once and sends the
-/// request again, like apiClient on the website; a refused refresh token signs the account out
 final class APIClient: @unchecked Sendable {
     let tokens: TokenStore
     var onSessionExpired: (@Sendable () -> Void)?
@@ -43,12 +39,10 @@ final class APIClient: @unchecked Sendable {
         self.tokens = tokens
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 30
-        // The pictures of the lists come back often
         configuration.urlCache = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         session = URLSession(configuration: configuration)
     }
 
-    /* ------------------------------------------------ REQUESTS ------------------------------------------------ */
     func get<T: Decodable>(_ path: String, query: [String: Any?] = [:]) async throws -> T {
         try decode(try await send("GET", path, query: query))
     }
@@ -57,7 +51,6 @@ final class APIClient: @unchecked Sendable {
         try decode(try await send(method, path, query: query, body: body))
     }
 
-    /// The body of the answer, empty for a 204
     @discardableResult
     func send(_ method: String, _ path: String, query: [String: Any?] = [:], body: [String: Any]? = nil) async throws -> Data {
         var request = URLRequest(url: url(path, query: query))
@@ -92,7 +85,6 @@ final class APIClient: @unchecked Sendable {
         return data
     }
 
-    /// A file of the stream (tracks.json, subtitles), not cached: they grow while transcoding
     func file(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -115,14 +107,12 @@ final class APIClient: @unchecked Sendable {
         return components.url!
     }
 
-    /* ------------------------------------------------ REFRESH ------------------------------------------------- */
     fileprivate enum RefreshResult {
         case token(String)
         case signedOut
         case failed
     }
 
-    /// One refresh at a time: the requests that failed together wait for the same new token
     fileprivate actor Refresher {
         func refresh(sent: String, client: APIClient) async -> RefreshResult {
             let tokens = client.tokens
@@ -139,7 +129,6 @@ final class APIClient: @unchecked Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["refresh": refresh])
 
-            // A network or server error keeps the session, only a refused refresh token (400, 401) signs out
             guard let (data, response) = try? await client.session.data(for: request) else { return .failed }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if (200..<300).contains(status), let token = try? client.decoder.decode(Token.self, from: data) {

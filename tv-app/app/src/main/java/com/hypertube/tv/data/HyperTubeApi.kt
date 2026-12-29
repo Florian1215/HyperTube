@@ -11,13 +11,10 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-// Endpoints used by the website services (src/services/*.service.ts)
 interface HyperTubeApi {
-    /* ----------------------------------------------- MEDIAS ----------------------------------------------- */
     @GET("{type}/")
     suspend fun medias(@Path("type") type: String, @Query("page") page: Int, @Query("search") search: String? = null): Page<Media>
 
-    // featured, directstream, upcoming, continue-watching, friends-activity, top-rated
     @GET("{type}/{list}/")
     suspend fun mediaList(@Path("type") type: String, @Path("list") list: String, @Query("page") page: Int? = null): Page<Media>
 
@@ -51,7 +48,6 @@ interface HyperTubeApi {
     @HTTP(method = "DELETE", path = "{type}/{id}/watchlist/")
     suspend fun removeFromWatchlist(@Path("type") type: String, @Path("id") id: String): Response<ResponseBody>
 
-    /* ---------------------------------------------- TORRENTS ---------------------------------------------- */
     @GET("{type}/{id}/torrents/")
     suspend fun torrents(
         @Path("type") type: String,
@@ -61,7 +57,6 @@ interface HyperTubeApi {
         @Query("exclude") exclude: String? = null,
     ): Page<Torrent>
 
-    // A series is requested by season, never by episode
     @GET("{type}/{id}/torrents/request/")
     suspend fun torrentRequest(
         @Path("type") type: String,
@@ -93,7 +88,6 @@ interface HyperTubeApi {
         @Query("episode_number") episode: Int? = null,
     ): TorrentStream
 
-    /* ------------------------------------------- PEOPLE & USERS ------------------------------------------- */
     @GET("people/")
     suspend fun people(@Query("search") search: String, @Query("page") page: Int): Page<People>
 
@@ -130,8 +124,6 @@ interface HyperTubeApi {
     @GET("users/following/activity/")
     suspend fun followingActivity(): Page<Media>
 
-    /* ------------------------------------------- TV SIGN-IN ----------------------------------------------- */
-    // See README, backend in users/tv_login.py
     @POST("auth/tv/")
     suspend fun startTvLogin(): TvLoginSession
 
@@ -141,7 +133,6 @@ interface HyperTubeApi {
     @POST("auth/logout/")
     suspend fun logout(@Body body: JsonObject): Response<ResponseBody>
 
-    /* ---------------------------------------------- TV CAST ----------------------------------------------- */
     @GET("tv/poll/")
     suspend fun tvPoll(@Query("device") device: String): TvPoll
 }

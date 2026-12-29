@@ -7,7 +7,6 @@ import hasPerm from "@/utils/hasPerm";
 import PageMeta from "@/components/PageMeta";
 import {PAGE_PX} from "@/utils/spacing";
 
-/** A page reserved to the admins: the others are sent back to the home page. */
 export default function AdminPage({title, children}: {title: string, children: React.ReactNode}) {
     const {user, loading} = useAuth();
     const router = useRouter();

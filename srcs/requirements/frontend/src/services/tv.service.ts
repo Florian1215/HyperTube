@@ -3,7 +3,6 @@ import {useLocale} from "next-intl";
 import apiClient from "@/services/apiClient";
 import {tMedia} from "@/types/utils";
 
-/** Asked once per page load: if it fails, the TV option stays hidden until the page is reloaded. */
 export function useTvStatus(enabled = true) {
     const locale = useLocale();
 

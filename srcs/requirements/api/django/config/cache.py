@@ -12,7 +12,6 @@ LIFETIME_RECENT = timedelta(days=3)
 LIFETIME_STABLE = timedelta(days=30)
 
 RECENT_DAYS = 60
-# older than this, a request is handled by an admin (/requests): before, C411 is checked every night
 OLD_DAYS = 365
 
 
@@ -29,7 +28,6 @@ def old_release_cutoff():
 
 
 def is_old(release_date):
-    """Released more than a year ago: an unknown date is a media not released yet."""
     return bool(release_date) and release_date < old_release_cutoff()
 
 

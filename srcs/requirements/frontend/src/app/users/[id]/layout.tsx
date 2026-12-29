@@ -4,7 +4,6 @@ import {getLocale, getTranslations} from "next-intl/server";
 import {iUser} from "@/types/user";
 import {fetchApi, linkPreview, previewVersion} from "@/utils/linkPreview";
 
-/** The preview of a link to a profile: the picture, the follows and the last medias watched, when the history of the user is public. */
 export async function generateMetadata({params}: {params: Promise<{id: string}>}): Promise<Metadata> {
     const {id} = await params;
     if (!/^\d+$/.test(id))

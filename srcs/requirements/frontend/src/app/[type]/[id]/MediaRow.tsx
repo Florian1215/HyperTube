@@ -23,15 +23,12 @@ type tMediaRow = {
     href?: string
     onClick?: () => void
     menu?: React.ReactNode
-    // its place in the list: the rows appear one after the other
     order?: number
-    // see utils/clickedMedia.ts
     mediaKey?: string
     onContextMenu?: (e: React.MouseEvent) => void
 }
 
 const ROW_DELAY = 40;
-/** The rows after it are not on the screen yet: they don't wait longer. */
 const MAX_DELAYED_ROWS = 12;
 
 export default function MediaRow({number, title, subtitle, overview, image, alt, progress, user, isSelected, href, onClick, menu, onContextMenu, order, mediaKey}: tMediaRow) {
@@ -68,7 +65,6 @@ export default function MediaRow({number, title, subtitle, overview, image, alt,
     </tr>);
 }
 
-/** Placeholder with the same columns and line heights as a MediaRow. */
 export function MediaRowLoading() {
     const bar = (className: string) => <div className={`flex items-center ${className}`}><div className="custom-loading rounded-media"/></div>;
 

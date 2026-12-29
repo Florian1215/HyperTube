@@ -15,7 +15,6 @@ import ProfilePicture from "@/components/ProfilePicture";
 const MENU_WIDTH = 256;
 const MENU_HEIGHT = 320;
 
-/** The arrow next to an admin who requested a media: gives the request to the user it was made for. */
 export default function RequesterPicker({request, user}: {request: iAdminRequest, user: iUser}) {
     const t = useTranslations("adminPanel");
     const [position, setPosition] = useState<iAxe>();
@@ -25,7 +24,6 @@ export default function RequesterPicker({request, user}: {request: iAdminRequest
         const rect = container.current?.getBoundingClientRect();
         if (position || !rect)
             return setPosition(undefined);
-        // the table scrolls and would cut the menu: placed on the screen instead, entirely visible
         setPosition({
             x: Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8)),
             y: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - MENU_HEIGHT - 8)),
@@ -63,7 +61,6 @@ function UserMenu({request, user, position, container, close}: {request: iAdminR
 
         document.addEventListener("pointerdown", closeOutside);
         document.addEventListener("keydown", closeOnEscape);
-        // the menu doesn't follow the page, but its own list can scroll
         window.addEventListener("scroll", closeOutside, true);
         return () => {
             document.removeEventListener("pointerdown", closeOutside);
@@ -77,7 +74,6 @@ function UserMenu({request, user, position, container, close}: {request: iAdminR
         if (saving)
             return;
         setSaving(true);
-        // null after an error, like the empty answer of the API
         const saved = await execute(async () => {
             await updateRequestUser(locale, request.id, user.id, newUser.id);
             return true;

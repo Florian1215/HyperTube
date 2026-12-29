@@ -1,7 +1,5 @@
 import SwiftUI
 
-/* -------------------------------------------------------- USER ----------------------------------------------------- */
-/// Port of src/app/users/[id]/page.tsx: profile, follow button and history (movies, series, watchlist)
 struct UserView: View {
     let id: Int
     @Environment(AppModel.self) private var app
@@ -25,7 +23,6 @@ struct UserView: View {
                 model.load()
             }
         }
-        // Watched state or watchlist changed from the context menu
         .onChange(of: app.changes) { Task { await model?.loadTabs() } }
     }
 
@@ -36,7 +33,6 @@ struct UserView: View {
         } else if model.error && model.user == nil {
             ErrorMessage { model.load() }
         } else if let user = model.user {
-            // Follow only when signed in and not on its own profile
             let canFollow = app.user != nil && app.user?.id != user.id
             VStack(spacing: 36) {
                 HStack(spacing: 48) {
@@ -79,8 +75,6 @@ struct UserView: View {
     }
 }
 
-/* ------------------------------------------------------- PEOPLE ---------------------------------------------------- */
-/// Port of src/app/people/[id]/page.tsx: infos of the person, then its medias by role
 struct PeopleView: View {
     let id: String
     @Environment(AppModel.self) private var app
@@ -104,7 +98,6 @@ struct PeopleView: View {
                 model.load()
             }
         }
-        // Watched state changed from the context menu
         .onChange(of: app.changes) {
             if let role = model?.role { model?.reloadMedias(role) }
         }
@@ -151,7 +144,6 @@ struct PeopleView: View {
     }
 }
 
-/// PersonInfo of the website on a pane of glass: picture on the left, name, department, dates and biography on the right
 private struct PersonInfo: View {
     let person: Person
     @Environment(AppModel.self) private var app
@@ -189,7 +181,6 @@ private struct PersonInfo: View {
                         Text(value).font(HTText.body)
                     }
                 }
-                // ExpandableText of the website: OK shows the whole biography
                 if !person.biography.isEmpty {
                     Button { expanded.toggle() } label: {
                         Text(person.biography)
@@ -209,8 +200,6 @@ private struct PersonInfo: View {
     }
 }
 
-/* -------------------------------------------------------- GRIDS ---------------------------------------------------- */
-/// 3 big cards per line, the next page is loaded when the last line shows up
 struct MediaGrid: View {
     let medias: [Media]
     var inHistory = false
@@ -220,7 +209,6 @@ struct MediaGrid: View {
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 50), count: 3), spacing: 60) {
-            // The history has the same movie several times when it was watched again
             ForEach(Array(medias.enumerated()), id: \.element.listKey) { index, media in
                 MediaCard(media: media, label: label(media), inHistory: inHistory) {
                     app.open(.media(type: media.type, id: media.id))

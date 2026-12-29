@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 data class HomeState(
-    // null while loading
     val featured: List<Media>? = null,
     val popular: List<Media>? = null,
     val mostRated: List<Media>? = null,
@@ -33,7 +32,6 @@ data class HomeState(
     val error: Boolean = false,
 )
 
-// Same sections as the home page of the website (src/app/page.tsx)
 @OptIn(FlowPreview::class)
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.repository

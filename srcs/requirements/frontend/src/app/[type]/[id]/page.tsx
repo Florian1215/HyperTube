@@ -33,12 +33,9 @@ import {getClickedImage, getEpisodeKey} from "@/utils/clickedMedia";
 import PageMeta from "@/components/PageMeta";
 import {castToTv, useTvStatus} from "@/services/tv.service";
 
-// the same request is sent again after a network or server error, before giving up
 const START_ATTEMPTS = 2;
-// the download goes on during a cut: it's waited for longer once started
 const STATUS_ATTEMPTS = 5;
 
-/** The download failed: its detail, and its code when it's the same with every torrent. */
 class StreamError extends Error {
     code: tTorrentStream["error_code"];
 
@@ -69,7 +66,6 @@ export default function MediaPage() {
     const [streamPath, setStreamPath] = useState<string | undefined>();
     const {addNotification} = useNotification();
     const [errorStr, setError] = useState<undefined | string>();
-    // the stream could not be started: shown above the buttons, a click opens the torrent selection
     const [startError, setStartError] = useState<{message: string, code?: tTorrentStream["error_code"] | "download_limit" | "connection" | "unavailable"} | undefined>();
     const tError = useTranslations("notifications.error");
     const tSuccess = useTranslations("notifications.success");
@@ -82,7 +78,6 @@ export default function MediaPage() {
     const toggleWatchlist = useWatchlist();
     const featureBtn= (media && hasPerm(user, "medias.can_recommend_medias")) ? () => openModal({type: "set-feature", media: media}) : undefined;
     const [selectedEpisode, setSelectedEpisode] = useState<iWatchEpisode>();
-    // an episode picked in the list or opened from a link (friends activity) shows its own image in the hero
     const [episodeChosen, setEpisodeChosen] = useState(false);
     const nextEpisode = media && "next_episode" in media ? media.next_episode : undefined;
     const urlEpisode = useUrlEpisode(type);
@@ -92,7 +87,6 @@ export default function MediaPage() {
         episode: urlEpisode?.episode ?? nextEpisode?.episode_number ?? 1,
         season: urlEpisode?.season ?? nextEpisode?.season_number ?? 1,
     };
-    // the torrents that failed to start for this movie / episode: the API selects another one
     const [failedTorrents, setFailedTorrents] = useState<Record<string, string[]>>({});
     const episodeKey = (s: number, e: number) => type === "series" ? `${s}-${e}` : "movie";
     const excludedIds = failedTorrents[episodeKey(watchedEpisode.season, watchedEpisode.episode)];
@@ -100,13 +94,11 @@ export default function MediaPage() {
     const {data: season, isLoading: seasonLoading} = useSeason(id, watchedEpisode.season, type === "series");
     const episodeDetails = season?.episodes.find((e) => e.episode_number === watchedEpisode.episode);
     const episodeBackdrop = type === "series" && (episodeChosen || !!urlEpisode) ? episodeDetails?.poster_url : undefined;
-    // the image of the serie is not displayed while waiting for the one of the episode
     const heroMedia = urlEpisode && seasonLoading ? undefined : media && episodeBackdrop ? {...media, backdrop_url: episodeBackdrop} : media;
     const mediaKey = `${type}/${id}`;
     const [cardImage, setCardImage] = useState(() => getClickedImage(mediaKey));
     const launching = !!torrentId && !errorStr;
 
-    // the episode asked in the URL becomes the selected one, then the URL is cleaned
     useEffect(() => {
         if (!urlEpisode || !media)
             return;
@@ -122,9 +114,7 @@ export default function MediaPage() {
     const queryClient = useQueryClient();
     const bestTorrent = torrents?.results.find((torrent) => torrent.is_selected);
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
-    // C411 is down or refuses our requests (too many of them): nothing says that the torrent doesn't exist
     const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
-    // the search failed: same thing
     const torrentsDown = unavailable && !!torrentsError && !(torrentsError instanceof ApiError && torrentsError.status === 404);
     const {data: torrentRequest} = useTorrentRequest(media, watchedEpisode.season, !!user && unavailable && !torrentsDown);
     const {data: tvStatus} = useTvStatus(!!user);
@@ -163,7 +153,6 @@ export default function MediaPage() {
 
     const runtime = media?.type === "series" ? episodeDetails?.runtime : (media as iMovieDetails | undefined)?.runtime;
     const resumeAt = media?.type === "series" ? watchedEpisode.runtime : (media && !media.complete ? media.progress : 0);
-    // the position to resume isn't downloaded: it's waited for, unless the user prefers to watch from the start
     const [resumeMissing, setResumeMissing] = useState(false);
     const [fromStart, setFromStart] = useState(false);
     const waitingResume = resumeMissing && !fromStart;
@@ -193,11 +182,9 @@ export default function MediaPage() {
                     const seasonNumber = media?.type === "series" ? watchedEpisode.season : undefined;
                     const isCancelled = () => cancelled;
                     let res = await retry(() => torrentStreaming(torrentId, episode, seasonNumber), START_ATTEMPTS, isCancelled);
-                    // nothing can be played yet, so not the position either. Otherwise, the player knows if it's there
                     if (!cancelled && !res.ready && res.status !== "error" && resumeAt > 0)
                         setResumeMissing(true);
                     while (!cancelled && !res.ready) {
-                        // not-downloaded: it was deleted meanwhile
                         if (res.status === "error" || res.status === "not-downloaded")
                             throw new StreamError(res);
                         await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -211,21 +198,17 @@ export default function MediaPage() {
                     if (cancelled)
                         return;
                     resetResume();
-                    // the server can't be reached: the torrent isn't the cause, the same one can be tried again
                     if (isConnectionError(error)) {
                         setStartError({message: tError("network"), code: "connection"});
                         setTorrentId(undefined);
                         return;
                     }
-                    // the detail of the error (API, download or transcode server), an empty one shows "unknown error"
                     setStartError({message: error instanceof Error ? error.message : "", code: error instanceof StreamError ? error.code : error instanceof ApiError && error.status === 429 ? "download_limit" : null});
-                    // the API can't start any download for now: not the torrent's fault either
                     if (error instanceof ApiError && error.status === 503) {
                         setStartError({message: error.message, code: "unavailable"});
                         setTorrentId(undefined);
                         return;
                     }
-                    // the transcode server is down, or too many downloads without an account: not the torrent's fault, it can be retried later
                     if (error instanceof StreamError && error.code === "transcode_unreachable" || error instanceof ApiError && error.status === 429) {
                         setTorrentId(undefined);
                         return;
@@ -233,7 +216,6 @@ export default function MediaPage() {
                     const key = episodeKey(watchedEpisode.season, watchedEpisode.episode);
                     setFailedTorrents((failed) => ({...failed, [key]: [...(failed[key] ?? []).filter((id) => id !== torrentId), torrentId]}));
                     setTorrentId(undefined);
-                    // the list without this torrent is loaded right away: the other ones when they are displayed again
                     void queryClient.invalidateQueries({queryKey: ["torrents", media?.type ?? "", media?.id ?? ""], refetchType: "none"});
                 }
             }
@@ -355,24 +337,17 @@ export default function MediaPage() {
             const iconButtonClass = `${className} px-2! sm:px-3! flex items-center justify-center`;
             const transcodeDown = startError?.code === "transcode_unreachable";
             const downloadLimit = startError?.code === "download_limit";
-            // another torrent would fail the same way
             const noRetry = transcodeDown || downloadLimit;
             const errorButtonClass = "h-auto! py-1.5 sm:py-2 text-white! bg-red! enabled:hover:bg-red-hover!";
 
             if (startVideo || torrentId)
                 return undefined;
             const gapClass = "gap-3 sm:gap-4 xl:gap-5";
-            // the same gap separates the title, the error banner, the buttons (from each other too) and the message: the texts are
-            // trimmed to their capitals, or their line box would add to it
             return (<div className={`relative flex flex-col z-30 items-center pb-1 sm:pb-2 xl:pb-4 ${gapClass}`}>
                 {media?.type === "series" && <EpisodeLabel season={watchedEpisode.season} episode={watchedEpisode.episode} className="custom-caps-trim"/>}
-                {/* the banner always takes the width of the Watch, Feature and Watchlist buttons, even when some are hidden:
-                    an invisible copy of them gives the width, w-0 min-w-full keeps a long message from widening it */}
                 <div className={`flex flex-col items-stretch ${gapClass}`}>
                 {startError !== undefined && <div>
                     <div className="flex w-0 min-w-full">
-                        {/* the next torrent of the automatic selection: the failed ones are skipped */}
-                        {/* the transcode server is down, or the limit is reached: every torrent would fail the same way, nothing to click */}
                         <Button variant="secondary" darkMode={false} onClick={noRetry ? undefined : (onClick ?? (() => handleRightClick()))}
                                 className={`flex-1 min-w-0 ${errorButtonClass} whitespace-normal! normal-case! font-medium flex flex-col items-center text-center text-xs! sm:text-sm! xl:text-base!`}>
                             {noRetry ? <span>{t(downloadLimit ? "downloadLimit" : "transcodeUnreachable")}</span> : <>
@@ -388,13 +363,11 @@ export default function MediaPage() {
                         <Button className={`${classNameFlex} px-2! sm:px-4!`}><BookmarkIcon size={20}/><span className="hidden lg:block custom-caps-trim">{t("watchlist")}</span></Button>
                     </div>
                 </div>}
-                {/* the labels appear one after the other as the screen grows, so the whole row always fits in the image */}
                 <div className={`flex flex-wrap justify-center ${gapClass}`}>
                     <Button variant="secondary" darkMode={false} className={classNameFlex} onClick={onClick} onContextMenu={handleRightClick}><PlayPauseIcon size={16} className="size-3 sm:size-4" color={onClick ? "black" : "gray"}/><span className="custom-caps-trim">{t(resumeAt > 0 ? "resume" : "watch")}</span></Button>
                     {startError !== undefined && !noRetry && <Button variant="secondary" darkMode={false} className={iconButtonClass} onClick={() => handleRightClick()}>
                         <span title={tModal("title")}><TorrentListIcon size={20} className="size-4 sm:size-5"/></span>
                     </Button>}
-                    {/* the center of a star is below the middle of its box: raised by 1px to look centered */}
                     {featureBtn && <Button variant="secondary" darkMode={false} className={`${className} px-2! sm:px-4!`} onClick={featureBtn}><span className="hidden md:block custom-caps-trim">{t("setFeature")}</span><span className="block md:hidden -translate-y-px"><StarIcon size={19} color="black"/></span></Button>}
                     {user && media && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void toggleWatchlist(media)}><BookmarkIcon size={20} color="white" filled={media.in_watchlist}/><span className="hidden lg:block custom-caps-trim">{t("watchlist")}</span></Button>}
                     {user && media && tvStatus?.online && <Button variant="outline" darkMode={false} className={`${classNameFlex} px-2! sm:px-4!`} onClick={() => void castMedia()}><TvIcon size={20} color="white"/><span className="hidden lg:block custom-caps-trim">{t("castToTv")}</span></Button>}
@@ -420,13 +393,11 @@ export default function MediaPage() {
                 </div>
             </div>}
 
-            {/* the lights go down while the media gets ready */}
             {launching && !waitingResume && <div className="absolute inset-0 animate-fade-in [animation-duration:2.5s]">
                 <div className="absolute inset-0 bg-radial from-transparent to-black"/>
                 <div className="custom-loading-dark opacity-40"/>
             </div>}
 
-            {/* the same as in the player, that replaces it once the beginning of the video is ready */}
             {media && torrentId && !startVideo && waitingResume && <div className="absolute inset-0 animate-fade-in">
                 <ResumeWaiting time={resumeAt} type={media.type} startAction={() => setFromStart(true)}/>
                 <div className="absolute inset-x-0 bottom-0 z-20 h-4 bg-black-light"><ResumeMarker time={resumeAt} duration={(runtime ?? 0) * 60}/></div>

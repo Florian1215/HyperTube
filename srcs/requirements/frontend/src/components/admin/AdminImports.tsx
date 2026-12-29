@@ -9,17 +9,14 @@ import DownloadStatus from "@/components/admin/DownloadStatus";
 import SubtitlesModal from "@/components/admin/SubtitlesModal";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatDateTime, MediaThumbnail} from "@/components/admin/AdminTable";
 
-/** The movies and episodes imported by the admins, listed until they are deleted; the subtitles of the selected one are edited in a modal. */
 export default function AdminImports({index, setIndexAction, selected, selectAction}: {index: number, setIndexAction: (index: number) => void, selected?: iAdminDownload, selectAction: (download?: iAdminDownload) => void}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
     const {data: imports} = useAdminImports(index);
     const lastPage = imports ? Math.max(1, Math.ceil(imports.count / imports.per_page)) : index;
-    // its status is the one of the list, once it's in it
     const download = selected && (imports?.results.find(({id}) => id === selected.id) ?? selected);
     const modal = download && <SubtitlesModal key={download.id} download={download} closeAction={() => selectAction(undefined)}/>;
 
-    // some of them were deleted meanwhile
     useEffect(() => {
         if (index > lastPage)
             setIndexAction(lastPage);

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Port of src/app/page.tsx: the featured medias in the hero, then the rows of the website
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @State private var model = HomeModel()
@@ -63,9 +62,6 @@ struct HomeView: View {
     }
 }
 
-/* -------------------------------------------------------- HERO ----------------------------------------------------- */
-/// The featured medias, sliding every 6 seconds like the website (not while the pointer is over it). The backdrop
-/// extends under the sidebar of glass, the title and the buttons sit on a pane of glass
 private struct Hero: View {
     let medias: [Media]?
     @Binding var index: Int
@@ -141,7 +137,6 @@ private struct Hero: View {
         }
     }
 
-    /// Previous / next and the dots of the slides on a capsule of glass
     private func pager(_ count: Int) -> some View {
         HStack(spacing: 12) {
             Button { slide(-1, count: count) } label: { Image(systemName: "chevron.left") }

@@ -1,4 +1,3 @@
-"""The .torrent files uploaded by an admin for the requests that the automatic search can't satisfy."""
 import re
 
 import libtorrent as lt
@@ -16,7 +15,6 @@ SAMPLE_RE = re.compile(r'(?<![A-Za-z])sample(?![A-Za-z])', re.IGNORECASE)
 
 
 def check_whole_season(files, season, episodes):
-    """Refuses a torrent without all the episodes already released."""
     released = [e.episode_number for e in episodes if is_released(e.release_date)]
     missing = []
     for number in released or [e.episode_number for e in episodes]:
@@ -29,8 +27,6 @@ def check_whole_season(files, season, episodes):
 
 
 def import_torrent(torrent_request, content):
-    """Saves the .torrent, starts the download of what was requested and tells the users it's available.
-    A season has to be complete."""
     media, season = torrent_request.media, torrent_request.season
     try:
         info = lt.torrent_info(lt.bdecode(content))
@@ -39,7 +35,6 @@ def import_torrent(torrent_request, content):
     files = get_torrent_files(info)
     videos = [f for f in files if f[1].lower().endswith(VIDEO_EXTENSIONS) and not SAMPLE_RE.search(f[1])]
     episodes = list(season.episodes.all()) if season else []
-    # the episodes are found by the name of their file, except the only video of a season of one episode
     is_pack = season is not None and not (len(videos) == 1 and len(episodes) == 1)
     try:
         if is_pack:
@@ -51,7 +46,6 @@ def import_torrent(torrent_request, content):
 
     title = info.name()
     torrent, _ = Torrent.objects.update_or_create(
-        # the same torrent can also be in the results of the automatic search, for this media or another one
         id=f'import-{media.id}-{info.info_hash()}',
         defaults={
             'media': media,
@@ -70,7 +64,6 @@ def import_torrent(torrent_request, content):
     try:
         download = make_available(torrent, season)
     except APIException:
-        # not started (disk full): the torrent must not be offered to the users
         if not torrent.downloaded.exists():
             torrent.delete()
         raise
@@ -78,8 +71,6 @@ def import_torrent(torrent_request, content):
 
 
 def make_available(torrent, season):
-    """The download is started for the first user who asked, and everyone who asked has it in "Continue watching".
-    Only the next episode they will watch is downloaded: the other ones are when they are played."""
     requests_made = TorrentRequest.objects.filter(media=torrent.media, season=season, available_at__isnull=True)
     first = requests_made.select_related('user', 'season').order_by('created_at').first()
     episode = (first.get_next_episode() or season.episodes.first()) if torrent.is_season_pack else None

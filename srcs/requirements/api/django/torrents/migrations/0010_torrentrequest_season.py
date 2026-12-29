@@ -3,7 +3,6 @@ from django.db import migrations, models
 
 
 def episodes_to_seasons(apps, schema_editor):
-    """The episodes a user asked for become one request of their season: it's still waiting if one of them is."""
     TorrentRequest = apps.get_model('torrents', 'TorrentRequest')
     kept = {}
     for request in TorrentRequest.objects.filter(episode__isnull=False).select_related('episode').order_by('created_at', 'id'):
@@ -32,7 +31,6 @@ def seasons_to_episodes(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    # PostgreSQL refuses to alter a table whose rows were changed in the same transaction
     atomic = False
 
     dependencies = [

@@ -120,7 +120,6 @@ import kotlinx.coroutines.delay
 
 val SCREEN_PADDING: Dp = 48.dp
 private const val SLIDE_MS = 6000
-// Same stacks as the website: closed the episodes only peek out behind the series, open each one can be read
 private val STACK_OFFSET = 8.dp
 private val STACK_OFFSET_OPEN = 46.dp
 private val STACK_OFFSET_Y = 3.dp
@@ -189,7 +188,6 @@ fun HomeScreen(nav: Navigator) {
 
     menu?.let { MediaMenu(it, onDismiss = { menu = null }) }
 
-    // The hero gets the focus when the page opens, once its content is there
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(state.featured) {
         if (!focused && !state.featured.isNullOrEmpty()) {
@@ -205,7 +203,6 @@ private fun Section(title: String, onSeeAll: () -> Unit, content: @Composable ()
     var titleFocused by remember { mutableStateOf(false) }
 
     Column {
-        // Going down skips the title to the medias, the title ("see all") is only reached going up from its medias
         SectionTitle(
             title,
             onClick = onSeeAll,
@@ -232,12 +229,10 @@ fun MediaSection(
     val first = rememberFocusEntry()
 
     Section(title, onSeeAll) {
-        // The first media the first time, then the last focused one (the default while loading or scrolled away)
         LazyRow(Modifier.focusRestorer { first.orDefault }, contentPadding = PaddingValues(horizontal = SCREEN_PADDING, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (medias == null)
                 items(5) { Placeholder(Modifier.width(CARD_WIDTH).height(CARD_WIDTH * 0.7f)) }
             else
-                // A key used twice crashes the row
                 itemsIndexed(medias.distinctBy(Media::listKey), key = { _, it -> it.listKey }) { index, media ->
                     MediaCard(media, onClick = { onOpen(media) }, onLongClick = { onMenu(media) },
                         modifier = Modifier.width(CARD_WIDTH).then(if (index == 0) Modifier.focusEntry(first) else Modifier),
@@ -247,7 +242,6 @@ fun MediaSection(
     }
 }
 
-// Featured medias, they follow each other every 6 seconds. OK starts the media, left/right change the slide
 @Composable
 private fun Hero(nav: Navigator, medias: List<Media>?, onPlay: (Media) -> Unit, focusRequester: FocusRequester) {
     var index by remember { mutableIntStateOf(0) }
@@ -256,7 +250,6 @@ private fun Hero(nav: Navigator, medias: List<Media>?, onPlay: (Media) -> Unit, 
     val progress = remember { Animatable(0f) }
     val slide = { side: Int -> index = (index + side + count) % count }
 
-    // The timer restarts after each slide, the line of the current one fills meanwhile
     LaunchedEffect(index, count) {
         if (count < 2)
             return@LaunchedEffect
@@ -283,7 +276,6 @@ private fun Hero(nav: Navigator, medias: List<Media>?, onPlay: (Media) -> Unit, 
                 contentAlignment = Alignment.BottomStart,
                 label = "hero",
             ) { media ->
-                // The same height for every slide: the button does not move
                 Column(Modifier.width(HERO_TEXT_WIDTH).height(HERO_TEXT_HEIGHT), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
                     BigTitle(media.title, exponent = media.year, style = stageTitle(media.title), maxLines = 2)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -334,8 +326,6 @@ private fun SlideLine(active: Boolean, progress: () -> Float) {
     })
 }
 
-// Port of FriendActivityCard: the series in front, the episodes seen by the same friends behind it.
-// The stack opens while it has the focus, the focused episode comes to the front
 @Composable
 private fun FriendStack(stack: List<Media>, onOpen: (Media) -> Unit, onLongClick: (Media) -> Unit) {
     val media = stack.first()
@@ -343,7 +333,6 @@ private fun FriendStack(stack: List<Media>, onOpen: (Media) -> Unit, onLongClick
     val users = stack.mapNotNull { it.user }.distinctBy { it.id }
     var open by remember { mutableStateOf(false) }
     val step by animateDpAsState(if (open) STACK_OFFSET_OPEN else STACK_OFFSET, tween(300), label = "stack")
-    // The series then its episodes. They overlap, so the focus search would skip some of them: left/right follow this order
     val order = remember(episodes.size) { List(episodes.size + 1) { FocusRequester() } }
     fun Modifier.stacked(position: Int) = focusRequester(order[position]).focusProperties {
         order.getOrNull(position - 1)?.let { left = it }
@@ -374,7 +363,6 @@ private fun FriendCard(media: Media, users: List<User>, open: Boolean, commented
         NetworkImage(media.backdropUrl, Modifier.fillMaxSize(), contentDescription = media.title)
         Box(Modifier.fillMaxSize().background(BottomGradient))
         val watched = relativeDate(media.watchedAt)
-        // "Seen 2 days ago" of the website, while the stack is open
         if (open && watched != null)
             Row(
                 Modifier.align(Alignment.TopStart).background(HtColors.White, RoundedCornerShape(bottomEnd = 8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -395,7 +383,6 @@ private fun FriendCard(media: Media, users: List<User>, open: Boolean, commented
     }
 }
 
-// Episode behind the series: darker the further it is, its number at the top right once the stack is open
 @Composable
 private fun EpisodeLayer(episode: Media, open: Boolean, dim: Float, depth: Float, focus: Modifier, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val details = episode.episode ?: return

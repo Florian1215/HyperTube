@@ -42,11 +42,8 @@ interface iStreamTracks {
 const SUBTITLE_LANG_KEY = "playerSubtitleLang";
 const SUBTITLE_OFF = "off";
 const SUBTITLE_RELOAD_DELAY = 15000;
-// Safari chooses the tracks itself while the stream starts: the changes made during this time are not the ones of the user
 const NATIVE_SETTLE_DELAY = 1500;
-// the seconds of video ready after the position to resume before going there is offered
 const RESUME_MARGIN = 5;
-// how long the button to resume stays displayed at first and once it's ready, before it follows the other controls
 const RESUME_ANNOUNCE_DELAY = 15000;
 
 function getSaved(key: string) {
@@ -114,7 +111,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     const [streamEnded, setStreamEnded] = useState(false);
     const queryClient = useQueryClient();
     const resumed = useRef(false);
-    // where the user stopped, while it's not transcoded yet: they wait for it, or the video starts from its beginning meanwhile
     const [resumeTarget, setResumeTarget] = useState<number>();
     const [resumeAnnounced, setResumeAnnounced] = useState(false);
     const pointerTypeRef = useRef("mouse");
@@ -122,7 +118,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     const seekFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [seekFeedback, setSeekFeedback] = useState<{side: "left" | "right", amount: number}>();
     const barDuration = Math.max(fullDuration, downloadDuration);
-    // already waited for before the player was there: the message stays until the stream is read
     const waitingResume = !fromStart && (resumeTarget !== undefined || (resumeMissing && downloadDuration === 0));
     const waitingResumeRef = useRef(false);
     const controlsVisible = showControls || showAudioMenu || showSubtitleMenu || waitingResume;
@@ -140,7 +135,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         return () => clearTimeout(timeout);
     }, [showResume, resumeReady]);
 
-    // the whole video is shorter than the position (another version of it): there is nowhere to go
     if (resumeTarget !== undefined && streamEnded && downloadDuration > 0 && !resumeReady)
         setResumeTarget(undefined);
 
@@ -165,7 +159,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         video.play().then(() => {}).catch(() => {});
     };
 
-    // chosen before the stream was there: it starts from the beginning, even if the position is available right away
     const isFromStart = useEffectEvent(() => fromStart);
     const onResumeReady = useEffectEvent(() => goToResume());
 
@@ -175,7 +168,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     }, [waitingResume, resumeReady]);
 
     const {data: letterboxd} = useLetterboxd(media.type === "movies" ? user?.id : undefined);
-    // the end credits of a movie
     const showLetterboxd = !!letterboxd?.username && media.type === "movies" && fullDuration > 0 && seekTime + min5 > fullDuration;
 
     useEffect(() => {
@@ -185,7 +177,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     }, [showNextEpisode]);
     const completeBefore = episodeNumber === undefined ? min15 : min3;
 
-    /* ------------------------------------------------ SAVED TRACKS ------------------------------------------------ */
     const saveSubtitle = (index?: number) => setSaved(SUBTITLE_LANG_KEY, index === undefined ? SUBTITLE_OFF : (subtitleTracks[index]?.language || SUBTITLE_OFF));
 
     const savePreferredAudio = (track: iAudioTrack) => {
@@ -201,8 +192,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         return tracks.find((track) => preferred && track.language === preferred);
     };
 
-    /* ----------------------------------------------- NATIVE PLAYER ------------------------------------------------ */
-    // The tracks chosen in the menu of the iOS player are saved like the ones of our menus
     const onNativeAudioChange = useEffectEvent((video: iNativeVideo, settled: boolean) => {
         const track = audioTracks[getNativeAudio(video, selectedAudio)];
         if (!track || track.id === selectedAudio)
@@ -221,7 +210,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             saveSubtitle(subtitle);
     });
 
-    // The stream read by Safari itself: native.m3u8 also has the subtitles, in the same order as tracks.json
     useEffect(() => {
         const video = videoRef.current;
         if (!video || !src || !isNative)
@@ -244,7 +232,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             setSelectedAudio(wanted?.id ?? getNativeAudio(video, -1));
 
             const subtitles = tracks?.subtitles ?? [];
-            // without a saved choice, the one of iOS is kept: it follows the accessibility settings of the device
             if (getSaved(SUBTITLE_LANG_KEY))
                 setNativeSubtitle(video, getSavedSubtitle(subtitles));
             setSubtitleTracks(subtitles);
@@ -265,7 +252,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
                 else if (startAt > 0)
                     setResumeTarget(startAt);
             }
-            // the duration is infinite while the stream is being transcoded
             if (Number.isFinite(duration) && isLiveRef.current) {
                 isLiveRef.current = false;
                 setStreamEnded(true);
@@ -273,7 +259,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             }
         };
 
-        // Safari adds the tracks one by one, after the metadata
         for (const target of [video.audioTracks, video.textTracks])
             target?.addEventListener("addtrack", initTracks, {signal});
         for (const event of ["loadedmetadata", "durationchange", "progress", "timeupdate"])
@@ -290,7 +275,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [src]);
 
-    /* ---------------------------------------------------- INIT ---------------------------------------------------- */
     useEffect(() => {
         const video = videoRef.current;
         if (!video || !src || isNative)
@@ -351,12 +335,10 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [src]);
 
-    /* ------------------------------------------------- PLAY PAUSE ------------------------------------------------- */
     useEffect(() => {
         const video = videoRef.current;
         if (!video)
             return;
-        // paused right away when the position to resume is missing
         video.play().catch(() => {});
     }, []);
 
@@ -381,7 +363,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
         };
         const onPlay = () => {
-            // hls.js also starts the video itself
             if (waitingResumeRef.current)
                 video.pause();
             else
@@ -420,7 +401,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         }
     };
 
-    /* ------------------------------------------------- DOUBLE TAP ------------------------------------------------- */
     const seekBy = (side: "left" | "right") => {
         const video = videoRef.current;
         if (!video || waitingResumeRef.current)
@@ -456,7 +436,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         }, 300);
     };
 
-    /* --------------------------------------------------- PROGRESS ------------------------------------------------- */
     const handleTimeUpdate = () => {
         const video = videoRef.current;
         if (!video)
@@ -466,7 +445,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             setSeekTime(video.currentTime);
 
         watchedMinutes.track(video.currentTime);
-        // reached, with the button or by itself
         if (resumeTarget !== undefined && video.currentTime >= resumeTarget)
             setResumeTarget(undefined);
 
@@ -479,7 +457,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         } else if (progress > min5 && Math.abs(progress - lastSent.current) >= 15) {
             const pourcent = Math.min(100, Math.ceil((video.currentTime / fullDuration) * 100));
             const {minutes} = watchedMinutes;
-            // a few seconds after a move in the video are not a playback
             if (user && !minutes.length)
                 return;
             lastSent.current = progress;
@@ -487,12 +464,10 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
                 updateVisitorProgress(streamId, pourcent).catch(() => {});
                 return;
             }
-            // the position to resume isn't lost while the video plays before it
             const saved = Math.max(progress, Math.floor(resumeTarget ?? 0));
             const savedPourcent = Math.max(pourcent, Math.min(100, Math.ceil((saved / fullDuration) * 100)));
             savePlayback(media.id, media.type, saved, savedPourcent, minutes, fullDuration, seasonNumber, episodeNumber).then((data) => {
                 setComplete.current ||= !!data.finished;
-                // already watched and only reopened: nothing changed
                 if (!data.complete || data.finished)
                     syncMediaProgress(queryClient, user.id, media, data, episodeNumber);
             }).catch(() => {});
@@ -500,7 +475,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     };
 
     const handleEnded = () => {
-        // the controls stay visible with the button to log the movie
         setShowControls(true);
         endedAction?.();
     };
@@ -566,7 +540,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         video.pause();
     };
 
-    /* ----------------------------------------------- PICTURE AREA ------------------------------------------------- */
     useEffect(() => {
         const video = videoRef.current;
         const container = containerRef.current;
@@ -596,7 +569,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         };
     }, []);
 
-    /* ------------------------------------------------ FULL SCREEN ------------------------------------------------- */
     const toggleFullscreen = async () => {
         if (showSubtitleMenu)
             setShowSubtitleMenu(false);
@@ -604,7 +576,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         const container = containerRef.current;
         if (!container)
             return ;
-        // iOS has its own player in full screen: the iPad could also display ours, but the iPhone can't
         const video = videoRef.current;
         if (isNative && video?.webkitEnterFullscreen) {
             video.webkitEnterFullscreen();
@@ -617,13 +588,11 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             await document.exitFullscreen();
     }
 
-    /* ------------------------------------------------- SUBTITLES -------------------------------------------------- */
     useEffect(() => {
         const t = videoRef.current?.currentTime ?? 0;
         setCurrentText(subs.filter(s => t >= s.start && t <= s.end).map(s => s.text).join("\n"));
     }, [seekTime, subs]);
 
-    // the native player displays the subtitles itself
     const subtitleFile = isNative || selectedSubtitle === undefined ? undefined : subtitleTracks[selectedSubtitle]?.file;
 
     useEffect(() => {
@@ -675,7 +644,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         return details.length ? `${label} (${details.join(", ")})` : label;
     };
 
-    /* ------------------------------------------------ HIDE CONTROL ------------------------------------------------ */
     const resetHideTimer = () => {
         setShowControls(true);
         if (timeoutRef.current)
@@ -691,7 +659,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         resShowControl.current = isPlaying;
     }, [isPlaying]);
 
-    /* -------------------------------------------------- KEYBOARD -------------------------------------------------- */
     useEffect(() => {
         const handleKey = (e: KeyboardEvent) => {
             const active = document.activeElement;
@@ -707,7 +674,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
 
             switch (e.code) {
                 case "Space":
-                    // the button to watch from the start
                     if (waitingResumeRef.current && active?.tagName === "BUTTON")
                         return;
                     e.preventDefault();
@@ -744,13 +710,11 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    /* ---------------------------------------------- REACT COMPONENT ----------------------------------------------- */
     return (<div ref={containerRef} className={`${resumeMissing ? "" : "animate-fade-in [animation-duration:900ms]"} absolute inset-0 size-full overflow-hidden z-10 ${waitingResume ? "" : `${showControls ? "bg-black" : "bg-[#000000]"}${(isBuffering && seekTime === 0) ? "/10" : ""}`}`} onMouseMove={resetHideTimer} >
         {isBuffering && seekTime != 0 && !waitingResume && (<div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="size-14 animate-spin border-10 rounded-full border-white border-t-transparent" />
         </div>)}
 
-        {/* the image of the media stays visible while waiting */}
         <video ref={videoRef} className={`size-full ${waitingResume ? "invisible" : ""} ${!isPlaying ? "custom-cursor-play" : (showControls ? "" : "cursor-none")}`}
             onPointerDown={(e) => pointerTypeRef.current = e.pointerType} onClick={handleVideoClick} onTimeUpdate={handleTimeUpdate} onEnded={handleEnded} controls={false}
             onWaiting={() => setIsBuffering(true)}
@@ -769,7 +733,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             </div>
         </div>}
         {waitingResume && <ResumeWaiting time={resumeTarget ?? startAt} type={media.type} startAction={fromStartAction}/>}
-        {/* stays visible under the cursor: the browser only displays its title after a while */}
         {showResume && <div className={`absolute top-2 right-3 sm:top-4 sm:right-6 z-30 transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto ${controlsVisible || resumeAnnounced ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
             <button onClick={goToResume} aria-disabled={!resumeReady} title={resumeReady ? undefined : tAction("resumeChoice.notReady")} className={`px-3 sm:px-5 h-8 sm:h-10 uppercase font-bold whitespace-nowrap text-sm sm:text-base rounded-media border bg-white ${resumeReady ? "text-black hover:bg-white-light" : "text-gray cursor-default"}`}>{tAction("goToPosition", {time: formatTime(resumeTarget)})}</button>
         </div>}
@@ -824,7 +787,6 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
 
 function TracksMenu({title, onClose, children}: {title: string, onClose: () => void, children: React.ReactNode}) {
     return (<div className="absolute inset-0 z-50 flex flex-col justify-end bg-black/60 text-dblack sm:inset-auto sm:bottom-12 sm:right-8 sm:block sm:bg-transparent sm:py-6 sm:px-8" onClick={onClose}>
-        {/* mobile: a bottom sheet following the light / dark theme */}
         <div className="flex flex-col max-h-[75%] bg-dwhite border-t border-dblack/30 sm:max-h-none sm:bg-transparent sm:border-0" onClick={(e) => e.stopPropagation()}>
             <div className="flex shrink-0 items-center justify-between px-4 py-2 border-b border-dblack/30 sm:hidden">
                 <p className="font-wide uppercase">{title}</p>

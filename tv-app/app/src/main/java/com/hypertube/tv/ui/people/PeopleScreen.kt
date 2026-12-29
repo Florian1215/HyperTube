@@ -70,7 +70,6 @@ import com.hypertube.tv.util.formatDate
 private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
-// Port of src/app/people/[id]/page.tsx: infos of the person, then its medias by role
 @Composable
 fun PeopleScreen(nav: Navigator, id: String) {
     val container = LocalAppContainer.current
@@ -87,7 +86,6 @@ fun PeopleScreen(nav: Navigator, id: String) {
     val person = state.person
     val roles = state.roles
 
-    // Infinite scroll instead of the pagination of the website
     LaunchedEffect(nearEnd, state.hasMore, state.loading) {
         if (nearEnd && state.hasMore && !state.loading)
             viewModel.loadMore()
@@ -124,7 +122,6 @@ fun PeopleScreen(nav: Navigator, id: String) {
                         CenteredMessage(stringResource(R.string.error_network)) { HtButton(stringResource(R.string.retry), onClick = viewModel::load) }
                     }
                     state.medias.isEmpty() -> fullLine("empty") { SmallText(stringResource(R.string.people_no_medias)) }
-                    // No key: a media can come back on the next page when the order of the API changes
                     else -> items(state.medias) { media ->
                         MediaCard(
                             media,
@@ -141,7 +138,6 @@ fun PeopleScreen(nav: Navigator, id: String) {
     menu?.let { MediaMenu(it, onDismiss = { menu = null }) }
 }
 
-// PersonInfo of the website: picture on the left, name, department, dates and biography on the right
 @Composable
 private fun PersonInfo(person: Person) {
     val user by currentUser()
@@ -176,7 +172,6 @@ private fun PersonInfo(person: Person) {
                     Text(value, style = HtText.Body)
                 }
             }
-            // ExpandableText of the website: OK shows the whole biography
             if (person.biography.isNotBlank())
                 FocusRow(onClick = { expanded = !expanded }, focusedScale = 1f, modifier = Modifier.fillMaxWidth().offset(x = (-12).dp)) {
                     Text(

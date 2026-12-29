@@ -1,4 +1,3 @@
-"""Limits the attempts of a visitor (sign in, downloads without an account): each one takes a slot, free again after a while."""
 import hashlib
 import ipaddress
 import time
@@ -9,7 +8,6 @@ from rest_framework.throttling import BaseThrottle
 
 
 def get_visitor(request):
-    """The IP address given by nginx (NUM_PROXIES), or the network of an IPv6 one: a visitor has a whole /64."""
     ident = BaseThrottle().get_ident(request) or ''
     try:
         address = ipaddress.ip_address(ident)
@@ -27,20 +25,17 @@ class Limit:
         self.name, self.count, self.seconds = name, count, seconds
 
     def get_slots(self, key):
-        # hashed: a username can be too long, or hold characters refused in a cache key
         digest = hashlib.sha256(key.encode()).hexdigest()
         return [f'limit:{self.name}:{digest}:{i}' for i in range(self.count)]
 
     @staticmethod
     def run(action):
-        """Shared by every process of the API; each one counts alone while Redis is down."""
         try:
             return action(caches['default'])
         except RedisError:
             return action(caches['local'])
 
     def take(self, key):
-        """(slot, 0), or (None, seconds to wait) when they are all taken. Atomic: simultaneous requests can't share one."""
         slots, now = self.get_slots(key), time.time()
 
         def take_slot(cache):

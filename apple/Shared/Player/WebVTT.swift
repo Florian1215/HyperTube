@@ -29,7 +29,6 @@ enum WebVTT {
         return cues
     }
 
-    /// "01:02:03.456" or "02:03.456"
     private static func time(_ value: String) -> Double? {
         let parts = value.trimmingCharacters(in: .whitespaces).split(separator: ":")
         guard parts.count >= 2, parts.count <= 3 else { return nil }

@@ -1,4 +1,3 @@
-# Link previews (messaging apps, social networks): they may read the pages
 User-agent: facebookexternalhit
 User-agent: Facebot
 User-agent: WhatsApp
@@ -11,6 +10,5 @@ User-agent: LinkedInBot
 User-agent: Applebot
 Allow: /
 
-# Search engines and everything else: no indexing
 User-agent: *
 Disallow: /

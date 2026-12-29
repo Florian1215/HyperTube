@@ -65,7 +65,6 @@ fun LoginScreen(nav: Navigator) {
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    // Steps on the left, QR code on the right, the only action is going back
     Column(Modifier.fillMaxSize().background(HtColors.DWhite)) {
         ColorsBar()
         Row(

@@ -2,8 +2,6 @@ package com.hypertube.tv.data
 
 import android.net.Uri
 
-// Links opening the app from outside (the Watch Next row of the home screen): hypertube://media/<type>/<id>?season=&episode=
-// They play the media like a cast from the website
 object DeepLink {
     private const val SCHEME = "hypertube"
     private const val MEDIA = "media"

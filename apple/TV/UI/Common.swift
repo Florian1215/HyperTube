@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-/* ------------------------------------------------------ PROFILES --------------------------------------------------- */
-/// Picture of the user, or its initials on its color, with a rim of glass
 struct ProfilePicture: View {
     let user: User
     var size: CGFloat = 80
@@ -25,7 +23,6 @@ struct ProfilePicture: View {
     }
 }
 
-/// The guest has no picture: a gray circle with the person icon
 struct GuestPicture: View {
     var size: CGFloat = 80
 
@@ -52,7 +49,6 @@ struct AvatarStack: View {
     }
 }
 
-/* -------------------------------------------------------- TEXTS ---------------------------------------------------- */
 struct EpisodeLabel: View {
     let season: Int
     let episode: Int
@@ -63,7 +59,6 @@ struct EpisodeLabel: View {
     }
 }
 
-/// Title of a section of the home page
 struct SectionTitle: View {
     let title: String
 
@@ -72,7 +67,6 @@ struct SectionTitle: View {
     }
 }
 
-/// Big title of the website with its exponent (the year of a media, the number of seasons...)
 struct BigTitle: View {
     let title: String
     var exponent: String? = nil
@@ -103,7 +97,6 @@ struct SmallText: View {
     }
 }
 
-/// A pane of glass that breathes while its content loads
 struct Placeholder: View {
     var radius: CGFloat = 28
     @State private var on = false
@@ -118,7 +111,6 @@ struct Placeholder: View {
     }
 }
 
-/// Watched part of a media, at the bottom of its picture
 struct ProgressLine: View {
     let fraction: Double
     @Environment(\.accent) private var accent
@@ -155,7 +147,6 @@ extension CenteredMessage where Action == EmptyView {
     }
 }
 
-/// Network error with its retry button
 struct ErrorMessage: View {
     let retry: () -> Void
 

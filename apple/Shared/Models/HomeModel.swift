@@ -1,11 +1,9 @@
 import Foundation
 import Observation
 
-/// Same sections as the home page of the website (src/app/page.tsx)
 @MainActor
 @Observable
 final class HomeModel {
-    /// nil while loading
     var featured: [Media]?
     var popular: [Media]?
     var mostRated: [Media]?
@@ -55,7 +53,6 @@ final class HomeModel {
     }
 }
 
-/// The same shuffle between two loads, so the rows do not change under the user after a change of progress
 struct SeededRandom: RandomNumberGenerator {
     private var state: UInt64
 
@@ -72,7 +69,6 @@ struct SeededRandom: RandomNumberGenerator {
     }
 }
 
-/// The medias without the ones coming back with the same key (a key used twice breaks the lists)
 func unique(_ medias: [Media]) -> [Media] {
     var seen = Set<String>()
     return medias.filter { seen.insert($0.listKey).inserted }

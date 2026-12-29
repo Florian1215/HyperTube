@@ -1,6 +1,5 @@
 import UIKit
 
-/// The text of the subtitles over the video, in the overlay of the player (between the video and its controls)
 final class SubtitleLabel: UILabel {
     init() {
         super.init(frame: .zero)

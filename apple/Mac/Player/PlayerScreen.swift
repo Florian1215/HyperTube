@@ -1,9 +1,6 @@
 import SwiftUI
 import AVKit
 
-/// Port of the website VideoPlayer: the player of macOS (AVPlayerView and its floating controls of glass, with the audio
-/// tracks of the playlist) over the whole window, the subtitles of tracks.json drawn over the video, and around it the
-/// controls of the app on glass: back to the page, subtitles, full screen, next episode. Esc goes back to the page
 struct PlayerScreen: View {
     let playing: Playing
     @Environment(Navigation.self) private var navigation
@@ -38,7 +35,6 @@ struct PlayerScreen: View {
         .accessibilityLabel(session.config.title)
     }
 
-    /* ---------------------------------------------- SUBTITLES ------------------------------------------------- */
     private var subtitles: some View {
         VStack {
             Spacer()
@@ -58,7 +54,6 @@ struct PlayerScreen: View {
         .allowsHitTesting(false)
     }
 
-    /* ----------------------------------------------- CONTROLS ------------------------------------------------- */
     private var controls: some View {
         VStack {
             HStack(alignment: .top, spacing: 12) {
@@ -121,7 +116,6 @@ struct PlayerScreen: View {
         .padding(.horizontal, 20)
     }
 
-    /// Where the user stopped, once it's transcoded: shown by itself for a moment, then with the controls
     @ViewBuilder private var resumeButton: some View {
         if let point = session.resumePoint, !session.nextVisible {
             let visible = controlsVisible || session.resumeAnnounced
@@ -160,7 +154,6 @@ struct PlayerScreen: View {
         .help(L("player_subtitles"))
     }
 
-    /* ------------------------------------------------ ACTIONS ------------------------------------------------- */
     private func showControls() {
         controlsVisible = true
         hideTask?.cancel()
@@ -184,8 +177,6 @@ struct PlayerScreen: View {
     }
 }
 
-/// AVPlayerView of AppKit: its floating controls of glass (play, scrubbing, volume, audio, picture in picture).
-/// Its own full screen is off: the window goes full screen instead, so the controls of the app stay over the video
 private struct PlayerLayer: NSViewRepresentable {
     let player: AVPlayer
 

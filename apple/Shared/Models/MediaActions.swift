@@ -1,6 +1,5 @@
 import Foundation
 
-/// What a context menu acts on: a media, one of its seasons or one of its episodes
 struct MenuTarget {
     var media: Media
     var season: Int?
@@ -30,7 +29,6 @@ struct MenuTarget {
     }
 }
 
-/// Actions of the right click menu of the website
 extension AppModel {
     func setWatchlist(_ media: Media, _ inWatchlist: Bool) {
         Task {

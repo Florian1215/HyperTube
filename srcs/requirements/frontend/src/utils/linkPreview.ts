@@ -4,14 +4,12 @@ import {headers} from "next/headers";
 import {iMediaDetails} from "@/types/media";
 import {tListResponse} from "@/types/api";
 
-// Server side only: the link previews are read by bots that don't run the JavaScript of the pages
 export const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://api:8000/api/v1/";
 const CACHE_SECONDS = 300;
 const TIMEOUT_MS = 3000;
 const DESCRIPTION_MAX_LENGTH = 200;
 export const SITE_NAME = "Hypertube";
 
-/** The answer of the API, or nothing: a preview without the media is better than a page that fails. */
 export async function fetchApi<T>(path: string, locale: string): Promise<T | undefined> {
     try {
         const res = await fetch(`${API_INTERNAL_URL}${path}`, {
@@ -25,10 +23,8 @@ export async function fetchApi<T>(path: string, locale: string): Promise<T | und
     }
 }
 
-/** The page the image is drawn for, see getPreview. version: changes when the image does, the messaging apps keep the images by URL. */
 export type tPreviewPage = {page: "home" | "media" | "search" | "person" | "user", version?: string} & Record<string, string | undefined>;
 
-/** The public address of the site, or the one the page was asked on when it only runs locally. */
 async function getOrigin() {
     const serverName = process.env.SERVER_NAME?.replace(/\/+$/, "");
     if (serverName && serverName !== "localhost")
@@ -37,17 +33,14 @@ async function getOrigin() {
     return `${requestHeaders.get("x-forwarded-proto") ?? "http"}://${requestHeaders.get("host")}`;
 }
 
-/** The messaging apps need the full URL of the image. */
 async function previewImageUrl(page: tPreviewPage, locale: string) {
     const params = new URLSearchParams({locale});
     Object.entries(page).forEach(([key, value]) => value && params.set(key, value));
     return `${await getOrigin()}/preview.jpg?${params}`;
 }
 
-// To change with the look of the images: the messaging apps keep them by URL
 const IMAGE_VERSION = "2";
 
-/** Short name of the content of a preview */
 export function previewVersion(content: (string | number | null | undefined)[]) {
     return `${IMAGE_VERSION}-${createHash("sha1").update(content.join()).digest("hex").slice(0, 8)}`;
 }
@@ -57,7 +50,6 @@ function truncate(text: string) {
     return clean.length > DESCRIPTION_MAX_LENGTH ? `${clean.slice(0, DESCRIPTION_MAX_LENGTH - 1).trimEnd()}…` : clean;
 }
 
-/** Open Graph and Twitter tags: the card shown by the messaging apps and the social networks for a link. */
 export async function linkPreview({title, description, page, locale}: {title: string, description: string, page: tPreviewPage, locale: string}): Promise<Metadata> {
     const url = await previewImageUrl(page, locale);
     const text = truncate(description);

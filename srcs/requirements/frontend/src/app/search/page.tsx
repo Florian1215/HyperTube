@@ -7,10 +7,8 @@ import {linkPreview} from "@/utils/linkPreview";
 import {isNamedSearch} from "@/utils/previewTiles";
 
 const QUERY_MAX_LENGTH = 100;
-// To change with the look of the image: the messaging apps keep the images by URL
 const IMAGE_VERSION = "2";
 
-/** The preview of a link to a search: the search bar and its first results. */
 export async function generateMetadata({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}): Promise<Metadata> {
     const params = await searchParams;
     const get = (name: string) => [params[name]].flat()[0]?.slice(0, QUERY_MAX_LENGTH);

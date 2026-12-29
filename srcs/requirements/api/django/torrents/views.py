@@ -22,16 +22,13 @@ from torrents.pack_seasons import recall_season
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
 
-# the subtitles of the video (sub_) and the ones added by the admins (added_)
 SUBTITLE_FILE_RE = re.compile(r'(?:sub|added)_\w+\.vtt')
 
 
-# the downloads a visitor without an account can start
 ANONYMOUS_DOWNLOADS = Limit('download', 3, 60 * 60)
 
 
 def is_transcode_unreachable(error):
-    """The transcode server was down: also the raw connection errors saved before they had their own message."""
     if not error:
         return False
     return error == TRANSCODE_SERVER_UNREACHABLE or (
@@ -44,15 +41,12 @@ def optional_int(value):
 
 class TorrentsApiView(APIView):
     def get_target(self, data):
-        """The torrent and the (season, episode) to stream. A download whose torrent expired on C411 was restarted
-        with another torrent: the client still asking for the expired one gets the new download."""
         torrent_id = self.kwargs['torrent_id']
         torrent = Torrent.objects.filter(id=torrent_id).first()
         if torrent is not None:
             season_number, episode_number = self.get_episode(torrent, data)
             stream_ids = [torrent.get_stream_id(episode_number, season_number)]
         else:
-            # the expired torrent is gone: its stream id is one of those of a movie, a season or a whole series
             episode_number = optional_int(data.get('episode_number'))
             season_number = self.get_pack_season(torrent_id, data, episode_number)
             stream_ids = [torrent_id, f'{torrent_id}/e{episode_number}', f'{torrent_id}/s{season_number}e{episode_number}']
@@ -68,7 +62,6 @@ class TorrentsApiView(APIView):
         return recall_season(self.request, torrent_id, episode_number) if season_number is None else season_number
 
     def get_episode(self, torrent, data):
-        """The (season, episode) to stream from a pack: a whole series pack needs both."""
         if torrent.is_complete_pack:
             episode_number = to_int(data.get('episode_number'))
             return to_int(self.get_pack_season(torrent.id, data, episode_number)), episode_number
@@ -82,25 +75,19 @@ class TorrentsApiView(APIView):
             'id': torrent.id,
             'status': download_status,
             'stream': f'stream/{stream_id}/stream.m3u8',
-            # the video can be played, even if the rest of it is still being downloaded
             'ready': (settings.STREAM_DIR / stream_id / 'stream.m3u8').is_file(),
-            # % of the video downloaded
             'progress': round(progress, 1),
-            # why the download failed, shown to the user
             'error': error if download_status == 'error' else None,
-            # an error that is the same with every torrent: retrying with another one is useless
             'error_code': 'transcode_unreachable' if download_status == 'error' and is_transcode_unreachable(error) else None,
         }, status=code)
 
     def get(self, request, *args, **kwargs):
-        # a download that will never end is an error: the clients wait as long as it isn't one
         expire_inactive_downloads()
         torrent, season_number, episode_number = self.get_target(request.query_params)
         stream_id = torrent.get_stream_id(episode_number, season_number)
         download = DownloadMedia.objects.filter(id=stream_id).first()
         if download is None:
             return self.get_response(torrent, stream_id, 'not-downloaded', status.HTTP_200_OK)
-        # only asked by the players waiting for the video: an episode downloaded in advance is started without following it
         now = timezone.now()
         DownloadMedia.objects.filter(id=stream_id).update(
             waited_at=None if download.status == 'error' else now, waiting_since=Coalesce('asked_at', now))
@@ -114,7 +101,6 @@ class TorrentsApiView(APIView):
         stream_id = torrent.get_stream_id(episode_number, season_number)
         user = request.user if request.user.is_authenticated else None
         slot = None
-        # a video already downloaded, or being downloaded, can be watched without a limit
         if user is None and not DownloadMedia.objects.filter(id=stream_id).exclude(status='error').exists():
             slot, wait = ANONYMOUS_DOWNLOADS.take(get_visitor(request))
             if slot is None:
@@ -123,7 +109,6 @@ class TorrentsApiView(APIView):
         try:
             download, started = start_download(torrent, lang, user, episode_number, season_number)
         finally:
-            # nothing was started: not enough disk space, or someone else just did
             if slot is not None and not started:
                 ANONYMOUS_DOWNLOADS.release(slot)
         DownloadMedia.objects.filter(id=download.id).update(asked_at=asked_at)
@@ -137,8 +122,6 @@ class DownloadProgressSerializer(serializers.Serializer):
 
 
 class DownloadProgressApiView(APIView):
-    """What a visitor without an account watched of a video, for the downloads page of the admins.
-    Only kept on a download started by a visitor: the ones of the users have their history."""
 
     @staticmethod
     def patch(request, stream_id):
@@ -152,7 +135,6 @@ class DownloadProgressApiView(APIView):
 def download_torrent_file(url):
     with external_service('C411', TORRENT_NOT_FOUND):
         response = requests.get(url, timeout=30)
-        # C411 refuses the torrents removed or moderated: not an error of ours
         if response.status_code in UNAVAILABLE_STATUSES:
             raise NotFound(TORRENT_NOT_FOUND)
         response.raise_for_status()
@@ -162,7 +144,6 @@ def download_torrent_file(url):
 class TorrentFileApiView(APIView):
     @staticmethod
     def get(request, torrent_id):
-        """The .torrent is downloaded through the API: its url holds the tracker API key."""
         try:
             torrent = Torrent.objects.get(id=torrent_id)
         except Torrent.DoesNotExist:
@@ -174,8 +155,6 @@ class TorrentFileApiView(APIView):
 
 
 def get_generated_file(directory, filename, raw=False):
-    """The files that aren't served as they are on the disk, None for the other ones: the playlists of the native player,
-    and the subtitles, with the ones added by the admins and their delay."""
     if filename == TRACKS_FILE:
         tracks = get_tracks(directory)
         return None if tracks is None else json.dumps(tracks)
@@ -201,7 +180,6 @@ class TorrentHLSApiView(APIView):
             stream_id = file_path.parent.relative_to(settings.STREAM_DIR).as_posix()
             now = timezone.now()
             DownloadMedia.objects.filter(id=stream_id).update(last_watched_at=now)
-            # the first playlist a player loads. The preview of the subtitles, for the admins, isn't someone watching the video
             if file_path.name in (MASTER_PLAYLIST, NATIVE_PLAYLIST) and 'preview' not in request.query_params:
                 DownloadMedia.objects.filter(id=stream_id, launched_at__isnull=True).update(launched_at=now)
         content_types = {

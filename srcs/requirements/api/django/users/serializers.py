@@ -14,7 +14,6 @@ class UsernameField(serializers.CharField):
 
 
 def check_username_free(value, user=None):
-    # 'nino' can't be created when 'Nino' exists: the login ignores the case
     if User.objects.filter(username__iexact=value).exclude(id=user and user.id).exists():
         raise serializers.ValidationError(USER_ALREADY_TAKEN)
     return value

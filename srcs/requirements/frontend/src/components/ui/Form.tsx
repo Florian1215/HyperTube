@@ -10,7 +10,6 @@ type formType = "auth" | "update" |  "signin" | "register";
 
 export default function Form<T>({formType, request, handleRequest, t, fields, extraParam, currentValues}: {formType: formType, request: (locale: string, data: string[], extraParam?: string | number) => Promise<T>, handleRequest: (data: T) => void, t: tT, fields: fieldType[], extraParam?: string | number, currentValues?: string[]}) {
     const [fieldsValue, setFieldsValue] = useState<string[]>(currentValues ?? Array(fields.length).fill(""));
-    // nothing to save
     const unchanged = !!currentValues && fieldsValue.every((value, idx) => value.trim() === currentValues[idx]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [disableBtn, setDisableBtn] = useState(false);

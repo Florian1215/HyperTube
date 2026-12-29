@@ -11,7 +11,6 @@ class Comment(models.Model):
     edited = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    # the day of the Letterboxd review this comment comes from (users/letterboxd.py), and the id of its log when it's known
     letterboxd_date = models.DateField(null=True, blank=True)
     letterboxd_id = models.CharField(max_length=64, blank=True, default='')
 

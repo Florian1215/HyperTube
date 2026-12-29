@@ -2,7 +2,6 @@ package com.hypertube.tv.data
 
 data class Genre(val id: Int, val name: String)
 
-// Same lists as the website (src/types/genre.ts)
 private val GENRES = mapOf(
     "fr" to listOf(
         28 to "Action", 12 to "Aventure", 16 to "Animation", 35 to "Comédie", 80 to "Crime", 99 to "Documentaire",

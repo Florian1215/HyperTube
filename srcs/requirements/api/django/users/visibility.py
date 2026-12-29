@@ -4,9 +4,6 @@ from users.models import User, UserBlock, UserFollow
 
 
 def history_visible(viewer, user_field=None):
-    """Condition on the users whose history the viewer can see: public, their own, or friends' when they follow each other,
-    never the ones who blocked the viewer.
-    `user_field` is the relation to the user when the query is not on users (e.g. 'user' for UserHistory)."""
     visibility = f'{user_field}__history_visibility' if user_field else 'history_visibility'
     user_id = f'{user_field}_id' if user_field else 'pk'
     condition = Q(**{visibility: User.HISTORY_PUBLIC})
@@ -19,7 +16,6 @@ def history_visible(viewer, user_field=None):
 
 
 def blocked_viewer(viewer, user_id='pk'):
-    """The user at `user_id` blocked the viewer: the viewer can't see their profile anymore."""
     return Exists(UserBlock.objects.filter(blocker=OuterRef(user_id), blocked=viewer))
 
 

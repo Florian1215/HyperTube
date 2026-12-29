@@ -20,13 +20,10 @@ export interface iMedia {
     watched_at: string
     in_watchlist?: boolean
     liked?: boolean
-    /** the user watched it, or an episode of the series */
     seen?: boolean
-    /** null for a movie, or a series that the user doesn't follow */
     watch_state?: "watching" | "paused" | null
     episode?: iSmallEpisode
     rewatch?: boolean
-    /** in "Continue watching" because its torrent was requested, not because it was started */
     requested?: boolean
     last_watched_at?: string | null
 }
@@ -37,23 +34,16 @@ export interface iMediaActivity extends iMedia {
     user: iUser
     has_comment?: boolean
     has_like?: boolean
-    /** the stars given by this user on Letterboxd, from 0.5 to 5 */
     stars?: number | null
 }
 
-/** A media of the history or of the watchlist of a user */
 export interface iLibraryMedia extends iMedia {
-    /** the dates of the views of this user, the last one first: null when it's unknown */
     views: (string | null)[]
-    /** by this user and without the specials, null for a movie */
     watched_episodes: number | null
     number_of_episodes: number | null
     listed_at: string
-    /** entirely watched by the user who is looking at the list */
     viewer_watched: boolean
-    /** the stars given by the user who is looking at the list */
     user_rating: number | null
-    /** the stars given by the user of the list */
     owner_rating: number | null
 }
 
@@ -72,7 +62,6 @@ export interface iMediaDetails extends iMedia{
     feature_at: string | null
     watched_by: iWatchedBy[]
     to_log_on_letterboxd?: boolean
-    /** the stars given by the user, from 0.5 to 5. `rating` is the one of TMDB, out of 10 */
     user_rating?: number | null
 }
 
@@ -127,9 +116,7 @@ export interface iTorrent {
     published_at: string
     is_season_pack: boolean
     is_complete_pack: boolean
-    /** chosen by an admin */
     is_default: boolean
-    /** the one to play unless the user picks another one, chosen by the API */
     is_selected: boolean
 }
 
@@ -138,6 +125,5 @@ export interface iProgress {
     complete: boolean
     pourcent: number
     watched_at: string
-    // this save finished the view
     finished?: boolean
 }

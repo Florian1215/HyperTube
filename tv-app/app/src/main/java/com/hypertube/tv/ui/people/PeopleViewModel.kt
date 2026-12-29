@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// DEPARTMENT_ROLES of the website: the tab opened first
 private val DEPARTMENT_ROLES = mapOf("Acting" to "cast", "Directing" to "directing", "Writing" to "writing", "Creator" to "writing")
 
 data class PeopleState(
@@ -25,7 +24,6 @@ data class PeopleState(
     val notFound: Boolean = false,
     val error: Boolean = false,
     val role: String? = null,
-    // Number of medias by role, the tabs without medias are hidden
     val counts: Map<String, Int>? = null,
     val medias: List<Media> = emptyList(),
     val page: Int = 0,
@@ -45,7 +43,6 @@ class PeopleViewModel(container: AppContainer, private val id: String) : ViewMod
     init {
         load()
         viewModelScope.launch {
-            // Watched state changed from the context menu
             repository.changes.debounce(300).collect { _state.value.role?.let { role -> reloadMedias(role) } }
         }
     }
@@ -59,7 +56,6 @@ class PeopleViewModel(container: AppContainer, private val id: String) : ViewMod
                     _state.update { it.copy(person = person) }
                     val main = DEPARTMENT_ROLES[person.department] ?: "crew"
                     loadPage(main, 1)
-                    // Like the website, the main role only when it has medias
                     val roles = _state.value.roles
                     if (main !in roles && roles.isNotEmpty())
                         loadPage(roles.first(), 1)

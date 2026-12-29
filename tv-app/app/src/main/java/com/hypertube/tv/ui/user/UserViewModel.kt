@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Tabs of the profile on the website, without the comments
 enum class UserTab { Movies, Series, Watchlist }
 
 data class UserState(
@@ -46,7 +45,6 @@ class UserViewModel(private val container: AppContainer, private val id: String)
     init {
         load()
         viewModelScope.launch {
-            // Watched state or watchlist changed from the context menu
             repository.changes.debounce(300).collect { if (_state.value.user != null) loadTabs() }
         }
     }
@@ -68,7 +66,6 @@ class UserViewModel(private val container: AppContainer, private val id: String)
         }
     }
 
-    // The first page of each tab gives the counts shown next to the tab names
     private suspend fun loadTabs() {
         val user = _state.value.user ?: return
         runCatching {

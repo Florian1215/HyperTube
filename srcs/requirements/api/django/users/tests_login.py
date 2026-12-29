@@ -30,11 +30,9 @@ class LoginTests(TestCase):
 
     def test_blocked_after_too_many_failures(self):
         self.assertEqual([self.login().status_code for _ in range(5)], [401] * 5)
-        # even with the right password, and whatever the case
         response = self.login('NINO', 'right')
         self.assertEqual(response.status_code, 429)
         self.assertTrue(0 < int(response['Retry-After']) <= 900)
-        # a stranger doesn't block the account for everyone, nor by lying about their address
         self.assertEqual(self.login(password='right', ip='2.2.2.2').status_code, 200)
         self.assertEqual(self.login(password='right', ip='3.3.3.3, 1.1.1.1').status_code, 429)
 

@@ -2,8 +2,6 @@ import SwiftUI
 
 private let CONTENT_WIDTH: CGFloat = 1100
 
-/// Port of src/app/[type]/[id]/page.tsx: watch / resume (best source chosen automatically), watchlist, feature,
-/// torrent request, information, watched by, seasons and episodes, collection
 struct MediaView: View {
     let type: String
     let id: String
@@ -12,7 +10,6 @@ struct MediaView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
     @State private var model: MediaModel?
-    /// Season shown in the seasons section, the one of the episode to play until another is chosen
     @State private var seasonTab: Int?
 
     var body: some View {
@@ -76,7 +73,6 @@ struct MediaView: View {
             if let number { Task { await model?.loadSeason(number) } }
         }
         .onDisappear {
-            // The page left while its stream was starting: nothing to play anymore
             if navigation.playing?.model !== model {
                 model?.closePlayer(refresh: false)
             }
@@ -126,9 +122,6 @@ struct MediaView: View {
         return seasonTab ?? model.watched.season
     }
 
-    /* ------------------------------------------------- PLAYER ------------------------------------------------- */
-    /// Like the website, the player covers the page while it plays: a new request (another stream, or the same one
-    /// reloaded) starts a new playback, none closes it
     private var playerRequest: PlayerRequest? {
         guard let model, let url = model.streamURL, model.playerError == nil else { return nil }
         return PlayerRequest(url: url, key: model.playerKey)
@@ -152,9 +145,6 @@ private struct PlayerRequest: Equatable {
     let key: Int
 }
 
-/* -------------------------------------------------------- HERO ----------------------------------------------------- */
-/// The backdrop extends under the sidebar of glass, the title, the infos and the buttons are over it. A click on the
-/// backdrop plays the media like on the website
 private struct MediaHero: View {
     let media: MediaDetails
     let model: MediaModel
@@ -212,7 +202,6 @@ private struct MediaHero: View {
         [L("serie_season_episode", model.watched.season, model.watched.episode), model.episodeDetails?.name].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Rating, length and genres in one line
     private var facts: some View {
         HStack(spacing: 14) {
             if media.rating > 0 {
@@ -306,8 +295,6 @@ private struct MediaHero: View {
     }
 }
 
-/* -------------------------------------------------------- INFO ----------------------------------------------------- */
-/// InfoMedia of the website: synopsis on the left, the details on the right
 private struct InfoSection: View {
     let media: MediaDetails
     let watchedBy: [WatchedBy]
@@ -371,7 +358,6 @@ private struct InfoSection: View {
         }
     }
 
-    /// The people link to their page
     @ViewBuilder
     private func peopleRow(_ name: String, _ people: [People]) -> some View {
         if !people.isEmpty {
@@ -383,7 +369,6 @@ private struct InfoSection: View {
     }
 }
 
-/// Names of people, each one a link to its page
 private struct FlowText: View {
     let people: [People]
     @Environment(AppModel.self) private var app
@@ -415,12 +400,10 @@ private func statusName(_ status: String?) -> String? {
     }
 }
 
-/* ------------------------------------------------------- SEASONS --------------------------------------------------- */
 private struct SeasonsSection: View {
     let serie: MediaDetails
     let model: MediaModel
     @Binding var tab: Int
-    /// The episode chosen, true to play it right away
     let onEpisode: (WatchEpisode, Bool) -> Void
 
     var body: some View {
@@ -466,7 +449,6 @@ private struct SeasonsSection: View {
     }
 }
 
-/// Picture of the season, its number of episodes and its overview
 private struct SeasonBanner: View {
     let season: Season
 
@@ -497,8 +479,6 @@ private struct SeasonBanner: View {
     }
 }
 
-/// MediaRow of the website: number, image, title, length, overview and progress. A click chooses the episode, the
-/// play button (shown under the pointer) plays it
 private struct EpisodeRow: View {
     let episode: Episode
     let subtitle: String

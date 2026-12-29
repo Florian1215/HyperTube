@@ -77,7 +77,6 @@ class AppContainer(val context: Context) {
 
     val watchNext = WatchNext(context, repository)
 
-    // Medias to open and play, from the links of the home screen (Watch Next)
     private val _links = MutableStateFlow<TvCast?>(null)
     val links: StateFlow<TvCast?> = _links.asStateFlow()
 
@@ -90,7 +89,6 @@ class AppContainer(val context: Context) {
     }
 
     init {
-        // The Watch Next row follows the account in use and its progress
         scope.launch {
             merge(session.user.map { it?.id }.distinctUntilChanged().map { }, repository.changes)
                 .debounce(1000)
@@ -105,7 +103,6 @@ class AppContainer(val context: Context) {
         _notices.tryEmit(Notice(text, error))
     }
 
-    // Message of the API when it gives one, otherwise what went wrong: the network, the server or something else
     fun errorText(error: Throwable): String = repository.errorMessage(error) ?: context.getString(
         when {
             error is IOException -> R.string.error_network

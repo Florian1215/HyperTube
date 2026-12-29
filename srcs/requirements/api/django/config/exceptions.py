@@ -32,12 +32,10 @@ class InsufficientStorage(APIException):
     default_code = 'insufficient_storage'
 
 
-# the service is overloaded or down for a moment: nothing to fix here
 TEMPORARY_STATUSES = (status.HTTP_408_REQUEST_TIMEOUT, status.HTTP_429_TOO_MANY_REQUESTS)
 
 
 def notify_service_error(service, kind, exc):
-    """One alert per service and kind of error: a service down fails every request the same way."""
     notify(f'{service} error: {kind}', f'{type(exc).__name__}: {exc}', throttle_key=f'{service}:{kind}')
 
 
@@ -56,7 +54,6 @@ def external_service(service, not_found):
         if code == status.HTTP_404_NOT_FOUND:
             raise NotFound(not_found) from exc
         if 400 <= code < 500 and code not in TEMPORARY_STATUSES:
-            # our request is refused: wrong API key or wrong parameters
             notify_service_error(service, f'HTTP {code}', exc)
         if code in (status.HTTP_429_TOO_MANY_REQUESTS, status.HTTP_503_SERVICE_UNAVAILABLE):
             raise ServiceUnavailable(SERVICE_UNAVAILABLE.format(service=service)) from exc

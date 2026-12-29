@@ -8,8 +8,6 @@ import AppKit
 typealias PlatformColor = NSColor
 #endif
 
-// Colors of the website (globals.css). black and white are fixed (over the images, in the player),
-// the d colors follow the mode like light-dark() on the website: dBlack is the text, dWhite the background
 extension Color {
     static let htBlack = Color(hex: 0x191919)
     static let htBlackLight = Color(hex: 0x292929)
@@ -46,7 +44,6 @@ extension Color {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: opacity)
     }
 
-    /// A color following the appearance, like light-dark() on the website
     init(dark: UInt32, light: UInt32) {
         #if canImport(UIKit)
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? PlatformColor(hex: dark) : PlatformColor(hex: light) })
@@ -64,8 +61,6 @@ extension PlatformColor {
     }
 }
 
-/* ------------------------------------------------------ FONTS ----------------------------------------------------- */
-/// FT Calhern, the fonts of the website, registered at launch
 enum HTFont {
     static func register() {
         let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
@@ -83,13 +78,11 @@ enum HTFont {
     static func hairline(_ size: CGFloat) -> Font { .custom("FTCalhern-Hairline", fixedSize: size) }
 }
 
-/* ---------------------------------------------------- ACCENT ------------------------------------------------------ */
 private struct AccentKey: EnvironmentKey {
     static let defaultValue: Color = .htPurple
 }
 
 extension EnvironmentValues {
-    /// Color of the signed in user, random while nobody is signed in, like the website
     var accent: Color {
         get { self[AccentKey.self] }
         set { self[AccentKey.self] = newValue }

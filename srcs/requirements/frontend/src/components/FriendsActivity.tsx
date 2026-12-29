@@ -24,7 +24,6 @@ export function FriendsActivityList({activities}: {activities?: iMediaActivity[]
     </div>);
 }
 
-/** The columns of the opinion: they keep their place when they are empty, except on mobile. */
 const OPINION_CLASS = "flex items-center shrink-0 max-sm:empty:hidden";
 
 function FriendActivityRow({activity}: {activity: iMediaActivity}) {
@@ -54,8 +53,6 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
                     <ProfilePicture size={3} user={activity.user}/>
                     <span className="hidden sm:block font-semibold truncate">{activity.user.username}</span>
                 </Link></UserContextMenu>
-                {/* each information has its own column, even when it's empty: the stars are aligned from one row to the other.
-                    On mobile, they start after the picture, with the date under them */}
                 <div className="flex max-sm:flex-wrap items-center gap-x-2 gap-y-1 sm:gap-3 sm:ml-auto sm:shrink-0 lg:contents">
                     <span className={`sm:w-19.5 ${OPINION_CLASS}`}>{!!activity.stars && <Stars rating={activity.stars}/>}</span>
                     <span className={`sm:w-3.5 ${OPINION_CLASS}`}>{activity.has_like && <span title={tMedia("liked")}><HeartIcon size={14} color="red" filled={true}/></span>}</span>
@@ -78,7 +75,6 @@ export function getActivityKey(activity: iMediaActivity) {
     return `${activity.type}-${activity.id}` + (activity.episode ? `-${activity.episode.id}` : "");
 }
 
-/** One view: the same episode can be watched by several friends, or several times. */
 export function getViewKey(activity: iMediaActivity) {
     return `${getActivityKey(activity)}/${activity.user.id}/${activity.watched_at}`;
 }
@@ -121,8 +117,6 @@ const STACK_OFFSET = 8;
 const STACK_OFFSET_HOVER = 45;
 const STACK_OFFSET_Y = 3;
 
-/** Each episode goes up a bit more than the previous one, and the box from the bottom of the first episode
- * to the top of the last one stays centered on the series card (it would otherwise be (count + 1) / 2 offsets too high). */
 function getStackY(index: number, count: number) {
     return ((count + 1) / 2 - (index + 1)) * STACK_OFFSET_Y;
 }
@@ -136,11 +130,9 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
 
     const episodes = media.episode ? [...new Map(activities.map((activity) => [getActivityKey(activity), activity])).values()] : [];
     const stack = episodes.slice(0, MAX_STACK);
-    // the last view of each user, the most recent first
     const users = [...activities].sort((a, b) => (b.watched_at ?? "").localeCompare(a.watched_at ?? ""))
         .filter((activity, index, sorted) => sorted.findIndex((other) => other.user.id === activity.user.id) === index);
     const hiddenUsers = users.length - MAX_AVATARS;
-    // the label is about the last user who watched it, or the one under the cursor
     const [hoveredUser, setHoveredUser] = useState<number>();
     const shown = users.find((activity) => activity.user.id === hoveredUser) ?? users[0];
 
@@ -165,7 +157,6 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
         return () => document.removeEventListener("pointerdown", close);
     }, [open]);
 
-    // On touch screens there is no hover: a tap on a series opens or closes its episodes and the watch date, a movie follows its link
     const onFrontClick = (e: React.MouseEvent) => {
         if (!isTouchScreen() || stack.length === 0)
             return;
@@ -173,7 +164,6 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
         toggle(!open);
     };
 
-    // first tap on an episode brings it to the front, the second one follows its link
     const onEpisodeClick = (e: React.MouseEvent, key: string) => {
         if (!isTouchScreen() || (open && selectedEpisode === key))
             return;
@@ -210,7 +200,6 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
                     </span>}
                 </HoverEffect>
             </Link>
-            {/* the margin is on the avatars: their right click wrapper is `display: contents`, a space-x margin would be lost on it */}
             <div className="absolute top-1.5 right-1.5 z-10 flex items-center">
                 {users.slice(0, MAX_AVATARS).map((activity, index) => <UserContextMenu key={activity.user.id} user={activity.user}>
                     <Link href={`/users/${activity.user.id}`} className={`shrink-0 hover:z-10 ${index > 0 ? "-ml-2" : ""}`}

@@ -1,4 +1,3 @@
-/** Not in Icons.tsx: the server also draws it in the link previews */
 export default function HypertubeLogo({color="dblack", height=20, width, className}: {color?: string, height?: number, width?: number, className?: string}) {
     const fullColor = `var(--color-${color})`;
     const preserveRatio = height && width ? "none" : "xMidYMid meet";

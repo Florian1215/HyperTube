@@ -60,7 +60,6 @@ import com.hypertube.tv.util.formatDate
 private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
-// Port of src/app/users/[id]/page.tsx: profile, follow button and history (movies, series, watchlist)
 @Composable
 fun UserScreen(nav: Navigator, id: String) {
     val container = LocalAppContainer.current
@@ -78,7 +77,6 @@ fun UserScreen(nav: Navigator, id: String) {
     val user = state.user
     val tabs = UserTab.entries
 
-    // Infinite scroll instead of the pagination of the website
     LaunchedEffect(nearEnd, state.hasMore, state.loading) {
         if (nearEnd && state.hasMore && !state.loading)
             viewModel.loadMore()
@@ -101,7 +99,6 @@ fun UserScreen(nav: Navigator, id: String) {
             user == null -> fullLine("header") { Placeholder(Modifier.fillMaxWidth().height(200.dp)) }
             else -> {
                 fullLine("header") {
-                    // Follow only when signed in and not on its own profile
                     UserInfo(user, canFollow = me != null && me?.id != user.id, pending = state.following, onFollow = viewModel::toggleFollow)
                 }
                 fullLine("tabs") {
@@ -121,7 +118,6 @@ fun UserScreen(nav: Navigator, id: String) {
                             SmallText(stringResource(if (state.tab == UserTab.Watchlist) R.string.profile_no_watchlist else R.string.profile_no_medias))
                         }
                     }
-                    // No key: the history has the same movie several times when it was watched again
                     else -> items(state.medias) { media ->
                         MediaCard(
                             media,

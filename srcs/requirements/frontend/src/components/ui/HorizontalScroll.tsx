@@ -9,7 +9,6 @@ export default function HorizontalScroll({children, className, borderB=false}: {
     const rowRef = useRef<HTMLDivElement>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
-    // the lines are only displayed where an item is cut, not over the empty space around the items (data-scroll-space)
     const [isCutLeft, setIsCutLeft] = useState(false);
     const [isCutRight, setIsCutRight] = useState(false);
 
@@ -51,9 +50,7 @@ export default function HorizontalScroll({children, className, borderB=false}: {
                 <LeftArrowIcon color="current"/>
             </IconButton>
         </div>}
-        {/* the size never depends on the scroll position (the page would shake): the lines are drawn over the row, with the height of its items */}
         <div className="relative flex min-w-0 flex-1">
-            {/* behind the items, it doesn't scroll: the line at the bottom is still there in the empty space when the row bounces at its ends */}
             {borderB && <span data-fixed-line className="absolute inset-x-0 bottom-0 h-px bg-cblack pointer-events-none"/>}
             <div ref={rowRef} className={`flex min-w-0 flex-1 overflow-x-auto scrollbar-hide ${borderB ? "-my-1 py-1" : "-my-1.5 px-1 py-1.5"} ${className ?? ""}`}>
                 {children}

@@ -39,21 +39,13 @@ import androidx.compose.ui.unit.dp
 import com.hypertube.tv.ui.theme.HtColors
 import com.hypertube.tv.ui.theme.LocalDarkMode
 
-// Liquid glass of tvOS: the elements over an image show it blurred and bent by their edges, under a thin reflection.
-// glassSource records what is behind, glass draws it again through the element.
-// The blur needs Android 12 and the bent edges Android 13, the glass is only translucent on the older TVs
-
-// What is behind the glass elements
 class GlassSource internal constructor(internal val layer: GraphicsLayer) {
     internal var coordinates: LayoutCoordinates? = null
-    // Read by the glass elements: they are drawn again after what is behind them
     internal var version by mutableIntStateOf(0)
 }
 
-// The backdrop of the stage the element is in, null elsewhere: the glass is then translucent over the page
 val LocalStageGlass = staticCompositionLocalOf<GlassSource?> { null }
 
-// The whole screen, for what opens over it (dialogs, account menu, notifications)
 val LocalScreenGlass = staticCompositionLocalOf<GlassSource?> { null }
 
 @Composable
@@ -72,7 +64,6 @@ fun Modifier.glassSource(source: GlassSource?): Modifier = if (source == null) t
         source.version++
     }
 
-// dense: more opaque, for the texts of a panel
 @Composable
 fun Modifier.glass(shape: Shape, source: GlassSource? = LocalStageGlass.current, dense: Boolean = false): Modifier {
     val dark = LocalDarkMode.current
@@ -93,7 +84,6 @@ fun Modifier.glass(shape: Shape, source: GlassSource? = LocalStageGlass.current,
 
         if (source != null && layer != null && behind != null && here != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             source.version
-            // On the screen and not in the window: the dialogs and the menus have their own
             val shift = behind.positionOnScreen() - here.positionOnScreen()
             layer.renderEffect = state.effect(size, (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f, blur = (if (dense) 22.dp else 9.dp).toPx(), bend = 12.dp.toPx())
             layer.record { translate(shift.x, shift.y) { drawLayer(source.layer) } }
@@ -103,7 +93,6 @@ fun Modifier.glass(shape: Shape, source: GlassSource? = LocalStageGlass.current,
         }
         drawOutline(outline, tint)
         drawOutline(outline, Brush.verticalGradient(0f to light.copy(alpha = 0.16f), 0.5f to light.copy(alpha = 0.06f), 1f to light.copy(alpha = 0.1f)))
-        // Light caught by the edges, brighter at two opposite corners
         val edge = if (dark) Color.White else Color.Black
         drawOutline(
             outline,
@@ -119,7 +108,6 @@ private class GlassState {
     private var key: Any? = null
     private var cached: androidx.compose.ui.graphics.RenderEffect? = null
 
-    // Only made again when the size changes
     @RequiresApi(Build.VERSION_CODES.S)
     fun effect(size: Size, radius: Float, blur: Float, bend: Float): androidx.compose.ui.graphics.RenderEffect? {
         val wanted = listOf(size, radius, blur, bend)
@@ -142,7 +130,6 @@ private fun bent(input: RenderEffect, size: Size, radius: Float, bend: Float): R
     return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"), input)
 }
 
-// Lens: near the edges of the rounded rectangle, the image is taken further inside, along the normal of the edge
 private const val BEND = """
 uniform shader content;
 uniform float2 size;

@@ -72,7 +72,6 @@ class SeriesWatchedAPIView(APIView):
 
 
 class SeriePauseAPIView(APIView):
-    """Hides a series from "Continue watching" and "Coming soon", until it's resumed or one of its episodes is watched."""
     permission_classes = [IsAuthenticated]
 
     def post(self, request, media_id):

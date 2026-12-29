@@ -18,7 +18,6 @@ struct HyperTubeTVApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
-                // The accent is the color of the signed in user and the mode the system one until chosen, like on the website
                 .environment(\.accent, Color.named(app.accentName))
                 .tint(Color.named(app.accentName))
                 .preferredColorScheme(app.dark.map { $0 ? .dark : .light })

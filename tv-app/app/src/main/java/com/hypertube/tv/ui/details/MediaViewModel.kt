@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
-// The episode to play: iWatchEpisode on the website
 data class WatchEpisode(val season: Int, val episode: Int, val runtime: Double)
 
 data class StartError(val message: String, val transcodeDown: Boolean = false)
@@ -37,28 +36,22 @@ data class MediaState(
     val notFound: Boolean = false,
     val error: Boolean = false,
     val selected: WatchEpisode? = null,
-    // Season of the episode to play
     val season: Season? = null,
     val torrents: List<Torrent> = emptyList(),
     val torrentsLoading: Boolean = true,
     val torrentRequest: TorrentRequestState? = null,
     val collection: Collection? = null,
-    // Seasons displayed in the seasons section, by number
     val seasons: Map<Int, Season> = emptyMap(),
     val starting: Boolean = false,
     val streamUrl: String? = null,
     val playerKey: Int = 0,
     val playerError: String? = null,
-    // The stream could not be started: shown above the buttons, the next try takes another torrent
     val startError: StartError? = null,
-    // Torrents that failed to start, by movie / episode: the API selects another one while there is one left
     val failed: Map<String, Set<String>> = emptyMap(),
-    // An episode picked in the list shows its own image instead of the one of the series
     val episodeChosen: Boolean = false,
 ) {
     val isSeries get() = media?.isSeries == true
 
-    // Without a selected episode, the next episode to watch given by the API
     val watched: WatchEpisode
         get() = selected ?: WatchEpisode(
             media?.nextEpisode?.seasonNumber ?: 1,
@@ -72,7 +65,6 @@ data class MediaState(
 
     val best: Torrent? get() = torrents.find { it.isSelected }
 
-    // Episode images are stored small (w500): the full size one is taken from TMDB, like on the website
     val backdrop: String?
         get() = episodeDetails?.posterUrl?.takeIf { episodeChosen && it.isNotBlank() }?.replace(TMDB_SIZE, "$1original/") ?: media?.backdropUrl
 
@@ -87,7 +79,6 @@ data class MediaState(
 
     val runtime: Int? get() = if (isSeries) episodeDetails?.runtime else media?.runtime
 
-    // getFollowingEpisode of the website
     val following: WatchEpisode?
         get() {
             val current = media?.takeIf { it.isSeries } ?: return null
@@ -102,7 +93,6 @@ data class MediaState(
 }
 
 @OptIn(FlowPreview::class)
-// play starts the playback once loaded (media cast from the website), of playEpisode (season to episode) for a series
 class MediaViewModel(
     private val container: AppContainer,
     private val type: String,
@@ -148,7 +138,6 @@ class MediaViewModel(
         }
     }
 
-    // After a change made elsewhere (context menu, progress): reloads the details and the loaded seasons
     private fun refresh() {
         viewModelScope.launch {
             runCatching { repository.media(type, id) }.onSuccess { media -> _state.update { it.copy(media = media) } }
@@ -161,7 +150,6 @@ class MediaViewModel(
         }
     }
 
-    // Season, torrents and torrent request of the episode to play
     private fun loadEpisodeData() {
         val media = _state.value.media ?: return
         val watched = _state.value.watched
@@ -201,7 +189,6 @@ class MediaViewModel(
         loadEpisodeData()
     }
 
-    /* ---------------------------------------------- PLAYBACK ---------------------------------------------- */
     fun play(torrentId: String? = _state.value.best?.id) {
         val current = _state.value
         if (torrentId == null) {
@@ -221,7 +208,6 @@ class MediaViewModel(
                 throw error
             } catch (error: Throwable) {
                 val down = (error as? StreamException)?.transcodeDown == true
-                // Nothing wrong with the torrent when the transcode server is down, or when nothing can be downloaded for now
                 val keep = down || (error as? HttpException)?.code() == 503
                 val message = if (error is StreamException) error.message.orEmpty() else container.errorText(error)
                 _state.update {
@@ -232,7 +218,6 @@ class MediaViewModel(
                         failed = if (keep) it.failed else it.failed + (key to it.failed[key].orEmpty() + torrentId),
                     )
                 }
-                // The torrent may have been replaced by the API (removed from the tracker)
                 loadEpisodeData()
             }
         }
@@ -253,7 +238,6 @@ class MediaViewModel(
 
     fun reloadPlayer() = _state.update { it.copy(playerError = null, playerKey = it.playerKey + 1) }
 
-    // Whether this save finished the video
     suspend fun reportProgress(progress: Double, pourcent: Double, minutes: List<Int>, duration: Double): Boolean {
         val current = _state.value
         val media = current.media ?: return false
@@ -261,7 +245,6 @@ class MediaViewModel(
             return false
         val watched = current.watched
 
-        // The player can be closed during the save
         return viewModelScope.async {
             runCatching {
                 repository.savePlayback(media.type, media.id, progress, pourcent, minutes, duration,
@@ -270,7 +253,6 @@ class MediaViewModel(
         }.await()
     }
 
-    // Starts the download of the next episode when the "next episode" button shows up
     fun preloadFollowing() {
         val current = _state.value
         val following = current.following ?: return
@@ -294,7 +276,6 @@ class MediaViewModel(
             selectEpisode(following, play = true)
     }
 
-    /* ------------------------------------------------ ACTIONS --------------------------------------------- */
     fun toggleWatchlist() {
         val media = _state.value.media ?: return
         viewModelScope.launch {

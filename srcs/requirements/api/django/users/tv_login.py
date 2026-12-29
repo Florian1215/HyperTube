@@ -28,7 +28,6 @@ def normalize(code):
 
 
 class TvLoginStartView(APIView):
-    """POST auth/tv/: creates a pending code, its url is shown by the TV in a QR code"""
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -46,7 +45,6 @@ class TvLoginStartView(APIView):
 
 
 class TvLoginStatusView(APIView):
-    """GET auth/tv/<code>/: polled by the TV, gives the tokens once a user approved the code"""
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -66,7 +64,6 @@ class TvLoginStatusView(APIView):
 
 
 class TvLoginApproveView(APIView):
-    """POST auth/tv/<code>/approve/: the signed in user of the website connects the TV with its account"""
     permission_classes = [IsAuthenticated]
 
     def post(self, request, code):

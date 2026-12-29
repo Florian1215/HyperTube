@@ -5,7 +5,6 @@ struct Genre: Hashable {
     let name: String
 }
 
-// Same lists as the website (src/types/genre.ts)
 private let GENRES: [String: [(Int, String)]] = [
     "fr": [
         (28, "Action"), (12, "Aventure"), (16, "Animation"), (35, "Comédie"), (80, "Crime"), (99, "Documentaire"),

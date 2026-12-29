@@ -49,7 +49,6 @@ class AnonymousDownloadTests(TestCase):
         self.assertEqual(response.status_code, 429)
         self.assertTrue(3500 < int(response['Retry-After']) <= 3600)
         self.assertFalse(DownloadMedia.objects.filter(id='t3').exists())
-        # the ones already started can still be watched
         self.assertEqual(self.start(0).status_code, 200)
         self.assertEqual(self.start(3, '2.2.2.2').status_code, 201)
 
@@ -99,7 +98,6 @@ class WatchedPourcentTests(TestCase):
         self.download(1, self.admin)
         view = UserHistory.objects.create(user=self.user, media=media, pourcent=100, complete=True,
                                           watched_at=timezone.now() - timedelta(days=30))
-        # finished long before this download, that is to watch it again
         self.assertEqual(self.get_pourcents(), {'t0': 0, 't1': 0})
         UserHistory.objects.create(user=self.user, media=media, pourcent=30)
         self.assertEqual(self.get_pourcents(), {'t0': 30, 't1': 0})
@@ -123,7 +121,6 @@ class WatchedPourcentTests(TestCase):
 
 @override_settings(NTFY_TOPIC='')
 class ViewsInDownloadsTests(TestCase):
-    """The list of the downloads also has who watched their videos."""
     def setUp(self):
         self.torrents = create_torrents(2)
         self.media = self.torrents[0].media
@@ -168,14 +165,12 @@ class ViewsInDownloadsTests(TestCase):
     def test_views_leave_with_the_download(self):
         self.assertEqual((self.watch(self.other, 20), self.get_ids())[1], [])
         self.download(0, 10)
-        # the ones of a previous download don't come back
         self.assertEqual(self.get_ids(), ['t0'])
         views = [self.watch(self.other, hours) for hours in (3, 2, 1)]
         self.assertEqual(self.get_ids(), [*reversed(views), 't0'])
         with tempfile.TemporaryDirectory() as directory, override_settings(STREAM_DIR=Path(directory), TORRENT_DIR=Path(directory)):
             self.assertEqual(self.client.delete('/api/v1/admin-panel/downloads/t0/').status_code, 204)
         self.assertEqual(self.get()['count'], 0)
-        # still in the history of the user
         self.assertEqual(self.other.history.count(), 4)
 
     def test_one_line_for_who_downloaded_and_watched(self):
@@ -187,7 +182,6 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual(([row['id'] for row in data['results']], data['count']), (['t0'], 1))
         row = data['results'][0]
         self.assertEqual((row['watched_pourcent'], row['seen_at'][:16]), (100, timezone.localtime(self.now - timedelta(hours=2)).isoformat()[:16]))
-        # the others keep their own line, also when someone downloaded another torrent of the same media
         view = self.watch(self.other, 1)
         self.assertEqual(self.get_ids(), [view, 't0'])
         self.download(1, 0.5)
@@ -197,7 +191,6 @@ class ViewsInDownloadsTests(TestCase):
     def test_only_what_was_played(self):
         self.download(0, 10)
         DownloadMedia.objects.update(requested_by=None)
-        # marked as watched, or logged
         UserHistory.objects.create(user=self.other, media=self.media, pourcent=100, complete=True, watched_at=self.now)
         self.assertEqual(self.get()['count'], 1)
         UserHistory.objects.create(user=self.other, media=self.media, progress=400, pourcent=6)
@@ -213,7 +206,6 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual(self.get()['count'], 0)
         DownloadMedia.objects.create(id='t0/s2e3', torrent=self.torrents[0], requested_by=self.user, status='completed', size=1)
         DownloadMedia.objects.update(created_at=self.now - timedelta(hours=1))
-        # the other episode isn't downloaded
         self.assertEqual([(row['kind'], row['season_number'], row['episode_number']) for row in self.get()['results']], [('view', 2, 3), ('download', 2, 3)])
 
 
@@ -259,18 +251,15 @@ class LaunchTests(TestCase):
         self.assertEqual(self.get_launch(), 'waiting')
         self.load('stream.m3u8')
         self.assertEqual(self.get_launch(), 'launched')
-        # leaving after the launch changes nothing
         self.wait(3600)
         self.assertEqual(self.get_launch(), 'launched')
 
     def test_left_before_the_launch(self):
         self.wait(3600)
         self.assertEqual(self.get_launch(), 'left')
-        # the preview of the subtitles by an admin is not a launch
         self.load('stream.m3u8?preview=1')
         self.load('track_0.m3u8')
         self.assertEqual(self.get_launch(), 'left')
-        # back on the page
         self.wait()
         self.assertEqual(self.get_launch(), 'waiting')
 
@@ -291,10 +280,8 @@ class LaunchTests(TestCase):
         self.assertIsNone(left_after())
         self.wait(3600)
         self.assertEqual(left_after(), 84)
-        # downloaded in advance by someone else since: the wait of who left is kept
         self.client.post('/api/v1/torrents/t0/')
         self.assertEqual(left_after(), 84)
-        # a new click starts from zero
         self.wait()
         waiting_since = DownloadMedia.objects.get(id='t0').waiting_since
         self.assertLess(timezone.now() - waiting_since, timedelta(seconds=30))
@@ -306,10 +293,8 @@ class LaunchTests(TestCase):
         self.wait(3600)
         DownloadMedia.objects.filter(id='t0').update(status='error')
         self.assertEqual(self.get_launch(), 'left')
-        # still there when it failed: they were told, they didn't leave
         self.wait()
         self.assertIsNone(self.get_launch())
-        # started again
         DownloadMedia.objects.filter(id='t0').update(waited_at=timezone.now(), launched_at=timezone.now())
         self.assertEqual(self.client.post('/api/v1/torrents/t0/').status_code, 201)
         self.assertIsNone(self.get_launch())
@@ -330,7 +315,6 @@ class ApiKeyTests(TestCase):
                 patch('torrents.tasks.TORRENT_DIR', self.directory):
             with self.assertRaises(exception) as context:
                 download_and_transcode('t0', 'en')
-        # what the worker logs and stores
         self.assertNotIn(KEY, repr(context.exception))
         self.assertNotIn(KEY, str(context.exception.__context__))
         self.assertNotIn(KEY, str(send.call_args_list))

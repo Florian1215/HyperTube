@@ -63,14 +63,12 @@ class AdminRequestsTests(TestCase):
         return self.client.patch(f'/api/v1/admin-panel/requests/{torrent_request.id}/user/', {'user': user.id, 'new_user': new_user.id}, format='json')
 
     def test_season_given_a_pack(self):
-        """The whole season is available for everyone who asked, and only the first episode is downloaded."""
         requested, other = self.ask(self.user), self.ask(self.admin)
         rows = self.client.get('/api/v1/admin-panel/requests/').data['results']
         self.assertEqual([(row['id'], row['season_number'], len(row['users'])) for row in rows], [(requested.id, 4, 2)])
         response, download = self.upload(requested, 'Vienna Blood S04E01 - pt1.mp4', 'Vienna Blood S04E02 - pt2.mp4', 'info.txt')
         self.assertEqual(response.status_code, 201)
         torrent_id = Torrent.objects.get().id
-        # the download itself, whose subtitles are displayed right away
         self.assertEqual((response.data['id'], response.data['episode_number'], response.data['is_imported']), (f'{torrent_id}/e1', 1, True))
         self.assertEqual(download.call_count, 1)
         for episode in (1, 2):
@@ -79,7 +77,6 @@ class AdminRequestsTests(TestCase):
         for torrent_request in (requested, other):
             torrent_request.refresh_from_db()
             self.assertIsNotNone(torrent_request.available_at)
-        # the failure of the import reopens the season
         reopen_requests(Torrent.objects.get(), 4)
         self.assertEqual(TorrentRequest.objects.filter(available_at__isnull=True).count(), 2)
 
@@ -104,7 +101,6 @@ class AdminRequestsTests(TestCase):
 
     def test_request_given_to_a_user_who_already_asked(self):
         first, second = self.ask(self.user), self.ask(self.admin)
-        # the id of the row is the one of the first request, not made by the admin
         self.assertEqual(self.give(first, self.admin, self.user).status_code, 204)
         self.assertEqual(list(TorrentRequest.objects.values_list('id', 'user')), [(second.id, self.user.id)])
 
@@ -125,7 +121,6 @@ class AdminRequestsTests(TestCase):
 
 @override_settings(NTFY_TOPIC='', CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
 class SeasonRequestTests(TestCase):
-    """A series is requested by season, never by episode."""
     def setUp(self):
         self.user = User.objects.create_user('user', password='x')
         self.client = APIClient()
@@ -158,7 +153,6 @@ class SeasonRequestTests(TestCase):
         return TorrentRequest.objects.get().available_at is not None
 
     def test_whole_season_is_requested(self):
-        # the TV apps still send the episode: ignored
         self.assertEqual(self.client.post(f'{self.url}&episode_number=2').data, {'requested': True})
         self.assertEqual(self.client.post(self.url).data, {'requested': True})
         self.assertEqual(TorrentRequest.objects.get().season, self.season)
@@ -177,7 +171,6 @@ class SeasonRequestTests(TestCase):
         self.add_torrent(2)
         self.assertTrue(self.check())
         self.assertEqual(self.continue_watching(), [1])
-        # done, but what is missing since then can be requested again
         self.assertEqual(self.client.get(self.url).data, {'requested': False})
         self.client.post(self.url)
         self.assertIsNone(TorrentRequest.objects.get().available_at)
@@ -188,7 +181,6 @@ class SeasonRequestTests(TestCase):
         self.assertTrue(self.check())
 
     def test_watched_episode(self):
-        """The season is still requested while it's missing, and done once available."""
         self.client.post(self.url)
         self.watch(1)
         self.assertTrue(TorrentRequest.objects.exists())
@@ -270,13 +262,11 @@ class HideRequestedMediaTests(TestCase):
 
 
 class SubtitlesTests(TestCase):
-    """The subtitles added and synchronized by an admin, as every player gets them."""
     SRT = '1\n00:00:01,000 --> 00:00:02,500\n<font color="red">Déjà</font> vu\n\n2\n00:00:10,000 --> 00:00:12,000\n<i>Two</i>\nlines\n'
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        # the views read the module of the settings itself
         for target in (settings, view_settings):
             stream_dir = patch.object(target, 'STREAM_DIR', Path(directory.name).resolve())
             stream_dir.start()
@@ -319,9 +309,7 @@ class SubtitlesTests(TestCase):
         self.assertEqual(self.stream(file), 'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nDéjà vu\n\n00:00:10.000 --> 00:00:12.000\n<i>Two</i>\nlines\n\n')
         self.assertEqual(self.sync(file, -5).data[0]['offset'], -5)
         self.assertEqual(self.stream(file), 'WEBVTT\n\n00:00:05.000 --> 00:00:07.000\n<i>Two</i>\nlines\n\n')
-        # the editor of the admins needs the times of the file
         self.assertIn('00:00:10.000', self.stream(f'{file}?raw=1'))
-        # the native player of iOS has it too
         self.assertIn('native_sub_1.m3u8', self.stream('native.m3u8'))
         self.assertNotIn('Two', self.stream('native_sub_0_0.vtt'))
         self.assertIn('00:00:05.000 --> 00:00:07.000\n<i>Two</i>', self.stream('native_sub_0_1.vtt'))

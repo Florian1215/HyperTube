@@ -3,8 +3,6 @@ import Foundation
 enum ServerConfig {
     static let defaultServerURL = "https://hypertube.bajeanno.com"
 
-    /// Every build talks to the production. A launch argument (scheme > Run > Arguments: `-serverURL https://...`) or
-    /// the settings of the Mac app override it
     static let serverURL: String = {
         if let custom = UserDefaults.standard.string(forKey: "serverURL"), !custom.isEmpty {
             return custom.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -14,7 +12,6 @@ enum ServerConfig {
 
     static let apiURL = serverURL + "/api/v1/"
 
-    /// Same rules as getApiFileUrl on the website
     static func fileURL(_ path: String?) -> URL? {
         guard let path, !path.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         let full: String
@@ -33,7 +30,6 @@ enum ServerConfig {
 
 let supportedLanguages = ["en", "fr", "de"]
 
-/// Language of the API answers (Accept-Language), the one of the device when the website has it
 func currentLanguage() -> String {
     let code = Locale.current.language.languageCode?.identifier ?? "en"
     return supportedLanguages.contains(code) ? code : "en"

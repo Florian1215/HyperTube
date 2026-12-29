@@ -20,7 +20,6 @@ import MediaRow, {MediaRowLoading} from "@/app/[type]/[id]/MediaRow";
 import {getEpisodeKey} from "@/utils/clickedMedia";
 import formatReleaseDate from "@/utils/formatReleaseDate";
 
-/** Taller on tablets, where the section takes the whole width. */
 const POSTER_HEIGHT = "h-50 md:h-80 xl:pointer-fine:h-50";
 
 export default function SerieSeasonsSection({serie, watchedEpisode, setWatchedEpisode}: {serie: iSerieDetails, watchedEpisode: iWatchEpisode, setWatchedEpisode: (val: iWatchEpisode) => void}) {

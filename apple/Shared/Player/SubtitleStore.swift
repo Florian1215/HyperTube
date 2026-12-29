@@ -1,10 +1,6 @@
 import Foundation
 import Observation
 
-/// The subtitles of tracks.json, WebVTT files written next to the playlist by the transcoder. AVPlayer only shows the
-/// subtitles of the playlist, so the app reads them and gives the text of the moment to draw over the video. The files
-/// grow while transcoding: the one shown is read again every 20 seconds. The language chosen is restored next time,
-/// like the website
 @MainActor
 @Observable
 final class SubtitleStore {
@@ -18,9 +14,7 @@ final class SubtitleStore {
 
     private(set) var options: [Option] = []
     private(set) var selected: Int?
-    /// Text of the cue of the moment
     private(set) var text: String?
-    /// The options or the selection changed (menus of the player)
     @ObservationIgnored var onChange: () -> Void = {}
     @ObservationIgnored var onText: (String?) -> Void = { _ in }
 
@@ -38,7 +32,6 @@ final class SubtitleStore {
         self.api = api
     }
 
-    /// Reads tracks.json (it may not be there yet: 4 seconds at most), then restores the language chosen last time
     func load() async {
         let tracks = await withTaskGroup(of: StreamTracks?.self) { group in
             group.addTask { [api, streamDir] in await Repository(api: api).streamTracks(streamDir) }
@@ -102,7 +95,6 @@ final class SubtitleStore {
         onText(text)
     }
 
-    /// getTrackLabel of the website: language name, then the details that are not already in it
     private static func label(_ track: SubtitleTrack, index: Int) -> String {
         let name = displayLanguage(track.language) ?? L("player_track", index + 1)
         let details = [track.title, track.forced ? L("player_forced") : ""].filter { !$0.isEmpty && $0.lowercased() != name.lowercased() }

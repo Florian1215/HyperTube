@@ -8,13 +8,10 @@ import SmallText from "@/components/ui/SmallText";
 import TextButton from "@/components/ui/Button/TextButton";
 import {ApiError} from "@/services/apiClient";
 
-/** An error of a refresh in the background doesn't replace what is already displayed, unless it can't be seen anymore. */
 export function isPageError(error: Error | null, data: unknown): error is Error {
     return !!error && (data === undefined || error instanceof ApiError && [401, 403, 404].includes(error.status));
 }
 
-/** Replaces a page whose content can't be loaded. Only a content that doesn't exist sends back to the home page:
- * the other errors can be temporary, the page stays there and can be loaded again. */
 export default function LoadError({error, translation, retryAction}: {error: Error, translation: "Film" | "Serie" | "User" | "People", retryAction: () => void}) {
     const {openModal} = useModal();
     const {addNotification} = useNotification();
@@ -33,7 +30,6 @@ export default function LoadError({error, translation, retryAction}: {error: Err
             addNotification(tError("notFound" + translation), "error");
             router.push("/");
         }
-    // once by error, not each time a context changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [error]);
 
@@ -46,7 +42,6 @@ export default function LoadError({error, translation, retryAction}: {error: Err
     return (<RetryError error={error} retryAction={retryAction}/>);
 }
 
-/** An error that can be temporary, with a button to load the content again. */
 export function RetryError({error, retryAction}: {error: Error, retryAction: () => void}) {
     const tError = useTranslations("notifications.error");
 

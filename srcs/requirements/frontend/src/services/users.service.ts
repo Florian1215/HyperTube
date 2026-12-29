@@ -93,9 +93,6 @@ export function useUserWatchlist(userId?: number, page = 1) {
 
 export type tLibrary = "history" | "watchlist";
 
-/** Empty when it isn't filtered. year: "2024", or "2020s" for the decade; rating: the lowest one; language: the original one;
- * viewed: the year when the user watched it; liked: "1" for the ones liked by the user;
- * user_rating: the stars given by the user who is looking at the list, "none" for the medias without any. */
 export interface iLibraryFilters {
     year: string
     rating: string
@@ -108,7 +105,6 @@ export interface iLibraryFilters {
 type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort};
 type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[], has_letterboxd: boolean, has_user_ratings: boolean, has_owner_ratings: boolean};
 
-/** The medias of a list of the user, each one once, filtered and sorted by the API. */
 export function useUserLibrary(userId: number, list: tLibrary, {search, type, genres, sort, ...filters}: tLibraryParams) {
     const [debouncedSearch] = useDebounce(search.trim(), 200);
     const params = new URLSearchParams();
@@ -122,7 +118,6 @@ export function useUserLibrary(userId: number, list: tLibrary, {search, type, ge
     if (!sort.type && !sort.side)
         params.set("order", "asc");
     if (sort.type) {
-        // first side: from A to Z, but the newest and the best rated first
         params.set("sort", sort.type);
         params.set("order", (sort.type === "title") === sort.side ? "asc" : "desc");
     }
@@ -173,14 +168,12 @@ export function uploadProfilePicture(locale: string, userId: number, file: File)
     return apiClient<iUser>(`users/${userId}/profile-picture/`, locale, {method: "POST", body: data});
 }
 
-/** Signs out the other devices: this one gets the tokens of a new session. */
 export async function postNewPassword(locale: string, data: string[]) {
     try {
         const tokens = await apiClient<iToken>("users/me/password/", locale, {method: "POST", body: JSON.stringify({current_password: data[0], new_password: data[1]})});
         saveTokens(tokens);
         return tokens;
     } catch (error) {
-        // the errors are displayed under the field of the form with the same name
         if (error instanceof ApiError && error.data)
             error.data = Object.fromEntries(Object.entries(error.data).map(([key, value]) => [key.replace("_", "-"), value]));
         throw error;

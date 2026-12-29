@@ -2,18 +2,13 @@ import React, {useEffect, useRef, useState} from "react";
 import Image, {ImageProps} from "next/image";
 import {getPreviewUrl, getSharpUrl, getUrlWidth, isGoodConnection, isTmdbImage} from "@/utils/tmdbImage";
 
-// the largest version already loaded of each image: displayed right away the next time, instead of the small one
 const sharpUrls = new Map<string, string>();
 
 type tLoadingImage = Omit<ImageProps, "src" | "width"> & {src: string, width: number, placeholderSrc?: string};
 
-/** The images of TMDB are loaded small first, then replaced by the large one when the connection is good.
- * width: about the one of the image on the screen, in CSS px: it gives the size of the small image.
- * The placeholder is an image already loaded, displayed instead of the gray background. */
 export default function LoadingImage({src, width, className, alt, placeholderSrc, unoptimized, ...props}: tLoadingImage) {
     const isTmdb = isTmdbImage(src);
     const [loaded, setLoaded] = useState(false);
-    // for its src only: the component can receive another one
     const [sharp, setSharp] = useState<{src: string, url: string}>();
     const getUrl = () => {
         const preview = getPreviewUrl(src, width);
@@ -38,7 +33,6 @@ export default function LoadingImage({src, width, className, alt, placeholderSrc
         try {
             await loader.decode();
         } catch {
-            // the small one stays
             return;
         }
         sharpUrls.set(src, large);

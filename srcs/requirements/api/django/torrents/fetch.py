@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 SEASON_EPISODE_RE = re.compile(r'(?<![A-Za-z0-9])(?:S|Saison[ .]?)(\d{1,2})(?:[ .]?E(\d{1,3})|(?!\d))', re.IGNORECASE)
 SEASON_RANGE_RE = re.compile(r'(?<![A-Za-z0-9])S(\d{1,2})[ ._]?(?:-|à|a|to)[ ._]?S?(\d{1,2})(?!\d)', re.IGNORECASE)
 COMPLETE_RE = re.compile(r'(?<![A-Za-z])(?:INT[EÉ]GRALE?|COMPLETE)(?![A-Za-z])', re.IGNORECASE)
-# disc images (DVD/Blu-ray ISO, BDMV folders) hold no video file that can be streamed to the transcoder
 DISC_IMAGE_RE = re.compile(r'(?<![A-Za-z0-9])(?:ISO|BDMV|VIDEO_TS)(?![A-Za-z0-9])', re.IGNORECASE)
 
 
@@ -28,8 +27,6 @@ def normalize(text):
 
 
 def is_complete_pack(media, title):
-    """A torrent of the whole series: 'INTEGRALE' / 'COMPLETE', or a season range covering every season.
-    The search without season also returns unrelated torrents: the title has to start with the series name."""
     name = normalize(title)
     titles = {normalize(t) for t in [media.original_title, *media.languages.values_list('title', flat=True)] if t}
     if not any(t and name.startswith(t) for t in titles):
@@ -90,23 +87,19 @@ def get_or_fetch_torrent(request, media_id, type, season_number=None, episode_nu
         if episode is None:
             raise NotFound(MEDIA_NOT_FOUND.format(type='episode'))
         release_date = episode.release_date
-    # not released yet: a torrent found at this point can't contain it
     if release_date and release_date > date.today().isoformat():
         return []
 
     def get_season_torrents():
-        """The episode's own torrents and the ones of the whole season."""
         return [t for t in Torrent.objects.filter(media=media, season_number=season_number)
                 if t.episode_number is None or t.episode_number == episode_number]
 
     def get_complete_torrents():
-        """The torrents of the whole series, published after the release: the older ones can't contain it."""
         torrents = Torrent.objects.filter(media=media, season_number=None)
         if release_date:
             torrents = torrents.filter(published_at__date__gte=release_date)
         return list(torrents)
 
-    # the episode or its season first, the whole series only when neither is found
     torrents = get_season_torrents()
     if torrents:
         return torrents
@@ -125,7 +118,6 @@ KEPT_STATUSES = ['downloading', 'transcoding', 'completed']
 
 
 def fetch_torrents(media, season_number=None):
-    """The torrents of a movie, of a season, or of the whole series when no season is given."""
     is_series = media.type == 'series'
     with external_service('C411', TORRENT_NOT_FOUND):
         torrents_data = C411Client.search_medias(media.tmdb_id, season_number, tv=is_series)
@@ -159,7 +151,6 @@ def fetch_torrents(media, season_number=None):
                     'episode_number': torrent_episode,
                 }
             )
-    # the torrents imported by an admin are never in the results: kept
     stale = Torrent.objects.filter(media=media, season_number=season_number, file__isnull=True).exclude(id__in=found).exclude(status__in=KEPT_STATUSES)
     for torrent in stale:
         try:

@@ -1,15 +1,10 @@
-"""The automatic choice of a torrent. It's only made here: the clients are told which one with is_selected.
-The TV apps installed before that still have their own copy, and ignore it."""
 import math
 
 from torrents.models import DefaultTorrent, DownloadMedia
 
-# GB of one video
 MOVIE_SIZE = {'min': 1.5, 'ideal': 2.5, 'max': 3.5}
 EPISODE_SIZE = {'min': 0.3, 'ideal': 1, 'max': 1.5}
-# GB of one video: a bigger torrent is only chosen when nothing else is left
 MAX_VIDEO_SIZE = 20
-# the size counts more than the quality, the language and the seeders
 SIZE_WEIGHT = 150
 
 STATUS_SCORE = {'completed': 3000, 'transcoding': 2000, 'downloading': 1000, 'error': -1000}
@@ -18,7 +13,6 @@ LANGUAGE_SCORE = {'MULTI': 30, 'TRUEFRENCH': 25, 'FRENCH': 20, 'VOSTFR': 10, 'VO
 
 
 def get_video_size(torrent, episode_count):
-    """The size of the one video streamed from the torrent, None when it can't be known."""
     if torrent.media.type != 'series' or not (torrent.is_season_pack or torrent.is_complete_pack):
         return torrent.size
     if torrent.is_complete_pack or not episode_count:
@@ -34,8 +28,6 @@ def get_size_score(video_size, ideal):
 
 
 def get_best_torrent(torrents, media, season_number=None, episode_number=None, excluded=()):
-    """The torrent to play among those of a movie or an episode, None when there's none.
-    excluded: the ids of the ones that failed to start, skipped while another one is left."""
     torrents = [t for t in torrents if t.id not in excluded] or torrents
     if not torrents:
         return None
@@ -58,11 +50,9 @@ def get_best_torrent(torrents, media, season_number=None, episode_number=None, e
                  + math.log10(torrent.seeders + 1) * 30)
         scored.append((torrent, video_size, status, score))
 
-    # never above MAX_VIDEO_SIZE, even already downloaded, while a smaller one exists
     not_too_big = [item for item in scored if item[1] is None or item[1] <= MAX_VIDEO_SIZE]
     if not not_too_big:
         return min(torrents, key=lambda t: t.size)
-    # the expected size first: the others only when none has it (or when already downloaded)
     in_range = [item for item in not_too_big
                 if item[2] > 0 or item[1] is None or expected['min'] <= item[1] <= expected['max']]
     ranked = in_range or not_too_big

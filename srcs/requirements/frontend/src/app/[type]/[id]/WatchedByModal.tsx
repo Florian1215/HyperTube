@@ -35,7 +35,6 @@ export default function WatchedByModal() {
                     <OpinionBadges user={user}/>
                 </span>
                 <span className="flex-1 min-w-0 truncate text-left font-semibold">{user.username}</span>
-                {/* fixed widths: the stars are aligned from one row to the other. On mobile, the date is under them to leave enough space for the name */}
                 <span className="flex flex-col gap-1 w-28 shrink-0 sm:contents">
                     <span className="flex items-center gap-2 sm:gap-4 shrink-0 max-sm:empty:hidden">
                         {hasStars && <span className={`w-19.5 ${user.stars || rewatch ? "" : "max-sm:hidden"}`}>{!!user.stars && <Stars rating={user.stars}/>}</span>}

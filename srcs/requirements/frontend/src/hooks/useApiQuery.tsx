@@ -27,7 +27,6 @@ export function useApiInfiniteQuery<T, R extends tListResponse<T> = tListRespons
         initialPageParam: 1,
         getNextPageParam: (lastPage, _, lastPageParam) => lastPage.next ? lastPageParam + 1 : undefined,
         enabled: enabled && !!locale,
-        // the previous results stay until the new ones are loaded
         ...(keepPrevious && {placeholderData: keepPreviousData}),
         retry: false
     });

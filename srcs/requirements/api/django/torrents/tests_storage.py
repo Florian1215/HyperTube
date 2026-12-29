@@ -23,7 +23,6 @@ LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
 
 @override_settings(NTFY_TOPIC='', CACHES={'default': LOCAL, 'local': LOCAL})
 class DiskSpaceTests(TestCase):
-    """Each download frees 5 GB of a disk that starts with 5 GB free."""
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -56,7 +55,6 @@ class DiskSpaceTests(TestCase):
                                       language='VO', published_at=self.now, **fields)
 
     def download(self, torrent, days, stream_id=None, user=None, **fields):
-        """Downloaded 20 days ago, and played for the last time this number of days ago."""
         stream_id = stream_id or torrent.id
         (settings.STREAM_DIR / stream_id).mkdir(parents=True)
         (settings.STREAM_DIR / stream_id / 'stream.m3u8').touch()
@@ -76,7 +74,6 @@ class DiskSpaceTests(TestCase):
                                    watched_at=self.now - timedelta(days=days) if complete else None)
 
     def get_order(self):
-        """The ids, in the order make_room deletes them."""
         deleted = []
         delete = DownloadMedia.delete
 
@@ -89,7 +86,6 @@ class DiskSpaceTests(TestCase):
         return deleted
 
     def test_order(self):
-        # the least recently played are the last ones to delete, but for the same priority
         self.movie('not-watched', 19)
         self.watch(self.movie('partial', 18), complete=False)
         self.watch(self.movie('movie-old', 17))
@@ -114,7 +110,6 @@ class DiskSpaceTests(TestCase):
 
     def test_watched_by_the_one_who_downloaded(self):
         self.movie('mine', 10)
-        # finished by someone else only, watched before the download, and still being watched by someone else
         self.watch(self.movie('other', 9), user=self.other)
         self.watch(self.movie('again', 8), days=300)
         shared = self.movie('shared', 7)
@@ -135,7 +130,6 @@ class DiskSpaceTests(TestCase):
         self.assertEqual(set(DownloadMedia.objects.values_list('id', flat=True)), {'m2', 'm3'})
         ensure_disk_space(small)
         self.assertEqual(DownloadMedia.objects.count(), 2)
-        # a big one needs more
         with self.assertRaises(InsufficientStorage):
             ensure_disk_space(self.create_torrent('big', self.create_media('movies'), size=40))
 
@@ -171,10 +165,8 @@ class DiskSpaceTests(TestCase):
 
     def test_previous_episode(self):
         first, second, third = self.create_pack()
-        # not finished: kept
         self.assertEqual(len(self.get_kept(second)), 3)
         self.watch(first.serie, first)
-        # only the one just before
         self.assertEqual(len(self.get_kept(third)), 3)
         self.assertEqual(len(self.get_kept(first)), 3)
         self.assertEqual(self.get_kept(second), {'pack/e2', 'pack/e3'})
@@ -194,7 +186,6 @@ class DiskSpaceTests(TestCase):
         self.watch(first.serie, first)
         self.watch(first.serie, first, user=self.other, complete=False)
         self.assertEqual(len(self.get_kept(second)), 3)
-        # they just opened it: nothing is saved yet
         UserHistory.objects.filter(user=self.other).delete()
         DownloadMedia.objects.filter(id='pack/e1').update(last_watched_at=timezone.now())
         self.assertEqual(len(self.get_kept(second)), 3)

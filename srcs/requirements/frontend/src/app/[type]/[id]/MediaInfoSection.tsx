@@ -66,7 +66,6 @@ export default function MediaInfoSection({media, watchedBy} : {media?: iMovieDet
         {
             watchedBy.length > 0 &&
             <InfoMedia name={t("watchedBy")} onClick={openWatchedBy}>
-                {/* the pictures stay on the same line, with or without a rating under them */}
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
                     {watchedBy.slice(0, MAX_WATCHED_BY).map((user) => (<Link key={user.id} href={`/users/${user.id}`} title={user.username + (user.stars ? ` · ${getRatingLabel(user.stars)}` : "")} className="flex flex-col items-center gap-1.5">
                         <span className="flex isolate">

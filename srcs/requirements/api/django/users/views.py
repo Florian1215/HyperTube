@@ -50,7 +50,6 @@ class UserViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return queryset.annotate(is_following=Value(False), is_blocked=Value(False))
         if hide_blockers:
-            # the users who blocked the viewer don't exist for them: no profile, no search result
             queryset = queryset.exclude(blocked_viewer(user))
         return queryset.annotate(
             is_following=Exists(UserFollow.objects.filter(follower=user, followed=OuterRef('pk'))),
@@ -111,7 +110,6 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def list_follows(self, filters):
         user = self.get_object()
-        # the users followed by / following this user, the most recent first
         queryset = self.get_queryset().filter(**{filters: user}).order_by(f'-{filters.split("__")[0]}__created_at')
         page = self.paginate_queryset(queryset)
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
@@ -125,7 +123,6 @@ class UserViewSet(viewsets.ModelViewSet):
         return self.list_follows('following__followed')
 
     def get_any_user(self):
-        """A user even if they blocked the viewer back: blocking and unblocking must always work."""
         queryset = self.get_queryset(hide_blockers=False)
         obj = generics.get_object_or_404(queryset, id=self.kwargs['id'])
         self.check_object_permissions(self.request, obj)
@@ -138,7 +135,6 @@ class UserViewSet(viewsets.ModelViewSet):
             raise ValidationError({'detail': CANNOT_BLOCK_YOURSELF})
         if request.method == 'POST':
             UserBlock.objects.get_or_create(blocker=request.user, blocked=user)
-            # neither of them follows the other anymore
             UserFollow.objects.filter(follower=user, followed=request.user).delete()
             UserFollow.objects.filter(follower=request.user, followed=user).delete()
         else:
@@ -219,7 +215,6 @@ class UserWatchlistApiView(LangHistoryContext, generics.ListAPIView):
 
 
 class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
-    """The medias of the history or of the watchlist, each one once, searched, filtered and sorted."""
     serializer_class = MediaLibrarySerializer
 
     def get_queryset(self):
@@ -234,13 +229,11 @@ class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
         response = super().list(request, *args, **kwargs)
         user_id = self.kwargs['user_id']
         response.data.update(get_options(self.get_queryset(), request.query_params, request.user, user_id))
-        # without an account, the user has no like and no rating
         response.data['has_letterboxd'] = can_see_history(request.user, user_id) and LetterboxdAccount.objects.filter(user=user_id).exists()
         return response
 
 
 class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):
-    # whether the friend also commented, liked or rated the media, whenever it was
     queryset = UserHistory.objects.select_related('user', 'media', 'episode').annotate(
         has_comment=Exists(Comment.objects.filter(user=OuterRef('user'), media=OuterRef('media'))),
         has_like=Exists(UserLike.objects.filter(user=OuterRef('user'), media=OuterRef('media'), **LETTERBOXD_OPINIONS)),
@@ -257,5 +250,4 @@ class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):
         queryset = queryset.filter(watchers, history_visible(viewer, 'user'), **filters)
         if 'type' in self.kwargs:
             queryset = queryset.filter(media__type=self.kwargs['type'])
-        # by id too: the episodes marked as watched together have the same date, their order must not change from one page to the other
         return queryset.order_by('-watched_at', '-id')

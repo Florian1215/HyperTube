@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Port of src/app/search/page.tsx: movies / series / people / users, the "see all" lists of the home page, follow users
 struct SearchView: View {
     let type: String?
     let query: String?
@@ -27,7 +26,6 @@ struct SearchView: View {
                 self.model = model
                 text = model.text
                 model.reload()
-                // A search opened from the top bar starts with the keyboard, a list of the home page with its results
                 if query == nil {
                     try? await Task.sleep(for: .milliseconds(150))
                     fieldFocused = true
@@ -147,7 +145,6 @@ struct SearchView: View {
     }
 }
 
-/// Row of the friends activity list (FriendsActivityList on the website)
 private struct ActivityRow: View {
     let activity: Media
     let action: () -> Void
@@ -233,7 +230,6 @@ private struct UserRow: View {
 
     var body: some View {
         HStack(spacing: 32) {
-            // OK opens the profile with the history
             Button(action: action) {
                 HStack(spacing: 32) {
                     ProfilePicture(user: user, size: 100)

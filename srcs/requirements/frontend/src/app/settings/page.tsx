@@ -104,7 +104,6 @@ function HistoryVisibilitySection({user, updateUser}: {user: iUser, updateUser?:
         </div>
         <SmallText className="text-[0.6875rem]! sm:text-xs!">{t(`visibilityDescription.${current}`)}</SmallText>
         <IconToggle val={!!user.show_own_activity} setter={(show) => void changeOwnActivity(show)} icon={<EyeIcon size={18} color="current"/>} className="mt-1 text-xs! sm:text-sm!">
-            {/* raised by 1px: the lowercase letters are lower than the middle of the capitals, that would be centered with the eye */}
             <span className="custom-caps-trim -translate-y-px">{t("showOwnActivity")}</span>
         </IconToggle>
     </div>);

@@ -1,12 +1,5 @@
 import SwiftUI
 
-// Liquid Glass of the website (liquid-glass branch), with the material of tvOS 26: glassEffect and the glass button styles.
-// The glass carries the color: primary is tinted with the accent, secondary is clear glass; the images are framed like glass,
-// with a bright rim and a soft lift, and the focus (the hover of the website) lifts the element and rings it with the accent.
-
-/* ------------------------------------------------------ BACKGROUND ------------------------------------------------- */
-/// Background of every page: the color of the mode with soft blobs of the six colors of HyperTube for the glass to refract,
-/// and, under the top of the page, the blurred backdrop of the media shown (the ambient light of the Apple TV app)
 struct AppBackground: View {
     var ambient: String? = nil
     @Environment(\.accent) private var accent
@@ -45,15 +38,11 @@ struct AppBackground: View {
     }
 }
 
-/* --------------------------------------------------------- BUTTONS ------------------------------------------------- */
 enum ButtonVariant {
-    /// Glass tinted with the accent
     case primary
-    /// Clear glass
     case secondary
 }
 
-/// Button of the website made of glass: the glass styles of tvOS lift and light it up on focus
 struct GlassButton: View {
     let title: String?
     var icon: String? = nil
@@ -90,7 +79,6 @@ struct GlassButton: View {
     }
 }
 
-/// Filters and tabs: a capsule of glass, tinted with the accent when selected. The count of a tab is in exponent
 struct GlassChip: View {
     let title: String
     var count: Int? = nil
@@ -118,8 +106,6 @@ struct GlassChip: View {
     }
 }
 
-/// Images that can be focused (media cards, hero, backdrops): framed like glass, the focus lifts them and rings them
-/// with the accent
 struct GlassCardStyle: ButtonStyle {
     var radius: CGFloat = 28
     var focusScale: CGFloat = 1.06
@@ -149,7 +135,6 @@ struct GlassCardStyle: ButtonStyle {
     }
 }
 
-/// Rows of the lists (episodes, people, users, profiles): a pane of glass that lights up with the accent on focus
 struct GlassRowStyle: ButtonStyle {
     var radius: CGFloat = 32
     var focusScale: CGFloat = 1.02
@@ -177,7 +162,6 @@ struct GlassRowStyle: ButtonStyle {
     }
 }
 
-/// Text buttons of the top bar: a capsule that fills on focus, a light one for the selected page
 struct PillStyle: ButtonStyle {
     var selected = false
 
@@ -206,7 +190,6 @@ struct PillStyle: ButtonStyle {
     }
 }
 
-/// Light catching the upper-left and lower-right edges, like .glass-card on the website
 struct GlassRim<S: InsettableShape>: View {
     let shape: S
 
@@ -221,22 +204,17 @@ struct GlassRim<S: InsettableShape>: View {
     }
 }
 
-/// A small frosted plate for the texts over the images (.glass-caption of the website)
 extension View {
     func glassCaption(radius: CGFloat = 22) -> some View {
         glassEffect(.regular.tint(.black.opacity(0.25)), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    /// A pane of glass behind the content
     func glassPanel(radius: CGFloat = 40, padding: CGFloat = 40) -> some View {
         self.padding(padding)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
-/* --------------------------------------------------------- DIALOGS ------------------------------------------------- */
-/// Modal of the website made of glass, over a frosted scrim. The page behind is disabled so the focus stays in the
-/// dialog, the Menu button of the remote closes it
 struct GlassDialog<Content: View>: View {
     var title: String?
     var maxWidth: CGFloat = 1100
@@ -264,7 +242,6 @@ struct GlassDialog<Content: View>: View {
 }
 
 extension View {
-    /// Shows the dialog over the page while the item is set
     func dialog<Item, Dialog: View>(_ item: Item?, @ViewBuilder content: @escaping (Item) -> Dialog) -> some View {
         modifier(DialogHost(item: item, dialog: content))
     }
@@ -287,8 +264,6 @@ private struct DialogHost<Item, Dialog: View>: ViewModifier {
     }
 }
 
-/* --------------------------------------------------------- NOTICES ------------------------------------------------- */
-/// Notifications of the website: a capsule of glass in the bottom right corner, with the color of the result
 struct NoticeView: View {
     let notice: Notice
 

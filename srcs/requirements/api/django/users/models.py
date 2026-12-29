@@ -8,8 +8,6 @@ from django.utils import timezone
 
 class UserManager(BaseUserManager):
     def get_by_natural_key(self, username):
-        """The login ignores the case: 'nino' and 'Nino' are the same account.
-        The exact name first: accounts created before could differ only by their case."""
         users = self.filter(username__iexact=username)
         user = users.filter(username=username).first() or users.order_by('id').first()
         if user is None:
@@ -47,10 +45,8 @@ class User(AbstractUser):
     profile_picture = models.URLField(null=True, blank=True)
     preferred_language = models.CharField(max_length=2, choices=PREFERRED_LANGUAGE_CHOICES, default='vo')
     history_visibility = models.CharField(max_length=10, choices=HISTORY_VISIBILITY_CHOICES, default=HISTORY_PUBLIC)
-    # their own views are also displayed in the activity of their friends, only for them
     show_own_activity = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
-    # the last time every session was closed (users/authentication.py)
     sessions_closed_at = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
@@ -106,19 +102,16 @@ class UserHistory(models.Model):
     progress = models.IntegerField(default=0)
     complete = models.BooleanField(default=False)
     pourcent = models.IntegerField(default=0)
-    # the minutes really played, from 0 (medias/watched_minutes.py)
     watched_minutes = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     watched_at = models.DateTimeField(null=True, blank=True)
     rewatch = models.BooleanField(default=False)
-    # the day of the Letterboxd log this view is linked to (users/letterboxd.py), and the id of this log when it's known
     letterboxd_date = models.DateField(null=True, blank=True)
     letterboxd_id = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         constraints = [
-            # one view in progress at a time, whatever the number of finished ones. A movie has no episode
             models.UniqueConstraint(fields=['user', 'media', 'episode'], condition=models.Q(complete=False),
                                     nulls_distinct=False, name='unique_history_in_progress')
         ]
@@ -145,14 +138,12 @@ class UserWatchlist(models.Model):
         return f'{self.user} - {self.media}'
 
 
-# the likes and the ratings displayed: the ones of Letterboxd, while the account of the user is connected
 LETTERBOXD_OPINIONS = {'from_letterboxd': True, 'user__letterboxd__isnull': False}
 
 
 class UserLike(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='likes')
     media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='likes')
-    # false: given on HyperTube when it was possible, not displayed anymore
     from_letterboxd = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -166,11 +157,9 @@ class UserLike(models.Model):
 
 
 class UserRating(models.Model):
-    """In half stars, like on Letterboxd: from 1 (half a star) to 10 (5 stars)."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ratings')
     media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='user_ratings')
     half_stars = models.PositiveSmallIntegerField()
-    # false: given on HyperTube when it was possible, not displayed anymore
     from_letterboxd = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -186,7 +175,6 @@ class UserRating(models.Model):
 
 
 class PausedSerie(models.Model):
-    """A series the user stopped watching for now: hidden from "Continue watching" and "Coming soon" until an episode is watched."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='paused_series')
     media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='paused')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -208,24 +196,17 @@ class LetterboxdAccount(models.Model):
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='letterboxd')
     username = models.CharField(max_length=32)
-    # the logs of the RSS feed already imported: one deleted on HyperTube must not come back at the next sync
     seen_ids = models.JSONField(default=list, blank=True)
-    # the same for its likes and its reviews: they can be added to a log already imported
     seen_likes = models.JSONField(default=list, blank=True)
     seen_reviews = models.JSONField(default=list, blank=True)
-    # 'log id:half stars': a rating changed on Letterboxd is a new one
     seen_ratings = models.JSONField(default=list, blank=True)
     synced_at = models.DateTimeField(null=True, blank=True)
-    # the import of the exported files
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=IDLE)
     done = models.IntegerField(default=0)
     total = models.IntegerField(default=0)
-    # the films to find by the user, as they are in the export
     not_found = models.JSONField(default=list, blank=True)
-    # what the user chose for them, for the next imports: {'Name (year)': [type, tmdb_id], or null when it's ignored}
     matches = models.JSONField(default=dict, blank=True)
     imported_at = models.DateTimeField(null=True, blank=True)
-    # when every film watched and the whole watchlist of Letterboxd were read: before, a missing film can just be unknown
     watched_known_at = models.DateTimeField(null=True, blank=True)
     watchlist_known_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -236,12 +217,10 @@ class LetterboxdAccount(models.Model):
 
 
 class LetterboxdFilm(models.Model):
-    """What is known of a film on the Letterboxd account, to compare it with HyperTube."""
     account = models.ForeignKey(LetterboxdAccount, on_delete=models.CASCADE, related_name='films')
     media = models.ForeignKey('medias.Media', on_delete=models.CASCADE, related_name='letterboxd_films')
     watched = models.BooleanField(default=False)
     in_watchlist = models.BooleanField(default=False)
-    # the views until this date don't have to be logged: marked as done by the user
     log_done_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -254,10 +233,7 @@ class LetterboxdFilm(models.Model):
 
 
 class LetterboxdMatch(models.Model):
-    """The media chosen by a user for a film that the import didn't find. It's used for the imports of everyone."""
-    # the choice stays when the account is deleted
     user = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='letterboxd_matches', null=True, blank=True)
-    # 'Name (year)', as in the export
     film = models.CharField(max_length=300)
     type = models.CharField(max_length=10, choices=[('movies', 'Movie'), ('series', 'Series')])
     tmdb_id = models.IntegerField()
@@ -274,7 +250,6 @@ class LetterboxdMatch(models.Model):
 
 
 class UserSession(models.Model):
-    """A device signed in: deleting it refuses all its tokens (users/authentication.py)."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sessions')
     created_at = models.DateTimeField(auto_now_add=True)

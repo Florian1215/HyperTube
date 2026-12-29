@@ -34,7 +34,6 @@ import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 
-// Text field opened with the OK button of the remote, the system keyboard does the typing
 @Composable
 fun HtTextField(
     value: String,
@@ -61,7 +60,6 @@ fun HtTextField(
         cursorBrush = SolidColor(accent),
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onSubmit() }, onSearch = { onSubmit() }, onSend = { onSubmit() }),
-        // The field only leaves the arrows to the focus for a real remote, not for the ones of a phone (virtual keyboards)
         modifier = modifier.onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
             val direction = when (it.key) {
                 Key.DirectionUp -> FocusDirection.Up
@@ -73,7 +71,6 @@ fun HtTextField(
         decorationBox = { inner ->
             val content: @Composable () -> Unit = {
                 Box {
-                    // Always there: the text alone is less high, the page would move at the first letter
                     Text(if (value.isEmpty()) placeholder else " ", style = textStyle.copy(color = HtColors.Gray), maxLines = 1)
                     inner()
                 }

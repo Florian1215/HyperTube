@@ -14,15 +14,11 @@ import kotlinx.coroutines.launch
 private const val POLL_DELAY_MS = 3000L
 
 data class LoginState(
-    // Page opened on the phone by the QR code
     val url: String? = null,
-    // Displayed under the QR code, to compare it with the one of the phone
     val code: String? = null,
     val success: Boolean = false,
 )
 
-// Sign in with a phone: the TV shows a QR code, the phone (signed in on the website) approves it, then the TV gets its tokens.
-// The code stays valid while this screen polls it, a new one is only created when the backend forgot it (TV asleep...)
 class LoginViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.repository
     private val _state = MutableStateFlow(LoginState())
@@ -43,7 +39,6 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    // Polls the status until the phone approves the code, false when the backend does not know the code anymore
     private suspend fun waitForApproval(code: String): Boolean {
         while (true) {
             val status = request { repository.tvLoginStatus(code) }
@@ -61,7 +56,6 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    // Network errors are retried silently, the QR code stays on screen
     private suspend fun <T> request(block: suspend () -> T): T? = try {
         block()
     } catch (error: CancellationException) {

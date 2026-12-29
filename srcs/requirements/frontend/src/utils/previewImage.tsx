@@ -8,25 +8,20 @@ import {API_INTERNAL_URL} from "@/utils/linkPreview";
 import {tUserColor} from "@/types/user";
 import {tPreview, tPreviewProfile, tPreviewSearch, tPreviewTile} from "@/utils/previewTiles";
 
-// Server side only: draws the image of the link previews with the look of the media cards of the site
 export const PREVIEW_WIDTH = 1280;
 export const PREVIEW_HEIGHT = 720;
 const BAR_HEIGHT = 28;
 const TIMEOUT_MS = 5000;
 const JPEG_QUALITY = 90;
 const BLACK = "#212121";
-// Same colors and order as components/Colors.tsx
 const COLORS: Record<tUserColor, string> = {yellow: "#FFD600", pink: "#FFA5F5", green: "#00F475", purple: "#747AF5", blue: "#AEF0FF", red: "#FF4742"};
-// The capitals of the condensed font are about this wide, compared to the font size
 const LETTER_WIDTH = 0.42;
-// Cards under the search bar, same layout as the search page, or under the logo
 const CARDS_MARGIN = 40;
 const CARDS_GAP = 24;
 const HEADER_BOTTOM = 222;
 const CARDS_TOP = HEADER_BOTTOM + 32;
 const CARDS_BOTTOM = 32;
 const CARD_RADIUS = 8;
-// User: smaller cards, the picture and the texts take more room
 const PROFILE_COLUMNS = 3;
 const PROFILE_CARDS_TOP = 396;
 const PROFILE_PICTURE_HEIGHT = 316;
@@ -44,8 +39,6 @@ let assets: Promise<{noise: Buffer, condensed: Buffer, hairline: Buffer, light: 
 
 function loadAssets() {
     assets ??= (async () => ({
-        // .custom-noise: brightness 125%, contrast 150%, opacity 40%. The opacity is a move towards the mid gray, that the overlay
-        // leaves unchanged: sharp darkens the image when the layer itself is transparent
         noise: await sharp(await readPublic("noise.png")).removeAlpha().linear(0.75, 51).png().toBuffer(),
         condensed: await readPublic("fonts/FTCalhern/FTCalhern-CondensedRegular.woff"),
         light: await readPublic("fonts/FTCalhern/FTCalhern-Light.woff"),
@@ -57,7 +50,6 @@ function loadAssets() {
     return assets;
 }
 
-/** The cards under the search bar or the logo share the width, the ones under a profile keep the size of three cards. */
 function getCardBoxes(count: number, profile: boolean): tBox[] {
     const columns = profile ? PROFILE_COLUMNS : count;
     const top = profile ? PROFILE_CARDS_TOP : CARDS_TOP;
@@ -65,7 +57,6 @@ function getCardBoxes(count: number, profile: boolean): tBox[] {
     return Array.from({length: count}, (_, i) => ({left: CARDS_MARGIN + i * (width + CARDS_GAP), top, width, height: PREVIEW_HEIGHT - BAR_HEIGHT - CARDS_BOTTOM - top}));
 }
 
-/** The original TMDB pictures weigh several MB */
 function resizedUrl(url: string, box: tBox) {
     return url.replace(/\/t\/p\/\w+\//, `/t/p/${box.width > 780 || box.height > 440 ? "w1280" : "w780"}/`);
 }
@@ -79,7 +70,6 @@ async function loadPicture({image, portrait}: tPreviewTile, box: tBox, radius: n
             return undefined;
         const data = Buffer.from(await res.arrayBuffer());
         const {width = 0, height = 0} = await sharp(data).metadata();
-        // Wide strips are cut a bit above the middle, where the faces are
         const strip = !portrait && box.width / box.height > WIDE_STRIP;
         const cropped = strip ? Math.min(height, Math.round(width * box.height / box.width)) : height;
         const picture = await sharp(data).extract({left: 0, top: Math.round((height - cropped) * STRIP_POSITION), width, height: cropped})
@@ -97,12 +87,10 @@ function getTitleLayout(tile: tPreviewTile, box: tBox, large: boolean) {
     const padding = large ? 48 : 20;
     const yearWidth = tile.year ? yearSize * 2.5 : 0;
     const titleWidth = box.width - padding * 2 - yearWidth * 2;
-    // Smaller until it fits on one line, then on two lines
     const size = Math.round(Math.min(large ? 128 : 60, Math.max(large ? 72 : 40, titleWidth / (tile.title.length * LETTER_WIDTH))));
     return {yearSize, padding, yearWidth, titleWidth, size};
 }
 
-/** The name of a person is the main title of their preview */
 function getPersonSize({title}: tPreviewTile, box: tBox) {
     return Math.round(Math.min(110, Math.max(64, (box.width - 40) / (title.length * LETTER_WIDTH))));
 }
@@ -134,19 +122,16 @@ function SearchBar({text, placeholder}: tPreviewSearch) {
     </div>);
 }
 
-/** As wide as the cards and stretched in height, like on the home page */
 function Logo() {
     const width = PREVIEW_WIDTH - CARDS_MARGIN * 2;
     const height = HEADER_BOTTOM - CARDS_MARGIN;
     const logo = HypertubeLogo({width, height});
 
-    // The CSS variables of the site don't exist here: the color is set on the shapes
     return (<div style={{position: "absolute", left: CARDS_MARGIN, top: CARDS_MARGIN, display: "flex"}}>
         {React.cloneElement(logo, {}, React.Children.map(logo.props.children, (shape) => React.cloneElement(shape, {fill: "white"})))}
     </div>);
 }
 
-/** The portrait on the left, in the middle of the image without any media, and the medias on top of each other on the right */
 function getPersonBoxes(count: number): {portrait: tBox, medias: tBox[]} {
     const height = PREVIEW_HEIGHT - BAR_HEIGHT - CARDS_BOTTOM - CARDS_MARGIN;
     const left = CARDS_MARGIN + PERSON_WIDTH + CARDS_GAP;
@@ -157,18 +142,15 @@ function getPersonBoxes(count: number): {portrait: tBox, medias: tBox[]} {
     };
 }
 
-/** The circle of the picture of a user. In the middle of the image without any card. */
 function getPictureBox(hasCards: boolean): tBox {
     const size = PROFILE_PICTURE_HEIGHT;
     return {left: CARDS_MARGIN, top: hasCards ? CARDS_MARGIN : Math.round((PREVIEW_HEIGHT - BAR_HEIGHT - size) / 2), width: size, height: size};
 }
 
-/** The uploaded pictures are served by the API, the others come from the account the user signed in with. */
 function getPictureUrl(url: string) {
     return url.startsWith("/") ? new URL(url, API_INTERNAL_URL).href : url;
 }
 
-/** The picture of the profile, or else its color */
 async function loadProfilePicture({picture, color}: tPreviewProfile, box: tBox): Promise<{layer: OverlayOptions, loaded: boolean}> {
     const rx = box.width / 2;
     const loaded = picture ? await loadPicture({title: "", image: getPictureUrl(picture), portrait: true}, box, rx) : undefined;
@@ -198,12 +180,10 @@ function Profile({profile, box, initials}: {profile: tPreviewProfile, box: tBox,
     </div>);
 }
 
-/** complete: every picture could be loaded, the image can be kept */
 export async function drawPreview({tiles: medias, search, profile, person, logo}: tPreview): Promise<{image: Buffer, complete: boolean}> {
     const {noise, condensed, hairline, light} = await loadAssets();
     const cards = !!search || !!logo || !!profile || !!person;
     const personBoxes = person && getPersonBoxes(medias.length);
-    // The person is a card like the others, in first position
     const tiles = person ? [person, ...medias] : medias;
     const boxes = personBoxes ? [personBoxes.portrait, ...personBoxes.medias] : cards ? getCardBoxes(tiles.length, !!profile) : [{left: 0, top: 0, width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT - BAR_HEIGHT}];
     const pictureBox = profile && getPictureBox(tiles.length > 0);
@@ -212,7 +192,6 @@ export async function drawPreview({tiles: medias, search, profile, person, logo}
         pictureBox && loadProfilePicture(profile, pictureBox)]);
     const pictures = loadedPictures.filter((picture) => !!picture);
 
-    // Without any media, the colors take the whole image
     const barHeight = tiles.length || cards ? BAR_HEIGHT : PREVIEW_HEIGHT;
     const colors = Object.values(COLORS);
     const stripe = PREVIEW_WIDTH / colors.length;
@@ -225,7 +204,6 @@ export async function drawPreview({tiles: medias, search, profile, person, logo}
 
     if (tiles.length || cards) {
         const large = tiles.length === 1 && !cards;
-        // Every title has the same size, like the cards of the site
         const size = Math.min(...medias.map((tile, i) => getTitleLayout(tile, boxes[person ? i + 1 : i], large).size));
         const titles = new ImageResponse(<div style={{display: "flex", width: "100%", height: "100%"}}>
             {search && <SearchBar {...search}/>}

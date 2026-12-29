@@ -12,28 +12,24 @@ import MediaCardList from "@/app/search/MediaCardList";
 import {iSort, tSort} from "@/types/utils";
 import SmallText from "@/components/ui/SmallText";
 
-/** The genres when the API sorts and filters the medias: they are displayed as they are received. */
 export interface iApiFilter {
     genres: iGenre[]
     setGenres: Dispatch<SetStateAction<iGenre[]>>
     onReset: () => void
 }
 
-/** The last column, instead of the button to watch: the dates of the list. The medias are sorted by date when `sort` has no type. */
 export interface iDateColumn<T> {
     label: string
     onSort: (side: boolean) => void
     getDate: (media: T) => ReactNode
 }
 
-/** Other ratings than the one of TMDB. */
 export interface iRatingColumn<T> {
     label: string
     sort: tSort
     getContent: (media: T) => ReactNode
 }
 
-/** A column between the rating and the last one, hidden on the small screens: `from` is the first size where it's displayed. */
 export interface iExtraColumn<T> {
     label: string
     from: "md"
@@ -81,7 +77,6 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
     }
 
 
-    // the genres are filtered on the loaded pages only: the search stops loading more when none match
     const filterEmpty = !apiFilter && filterGenre.length > 0 && !!sortedMedias && sortedMedias.length === 0;
     useEffect(() => {
         onFilterEmptyChange?.(filterEmpty);
@@ -110,7 +105,6 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
     const classNames = ["sm:pl-3", "", "*:hidden lg:*:flex", "*:hidden sm:*:flex"]
 
     return (<div>
-        {/* the column of the genres is hidden on the small screens: the active filter stays visible, and can be removed */}
         {!apiFilter && filterGenre.length > 0 && <div className="lg:hidden mb-3"><SelectedGenre genres={filterGenre} deleteGenre={deleteGenre} openGenreModal={openGenreModal}/></div>}
         <table className="table-fixed w-full overflow-hidden">
             <colgroup>
@@ -125,7 +119,6 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
 
             <thead>
             <tr className="text-left align-top">
-                {/* the last column is hidden on the small screens */}
                 <th className="px-2 sm:*:hidden">{dateHeader}</th>
                 {sortOptions.map((sortOption, i) =>
                     sortOption.type === "grade" && ratingColumn ? <th key={sortOption.type} className={classNames[i]}>

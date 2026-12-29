@@ -122,11 +122,8 @@ class Navigator(private val controller: NavHostController) {
         }
     }
 
-    // play: starts the playback once the page is loaded
     fun media(type: String, id: String, play: Boolean = false) = controller.navigate("media/$type/$id?play=$play")
 
-    // Media cast from the website: its page starts the playback, of the given episode for a series.
-    // It replaces the pages opened since the home, so back does not come back to a previous player
     fun cast(cast: TvCast) {
         val episode = if (cast.season != null && cast.episode != null) "season=${cast.season}&episode=${cast.episode}&" else ""
         controller.navigate("media/${cast.type}/${cast.id}?${episode}play=true") {
@@ -159,7 +156,6 @@ fun AppNavigation() {
 
     val glass = rememberGlassSource()
 
-    // Without a Surface the texts of tv-material are black, so the screens default to white
     Box(Modifier.fillMaxSize().background(HtColors.DWhite)) {
         CompositionLocalProvider(LocalContentColor provides HtColors.DBlack, LocalScreenGlass provides glass) {
             NavHost(
@@ -195,7 +191,6 @@ fun AppNavigation() {
     LinkHost(nav)
 }
 
-// Opens the medias of the links of the home screen (Watch Next), whoever is signed in
 @Composable
 private fun LinkHost(nav: Navigator) {
     val container = LocalAppContainer.current
@@ -209,7 +204,6 @@ private fun LinkHost(nav: Navigator) {
     }
 }
 
-// Opens the medias cast from the website while the app is in the foreground with an account
 @Composable
 private fun CastHost(nav: Navigator) {
     val container = LocalAppContainer.current
@@ -225,12 +219,10 @@ private fun CastHost(nav: Navigator) {
     }
 }
 
-// Navbar of the website, part of each screen so it scrolls away with the content
 @Composable
 fun TopBar(nav: Navigator, selected: TopBarItem, modifier: Modifier = Modifier, horizontalPadding: Dp = 48.dp) {
     val user by currentUser()
 
-    // The links stay in the middle of the screen whatever the size of the logo and of the account
     Box(modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 22.dp)) {
         FocusSurface(onClick = nav::home, shape = HtShapes.Tag, focusedScale = 1.03f, focusedContentColor = LocalAccent.current, modifier = Modifier.align(Alignment.CenterStart)) {
             Logo(Modifier.padding(vertical = 8.dp), height = 13.dp, color = LocalContentColor.current)
@@ -243,7 +235,6 @@ fun TopBar(nav: Navigator, selected: TopBarItem, modifier: Modifier = Modifier, 
         val current = user
         val accounts by LocalAppContainer.current.session.accounts.collectAsState()
         Box(Modifier.align(Alignment.CenterEnd)) {
-            // Account icon to sign in, the profile picture with its menu once an account is signed in (the guest included)
             if (current == null && accounts.isEmpty())
                 FocusSurface(onClick = nav::login, shape = CircleShape, focusedScale = 1.1f, focusedContentColor = LocalAccent.current) {
                     HtIcon(Icons.Default.AccountCircle, size = 36.dp, modifier = Modifier.padding(4.dp), contentDescription = stringResource(R.string.nav_signin))
@@ -257,34 +248,25 @@ fun TopBar(nav: Navigator, selected: TopBarItem, modifier: Modifier = Modifier, 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 private const val GRID_COLUMNS = 3
 
-// Circle of the account menu: a signed in account, the guest or the button to add an account
 private sealed interface MenuCell {
     data class Account(val user: User) : MenuCell
     data object Guest : MenuCell
     data object Add : MenuCell
 }
 
-// Dropdown of the website navbar: shown while the profile picture has the focus, the arrows move in the popup, OK runs the selection.
-// The signed in accounts are a grid of pictures (OK on the current one opens its profile, on another switches to it),
-// followed by the guest who watches without an account and the circle to add an account while there is room,
-// then come the switch of the mode and the logout (not for the guest).
-// The focus stays on the picture so the popup does not need its own focus window
 @Composable
 private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Unit, onAddAccount: () -> Unit) {
     val container = LocalAppContainer.current
     val accent = LocalAccent.current
     val density = LocalDensity.current
     var focused by remember { mutableStateOf(false) }
-    // -1: the picture itself (OK opens the profile), then the cells of the grid, the mode and the logout
     var selected by remember { mutableIntStateOf(-1) }
     var height by remember { mutableIntStateOf(0) }
-    // OK pressed on the selection, which runs on the release
     var pressed by remember { mutableStateOf(false) }
     val cells = accounts.take(MAX_ACCOUNTS).map { MenuCell.Account(it) } + MenuCell.Guest +
         (if (accounts.size < MAX_ACCOUNTS) listOf(MenuCell.Add) else emptyList())
     val dark = LocalDarkMode.current
     val mode = cells.size
-    // The guest has no account to log out of
     val logout = if (user != null) mode + 1 else null
     val lastRow = cells.lastIndex / GRID_COLUMNS
 
@@ -316,14 +298,11 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
                     }
                 }
                 .onPreviewKeyEvent { event ->
-                    // The surface clicks on the release of OK: the popup consumes it, or the profile would open too.
-                    // Running the selection on the release also keeps the release away from the next screen
                     if (event.type == KeyEventType.KeyUp) {
                         if (!pressed || event.key !in OK_KEYS)
                             return@onPreviewKeyEvent false
                         pressed = false
                         val index = selected
-                        // Back on the picture, the grid changes with the account
                         selected = -1
                         run(index)
                         return@onPreviewKeyEvent true
@@ -333,7 +312,6 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
                     val row = selected / GRID_COLUMNS
                     val column = selected % GRID_COLUMNS
                     when (event.key) {
-                        // Past the last row, the focus leaves the menu to the page
                         Key.DirectionDown -> selected = when {
                             selected < 0 -> 0
                             selected == (logout ?: mode) -> {
@@ -351,7 +329,6 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
                             row > 0 -> selected - GRID_COLUMNS
                             else -> -1
                         }
-                        // In the popup the sides stay in the row, the focus does not move to the navbar
                         Key.DirectionLeft -> when {
                             selected < 0 -> return@onPreviewKeyEvent false
                             selected < mode && column > 0 -> selected--
@@ -388,7 +365,6 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
                 Column(
                     Modifier.glass(HtShapes.Panel, LocalScreenGlass.current, dense = true).padding(bottom = 10.dp),
                 ) {
-                    // Name of the selected cell, the current account otherwise
                     val label = when (val cell = cells.getOrNull(selected)) {
                         is MenuCell.Account -> cell.user.username
                         MenuCell.Guest -> stringResource(R.string.nav_guest)
@@ -407,7 +383,6 @@ private fun AccountButton(user: User?, accounts: List<User>, onProfile: () -> Un
                             }
                         }
                     }
-                    // The mode shown is the one it switches to
                     MenuRow(stringResource(if (dark) R.string.nav_light_mode else R.string.nav_dark_mode), if (dark) HtIcons.Sun else HtIcons.Moon, selected == mode)
                     if (logout != null)
                         MenuRow(stringResource(R.string.nav_logout), Icons.AutoMirrored.Filled.ExitToApp, selected == logout)
@@ -434,8 +409,6 @@ private fun MenuRow(name: String, icon: ImageVector, selected: Boolean) {
 private val CELL_SIZE = 56.dp
 private val GRID_WIDTH = CELL_SIZE * GRID_COLUMNS + 12.dp * (GRID_COLUMNS - 1) + 32.dp
 
-// Picture of a signed in account, of the guest or the + to add an account.
-// The selection has the accent ring, the current account a white one
 @Composable
 private fun AccountCell(cell: MenuCell, selected: Boolean, current: Boolean) {
     val accent = LocalAccent.current
@@ -456,7 +429,6 @@ private fun AccountCell(cell: MenuCell, selected: Boolean, current: Boolean) {
     }
 }
 
-// The guest has no picture: a gray circle with the person icon
 @Composable
 private fun GuestPicture(size: Dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).clip(CircleShape).background(HtColors.Gray), contentAlignment = Alignment.Center) {
@@ -464,7 +436,6 @@ private fun GuestPicture(size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-// Link of the glass bar: the current page is heavier and on a lighter capsule
 @Composable
 private fun NavItem(name: String, selected: Boolean, icon: Boolean = false, onClick: () -> Unit) {
     val accent = LocalAccent.current
@@ -478,7 +449,6 @@ private fun NavItem(name: String, selected: Boolean, icon: Boolean = false, onCl
     }
 }
 
-// Notifications of the website (errors of the API calls)
 @Composable
 private fun NoticeHost(modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current

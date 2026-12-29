@@ -6,7 +6,6 @@
     }
 
     function initEditor(textarea) {
-        // the empty inline form used as template by Django is cloned: it must stay a plain textarea
         if (textarea.dataset.editorReady || textarea.name.includes('__prefix__'))
             return;
         textarea.dataset.editorReady = 'true';
@@ -21,7 +20,6 @@
             spellChecker: false,
             status: ['upload-image', 'lines', 'words'],
             uploadImage: true,
-            // videos are converted to an animated WebP by the server
             imageAccept: 'image/png, image/jpeg, image/gif, image/webp, video/mp4, video/quicktime, video/webm, video/x-matroska, video/x-msvideo, .m4v, .mkv',
             imageMaxSize: 500 * 1024 * 1024,
             imageTexts: {sbInit: 'Attach images or videos by drag and dropping or pasting them (videos become an animated WebP).', sbOnDragEnter: 'Drop the file to upload it.', sbOnDrop: 'Uploading (and converting videos) #images_names#...', sbProgress: 'Uploading #file_name#: #progress#%', sbOnUploaded: 'Uploaded #image_name#', sizeUnits: ' B, KB, MB'},
@@ -34,7 +32,6 @@
                     .catch(() => onError('Upload failed'));
             },
         });
-        // the editor is hidden in new inline forms: it has to be redrawn once shown
         setTimeout(() => editor.codemirror.refresh(), 0);
     }
 

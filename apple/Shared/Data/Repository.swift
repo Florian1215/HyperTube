@@ -1,6 +1,5 @@
 import Foundation
 
-// Special search queries, same values as the website (medias.service.ts)
 let SEARCH_UPCOMING = "upcoming"
 let SEARCH_CONTINUE = "continue to watch"
 let SEARCH_FRIENDS = "friends activity"
@@ -10,16 +9,13 @@ let SEARCH_TOP_RATED = "top-rated"
 let SEARCH_POPULAR = "popular"
 let SPECIAL_SEARCHES: Set<String> = [SEARCH_UPCOMING, SEARCH_CONTINUE, SEARCH_FRIENDS, SEARCH_DIRECTSTREAM, SEARCH_FEATURED, SEARCH_TOP_RATED, SEARCH_POPULAR]
 
-/// The download or the transcode failed (StreamError of the website)
 struct StreamError: Error {
     let message: String?
     let code: String?
 
-    /// The transcode server is down: not the fault of the torrent
     var transcodeDown: Bool { code == "transcode_unreachable" }
 }
 
-/// Endpoints used by the website services (src/services/*.service.ts)
 final class Repository: @unchecked Sendable {
     let api: APIClient
 
@@ -27,7 +23,6 @@ final class Repository: @unchecked Sendable {
         self.api = api
     }
 
-    /* ------------------------------------------------ MEDIAS -------------------------------------------------- */
     func medias(_ type: String, query: String?, page: Int = 1) async throws -> Page<Media> {
         let lists = [SEARCH_DIRECTSTREAM: "directstream", SEARCH_FEATURED: "featured", SEARCH_UPCOMING: "upcoming",
                      SEARCH_CONTINUE: "continue-watching", SEARCH_FRIENDS: "friends-activity", SEARCH_TOP_RATED: "top-rated"]
@@ -62,8 +57,6 @@ final class Repository: @unchecked Sendable {
         (try await api.get("users/following/activity/") as Page<Media>).results
     }
 
-    /* ------------------------------------------------ PROGRESS ------------------------------------------------ */
-    /// Without an episode, a series (or one of its seasons) is marked as watched entirely
     func updateProgress(_ type: String, _ id: String, progress: Double, pourcent: Double, complete: Bool, addWatchedAt: Bool = true,
                         season: Int? = nil, episode: Int? = nil) async throws {
         if type == SERIES && episode == nil {
@@ -79,7 +72,6 @@ final class Repository: @unchecked Sendable {
         try await api.send("PATCH", "\(type)/\(id)/progress/", body: body)
     }
 
-    /// The API decides whether the video is watched, with the minutes played. duration: in seconds
     func savePlayback(_ type: String, _ id: String, progress: Double, pourcent: Double, minutes: [Int], duration: Double,
                       season: Int?, episode: Int?) async throws -> PlaybackSaved {
         var body: [String: Any] = ["progress": Int(progress), "pourcent": Int(pourcent), "watched_minutes": minutes, "duration": Int(duration)]
@@ -110,12 +102,10 @@ final class Repository: @unchecked Sendable {
         try await api.send("PATCH", "\(type)/\(id)/feature/", body: ["feature": feature, "backdrop_url": backdropUrl ?? NSNull()])
     }
 
-    /* ------------------------------------------------ TORRENTS ------------------------------------------------ */
     private func episodeQuery(_ media: MediaDetails, _ season: Int, _ episode: Int) -> [String: Any?] {
         media.isSeries ? ["season_number": season, "episode_number": episode] : [:]
     }
 
-    /// excluded: the torrents that failed to start, not selected by the API while another one is left
     func torrents(_ media: MediaDetails, season: Int, episode: Int, excluded: Set<String> = []) async throws -> [Torrent] {
         var query = episodeQuery(media, season, episode)
         if !excluded.isEmpty {
@@ -124,7 +114,6 @@ final class Repository: @unchecked Sendable {
         return (try await api.get("\(media.type)/\(media.id)/torrents/", query: query) as Page<Torrent>).results
     }
 
-    /// A series is requested by season, never by episode
     private func requestQuery(_ media: MediaDetails, _ season: Int) -> [String: Any?] {
         media.isSeries ? ["season_number": season] : [:]
     }
@@ -142,14 +131,11 @@ final class Repository: @unchecked Sendable {
         return (try? api.decode(data) as TorrentRequestState) ?? TorrentRequestState(requested: false)
     }
 
-    /// An episode needs its season too: a torrent can hold the whole series
     private func episodeBody(_ season: Int?, _ episode: Int?) -> [String: Any] {
         guard let season, let episode else { return [:] }
         return ["season_number": season, "episode_number": episode]
     }
 
-    /// Starts the download and waits until the video can be played, returns the full URL of its HLS playlist.
-    /// The API ends by itself the downloads that don't advance anymore, with an error
     func startStream(torrentId: String, season: Int?, episode: Int?) async throws -> URL {
         var stream: TorrentStream = try await api.send("POST", "torrents/\(torrentId)/", body: episodeBody(season, episode))
         while true {
@@ -157,7 +143,6 @@ final class Repository: @unchecked Sendable {
             if stream.ready, let url = URL(string: ServerConfig.apiURL + stream.stream) {
                 return url
             }
-            // not-downloaded: it was deleted meanwhile
             if stream.status == "error" || stream.status == "not-downloaded" {
                 throw StreamError(message: stream.error, code: stream.errorCode)
             }
@@ -166,7 +151,6 @@ final class Repository: @unchecked Sendable {
         }
     }
 
-    /// Fire and forget: prepares the next episode while the current one is playing
     func preloadStream(torrentId: String, season: Int, episode: Int) async {
         _ = try? await api.send("POST", "torrents/\(torrentId)/", body: episodeBody(season, episode))
     }
@@ -176,7 +160,6 @@ final class Repository: @unchecked Sendable {
         return try? api.decode(data)
     }
 
-    /* --------------------------------------------- PEOPLE & USERS --------------------------------------------- */
     func people(_ search: String, page: Int) async throws -> Page<People> {
         try await api.get("people/", query: ["search": search, "page": page])
     }
@@ -213,18 +196,14 @@ final class Repository: @unchecked Sendable {
         try await api.send(follow ? "POST" : "DELETE", "users/\(userId)/follow/")
     }
 
-    /* ------------------------------------------------ SIGN-IN ------------------------------------------------ */
-    /// Sign in of the website (auth.service.ts)
     func login(username: String, password: String) async throws -> Token {
         try await api.send("POST", "auth/login/", body: ["username": username.trimmingCharacters(in: .whitespaces), "password": password])
     }
 
-    /// Closes the session on the server: its tokens would still work otherwise
     func logout(refresh: String) async {
         _ = try? await api.send("POST", "auth/logout/", body: ["refresh": refresh])
     }
 
-    /* --------------------------------------------- TV SIGN-IN & CAST ------------------------------------------ */
     func startTvLogin() async throws -> TvLoginSession {
         try await api.send("POST", "auth/tv/")
     }

@@ -30,7 +30,6 @@ function UserRightClick({user, contextMenu, setContextMenu}: {user: iUser, conte
     </div>);
 }
 
-/** Right click on a user: block or unblock them. Nothing on oneself or when logged out. */
 export function useUserRightClick(user?: iUser) {
     const {user: authUser} = useAuth();
     const [contextMenu, setContextMenu] = useState<iAxe>();
@@ -48,7 +47,6 @@ export function useUserRightClick(user?: iUser) {
     return {onContextMenu, menu};
 }
 
-/** Gives the user right click menu to everything inside, without changing the layout. */
 export function UserContextMenu({user, children}: {user?: iUser, children: React.ReactNode}) {
     const {onContextMenu, menu} = useUserRightClick(user);
 

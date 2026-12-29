@@ -20,11 +20,9 @@ logger = logging.getLogger(__name__)
 GB = 1024 ** 3
 SIZE_FACTOR = 2
 FREE_MARGIN = 5 * GB
-# always free before a download, whatever its size, and after the check of the night
 MIN_FREE_SPACE = 15 * GB
 WATCHING_DELAY = timedelta(hours=4)
 
-# the order of the deletions
 WATCHED_SERIE, WATCHED_EPISODE, WATCHED_MOVIE, NOT_WATCHED = range(4)
 
 
@@ -47,12 +45,8 @@ def get_free_space():
 
 
 def get_deletion_priority(download):
-    """What is deleted first: the watched episodes (the ones of a series watched to its end before the others),
-    then the watched movies, then what isn't watched yet or only partially."""
     media = download.torrent.media
-    # the day before: a view linked to a Letterboxd log is saved at noon, maybe before the download of the same evening
     since = download.created_at - timedelta(days=1)
-    # an older view says nothing about this download: it was started to watch the media again
     views = UserHistory.objects.annotate(seen_at=Coalesce('watched_at', 'updated_at')).filter(media=media, seen_at__gte=since)
     if media.type == 'series':
         season_number, episode_number = download.get_episode_numbers()
@@ -71,7 +65,6 @@ def get_deletion_priority(download):
 
 
 def get_watched_previous_downloads(user, episode):
-    """The downloads of the episode before this one, that the user finished and nobody else needs."""
     episodes = [item[2] for item in get_ordered_episodes(episode.serie)]
     index = episodes.index(episode) if episode in episodes else 0
     previous = episodes[index - 1] if index > 0 else None
@@ -81,7 +74,6 @@ def get_watched_previous_downloads(user, episode):
     if view is None:
         return []
     numbers = (previous.season.season_number, previous.episode_number)
-    # a video loaded since the end of the view: someone else is watching it, or the user again
     downloads = DownloadMedia.objects.filter(
         torrent__media=episode.serie, status='completed', created_at__lt=view.updated_at, last_watched_at__lt=view.updated_at
     ).select_related('torrent__media').defer('torrent__file')
@@ -89,8 +81,6 @@ def get_watched_previous_downloads(user, episode):
 
 
 def make_room(needed):
-    """Deletes downloads until this space is free: False when it's still not enough.
-    One whose files can't be deleted (permissions) is kept, and the next ones are tried."""
     if get_free_space() >= needed:
         return True
     downloads = DownloadMedia.objects.filter(
@@ -101,7 +91,6 @@ def make_room(needed):
     for download in sorted(downloads, key=lambda d: (get_deletion_priority(d), d.last_watched_at)):
         download_id = download.id
         try:
-            # a savepoint: a refused deletion doesn't break the transaction of the caller, if any
             with transaction.atomic():
                 download.delete()
         except FileDeletionError as exc:
@@ -113,7 +102,6 @@ def make_room(needed):
             enough = True
             break
     if errors:
-        # a single alert: every download can have the same problem
         notify('Files not deleted: making room', '\n\n'.join(errors), throttle_key='making-room')
     return enough
 

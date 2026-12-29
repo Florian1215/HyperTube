@@ -1,10 +1,7 @@
 import SwiftUI
 
-/* -------------------------------------------------------- LOGO ----------------------------------------------------- */
-/// Logo of the website (ic_logo of the Android TV app), drawn from its SVG path
 struct Logo: View {
     var height: CGFloat = 36
-    /// The color of the text around it when nil
     var color: Color? = nil
 
     var body: some View {
@@ -40,7 +37,6 @@ struct LogoShape: Shape {
         Self.unit.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 347, y: rect.height / 21))
     }
 
-    /// The absolute commands of the logo: M, L, H, V, C and Z
     private static func svgPath(_ data: String) -> Path {
         var path = Path()
         let scanner = Scanner(string: data)
@@ -89,7 +85,6 @@ struct LogoShape: Shape {
     }
 }
 
-/// The six color stripes of the website
 struct ColorsBar: View {
     var height: CGFloat = 16
 

@@ -90,13 +90,11 @@ export default function Page() {
     </div>);
 }
 
-/** The Letterboxd account of the user, only on their own profile. Nothing when it isn't connected. */
 function LetterboxdLink({userId}: {userId: number}) {
     const {data: account} = useLetterboxd(userId);
 
     if (!account?.username)
         return null;
-    // the arrow is out of the layout: nothing moves when it appears
     return (<a className="group relative mt-1 flex items-center gap-1.5 text-sm font-light hover:text-accent animate-fade-in" title="Letterboxd"
                href={getLetterboxdProfileUrl(account.username)} target="_blank" rel="noopener noreferrer">
         <LetterboxdIcon className="h-2.5 w-auto shrink-0"/>
@@ -105,7 +103,6 @@ function LetterboxdLink({userId}: {userId: number}) {
     </a>);
 }
 
-/** Same layout as the loaded profile: picture, username, member since, follows, follow button, tabs and the media grid. */
 function UserPageLoading({isSelf, tabNames, activeTab}: {isSelf: boolean, tabNames: string[], activeTab: number}) {
     return (<div className={PAGE_CLASSNAME}>
         <div className="flex flex-col gap-4 items-center mb-6">

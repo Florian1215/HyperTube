@@ -136,9 +136,7 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
     val media = state.media
     val streamUrl = state.streamUrl
 
-    // Like the website, the player replaces the page while it plays
     if (media != null && streamUrl != null) {
-        // The player stays dark in the light mode, like on the website
         DarkMode {
             Box(Modifier.fillMaxSize()) {
                 key(streamUrl, state.playerKey) {
@@ -236,7 +234,6 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
         }
 }
 
-/* ------------------------------------------------------ STAGE ----------------------------------------------------- */
 @Composable
 private fun StageLoading(nav: Navigator) {
     Stage(null) {
@@ -250,7 +247,6 @@ private fun StageLoading(nav: Navigator) {
     }
 }
 
-// Title, main facts and buttons over the backdrop: everything needed to start the media is on the first screen
 @Composable
 private fun MediaStage(
     nav: Navigator,
@@ -282,14 +278,12 @@ private fun MediaStage(
             StageStatus(state, media.isSeries)
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val available = !state.torrentsLoading && state.best != null
-                // Never disabled, it would lose the focus: a click on an unavailable media explains why
                 HtButton(
                     stringResource(if (state.resumeAt > 0) R.string.media_resume else R.string.media_watch),
                     icon = HtIcons.Play,
                     onClick = { if (!state.starting && !state.torrentsLoading) onPlay() },
                     modifier = Modifier.focusRequester(playFocus).graphicsLayer {
                         alpha = if (available && !state.starting) 1f else 0.6f
-                        // Modifier.alpha cuts what goes out of the button, and it is larger when focused
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
                 )
@@ -321,7 +315,6 @@ private fun MediaStage(
 
 private val STAGE_TEXT_WIDTH = 580.dp
 
-// Rating, length or status, and genres on one line
 @Composable
 private fun Facts(media: MediaDetails) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -333,7 +326,6 @@ private fun Facts(media: MediaDetails) {
     }
 }
 
-// The stream could not be started (banner of the website), the play button then tries the next source
 @Composable
 private fun StartErrorBanner(error: StartError) {
     Column(Modifier.widthIn(max = STAGE_TEXT_WIDTH).background(HtColors.Red, HtShapes.Image).padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -347,7 +339,6 @@ private fun StartErrorBanner(error: StartError) {
     }
 }
 
-// Why the media does not start yet: the download is in progress or no source has it
 @Composable
 private fun StageStatus(state: MediaState, isSeries: Boolean) {
     val text = when {
@@ -385,8 +376,6 @@ private fun PlayerError(media: MediaDetails, error: String, onReload: () -> Unit
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
-/* ------------------------------------------------------ INFO ------------------------------------------------------ */
-// Whole synopsis on the left, facts on the right
 @Composable
 private fun InfoSection(media: MediaDetails) {
     val facts = listOfNotNull(
@@ -398,7 +387,6 @@ private fun InfoSection(media: MediaDetails) {
         return
     var focused by remember { mutableStateOf(false) }
 
-    // Focusable so the remote can scroll through the infos
     Row(
         Modifier
             .fillMaxWidth()
@@ -438,7 +426,6 @@ private fun WatchedByRow(watchedBy: List<WatchedBy>, onClick: () -> Unit) {
     }
 }
 
-// The actors open their page, like the links of the website
 @Composable
 private fun CastRow(cast: List<People>, onOpen: (People) -> Unit) {
     Column {
@@ -481,7 +468,6 @@ private fun statusName(media: MediaDetails): String? = when (media.status) {
     else -> media.status
 }
 
-/* ----------------------------------------------------- SEASONS ---------------------------------------------------- */
 private fun LazyListScope.seasonsSection(
     serie: MediaDetails,
     tab: Int,
@@ -494,11 +480,9 @@ private fun LazyListScope.seasonsSection(
     val count = serie.numberOfSeasons ?: 0
 
     item {
-        // The row goes to the edges of the screen, like the other ones
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BigTitle(stringResource(R.string.serie_seasons), Modifier.padding(horizontal = SCREEN_PADDING), exponent = count.toString())
             val active = rememberFocusEntry()
-            // Coming from the infos or the episodes, the focus goes to the active season instead of the first one (when shown)
             LazyRow(
                 Modifier.tabRow(active),
                 state = rememberLazyListState(initialFirstVisibleItemIndex = (tab - 1).coerceAtLeast(0)),
@@ -523,7 +507,6 @@ private fun LazyListScope.seasonsSection(
     }
     item {
         SeasonColumn {
-            // The number of episodes and the overview are over the image of the season
             Box(Modifier.fillMaxWidth().height(SEASON_HEIGHT).clip(HtShapes.Panel).border(CardBorder, HtShapes.Panel)) {
                 NetworkImage(season.posterUrl, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(HtColors.Black.copy(alpha = 0.92f), HtColors.Black.copy(alpha = 0.25f)))))
@@ -561,7 +544,6 @@ private fun LazyListScope.seasonsSection(
     }
 }
 
-// MediaRow of the website: number, image, title, subtitle, overview and progress
 @Composable
 private fun EpisodeRow(episode: Episode, selected: Boolean, showDate: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val minutes = episode.runtime?.let { stringResource(R.string.serie_minutes, it) }
@@ -594,7 +576,6 @@ private fun MediaRowItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    // Focus: light background and accent outline, selected (current episode / movie): accent bar on the left like the website
     FocusRow(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 12.dp).padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(start = 8.dp).width(4.dp).fillMaxHeight().background(if (selected) LocalAccent.current else Color.Transparent, CircleShape))
@@ -619,7 +600,6 @@ private fun MediaRowItem(
     }
 }
 
-// MediaRowLoading of the website: the place of an episode while the season loads
 @Composable
 private fun EpisodeLoading() {
     Row(Modifier.padding(vertical = 12.dp).padding(start = 68.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -634,7 +614,6 @@ private fun EpisodeLoading() {
 
 private val SEASON_HEIGHT = 150.dp
 
-/* ---------------------------------------------------- COLLECTION -------------------------------------------------- */
 private fun LazyListScope.collectionSection(media: MediaDetails, state: MediaState, onOpen: (com.hypertube.tv.data.Media) -> Unit, onMenu: (MenuTarget) -> Unit) {
     val collection = state.collection ?: return
     val name = collection.name ?: return

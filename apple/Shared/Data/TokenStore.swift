@@ -1,24 +1,19 @@
 import Foundation
 import Security
 
-/// The user is kept with the tokens so the profiles menu shows the other accounts without a request
 struct Account: Codable, Hashable {
     var user: User
     var access: String
     var refresh: String?
 }
 
-/// Every signed in account, the requests use the tokens of the current one. The tokens are in the keychain, the choice
-/// of the account in the defaults. Used from the requests of any thread, so every access is locked
 final class TokenStore: @unchecked Sendable {
     private let lock = NSLock()
     private let defaults = UserDefaults.standard
     private let keychain = Keychain(service: "com.hypertube.tv.accounts")
 
-    /// Tokens of an account being added, used until its user is known
     private var pending: Token?
     private var _accounts: [Account]
-    /// nil with saved accounts: the guest, who watches without an account
     private var currentId: Int?
 
     init() {
@@ -54,7 +49,6 @@ final class TokenStore: @unchecked Sendable {
 
     func cancel() { locked { pending = nil } }
 
-    /// Stores the pending tokens as the account of the user and switches to it, signing in again replaces the old tokens
     func add(_ user: User) {
         locked {
             guard let token = pending else { return }
@@ -81,7 +75,6 @@ final class TokenStore: @unchecked Sendable {
         }
     }
 
-    /// The accounts stay signed in, the requests are sent without tokens
     func selectGuest() {
         locked {
             guard pending == nil else { return }
@@ -90,12 +83,10 @@ final class TokenStore: @unchecked Sendable {
         }
     }
 
-    /// Removes an account, the next one becomes the current account
     func remove(_ id: Int) {
         locked { removeAccount(id) }
     }
 
-    /// Forgets the tokens in use: the account being added or the current one
     func clear() {
         locked {
             if pending != nil {
@@ -106,7 +97,6 @@ final class TokenStore: @unchecked Sendable {
         }
     }
 
-    /* ------------------------------------------------ PRIVATE ------------------------------------------------- */
     private var currentAccount: Account? { _accounts.first { $0.user.id == currentId } }
 
     private func removeAccount(_ id: Int) {
@@ -140,7 +130,6 @@ final class TokenStore: @unchecked Sendable {
     private static let guestKey = "guest"
 }
 
-/// One generic password item holding the data
 private struct Keychain {
     let service: String
 

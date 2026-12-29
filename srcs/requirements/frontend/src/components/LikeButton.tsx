@@ -6,7 +6,6 @@ import IconButton from "@/components/ui/Button/IconButton";
 import {HeartIcon} from "@/components/Icons";
 import {iMedia} from "@/types/media";
 
-/** A heart, gray then red when the media is liked. Only once the media is watched, but one liked on Letterboxd without a view can still be unliked. */
 export default function LikeButton({media}: {media: iMedia}) {
     const {user} = useAuth();
     const t = useTranslations("media");

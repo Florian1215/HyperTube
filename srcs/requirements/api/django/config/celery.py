@@ -13,7 +13,6 @@ app.autodiscover_tasks()
 
 @worker_ready.connect
 def reset_interrupted_downloads(**kwargs):
-    """A download still in progress at startup was cut off by a worker restart: mark it as failed so it can be requested again."""
     from torrents.models import DownloadMedia, Torrent
     from torrents.tasks import IN_PROGRESS
 
@@ -27,7 +26,6 @@ def reset_interrupted_downloads(**kwargs):
 
 @task_failure.connect
 def notify_task_bug(sender=None, exception=None, **kwargs):
-    """The failures a task expects (its own errors, network, API) are handled where they happen."""
     import requests
     from rest_framework.exceptions import APIException
 

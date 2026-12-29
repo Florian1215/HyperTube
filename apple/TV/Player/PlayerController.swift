@@ -1,14 +1,10 @@
 import AVKit
 import UIKit
 
-/// Port of the website VideoPlayer with the player of tvOS (AVPlayerViewController): its transport bar of glass, the
-/// scrubbing and the ±10 s of the remote, and the audio tracks of the master playlist. The playback itself (resume,
-/// progress, subtitles, next episode) is the PlaybackSession shared with the Mac app
 @MainActor
 final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
     typealias Config = PlaybackSession.Config
 
-    /// The user closed the player with the Menu button
     var onClose: () -> Void = {}
     var onNext: () -> Void = {}
     let session: PlaybackSession
@@ -18,7 +14,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
     private var closed = false
     private var observing = true
 
-    /// The player on screen: a media cast from the website replaces it
     private(set) static weak var current: PlayerController?
 
     init(config: Config, repository: Repository) {
@@ -26,11 +21,9 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         super.init()
     }
 
-    /* --------------------------------------------------- SHOW ------------------------------------------------- */
     func present(attempt: Int = 0) {
         guard !closed else { return }
         guard let presenter = Self.topViewController() else { return }
-        // The previous player may still be leaving (next episode, reload)
         if presenter.presentedViewController?.isBeingDismissed == true || presenter.isBeingDismissed {
             if attempt < 20 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.present(attempt: attempt + 1) }
@@ -56,7 +49,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         Self.current = self
     }
 
-    /// Closes the player from the app (next episode, error): no onClose, the page already knows
     func dismiss() {
         guard !closed else { return }
         closed = true
@@ -67,7 +59,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         }
     }
 
-    /// Shows the "next episode" button over the video during the last 5 minutes, and in the transport bar while there is one
     private func observeSession() {
         guard observing else { return }
         withObservationTracking {
@@ -114,7 +105,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         }
     }
 
-    /// Where the user stopped, once it's transcoded
     private func resumeAction() -> UIAction? {
         guard let point = session.resumePoint else { return nil }
         return UIAction(title: L("player_go_to", formatTime(point)), image: UIImage(systemName: "arrow.uturn.forward")) { [weak self] _ in
@@ -122,7 +112,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         }
     }
 
-    /// Subtitles, position to resume and next episode in the transport bar, next to the audio menu of tvOS
     private func updateMenus() {
         var items: [UIMenuElement] = []
         let subtitles = session.subtitles
@@ -142,12 +131,10 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         viewController.transportBarCustomMenuItems = items
     }
 
-    /* -------------------------------------------------- CLOSE ------------------------------------------------- */
     nonisolated func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {
         true
     }
 
-    /// The Menu button of the remote closed the player (the delegate is called on the main thread)
     nonisolated func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
         MainActor.assumeIsolated { closedByUser() }
     }
@@ -160,7 +147,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         onClose()
     }
 
-    /// Closes the player on screen, whatever page it belongs to
     static func dismissCurrent() {
         current?.dismiss()
     }
@@ -176,7 +162,6 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
     }
 }
 
-/// The player of tvOS, telling when it left the screen: the dismissal delegate is the main signal, this one the safety net
 final class HTPlayerViewController: AVPlayerViewController {
     var onDismissed: () -> Void = {}
 

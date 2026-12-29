@@ -5,24 +5,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-// The user is kept with the tokens so the account menu shows the other accounts without a request
 @Serializable
 data class Account(val user: User, val access: String, val refresh: String? = null)
 
-// Every signed in account, the requests use the tokens of the current one.
-// Called from the OkHttp threads by the authenticator, so every access is synchronized
 class TokenStore(context: Context, private val json: Json) {
     private val prefs = context.getSharedPreferences("auth", Context.MODE_PRIVATE)
     private val serializer = ListSerializer(Account.serializer())
 
-    // Tokens of an account being added, used until its user is known
     private var pending: Token? = null
 
     var accounts: List<Account> = load()
         @Synchronized get
         private set
 
-    // null with saved accounts: the guest, who watches without an account
     private var currentId: Int? = if (prefs.getBoolean(GUEST, false)) null else
         prefs.getInt(CURRENT, -1).takeIf { id -> accounts.any { it.user.id == id } } ?: accounts.firstOrNull()?.user?.id
 
@@ -52,7 +47,6 @@ class TokenStore(context: Context, private val json: Json) {
         pending = null
     }
 
-    // Stores the pending tokens as the account of the user and switches to it, signing in again replaces the old tokens
     @Synchronized
     fun add(user: User) {
         val token = pending ?: return
@@ -77,7 +71,6 @@ class TokenStore(context: Context, private val json: Json) {
         }
     }
 
-    // The accounts stay signed in, the requests are sent without tokens
     @Synchronized
     fun selectGuest() {
         if (pending == null) {
@@ -86,7 +79,6 @@ class TokenStore(context: Context, private val json: Json) {
         }
     }
 
-    // Removes an account, the next one becomes the current account
     @Synchronized
     fun remove(id: Int) {
         accounts = accounts.filter { it.user.id != id }
@@ -95,7 +87,6 @@ class TokenStore(context: Context, private val json: Json) {
         persist()
     }
 
-    // Forgets the tokens in use: the account being added or the current one
     @Synchronized
     fun clear() {
         if (pending != null)

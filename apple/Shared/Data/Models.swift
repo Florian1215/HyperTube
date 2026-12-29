@@ -1,14 +1,10 @@
 import Foundation
 
-// Models of the API, decoded with convertFromSnakeCase. Like the Android TV app, a missing or invalid field takes its
-// default value instead of failing the whole answer, and the ids that are numbers in some answers become strings.
-
 let MOVIES = "movies"
 let SERIES = "series"
 let PERM_RECOMMEND = "medias.can_recommend_medias"
 
 extension KeyedDecodingContainer {
-    /// The value, or the default when it is missing, null or of another type
     func value<T: Decodable>(_ key: Key, _ fallback: T) -> T {
         ((try? decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
     }
@@ -17,7 +13,6 @@ extension KeyedDecodingContainer {
         (try? decodeIfPresent(T.self, forKey: key)) ?? nil
     }
 
-    /// A string, a number or a boolean, as a string
     func lenient(_ key: Key) -> String? {
         if let string = optional(key) as String? { return string }
         if let int = optional(key) as Int? { return String(int) }
@@ -34,7 +29,6 @@ struct Page<T: Decodable>: Decodable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        // One broken item does not hide the others
         results = (try? c.decode([Failable<T>].self, forKey: .results))?.compactMap(\.value) ?? []
         next = c.optional(.next)
         count = c.value(.count, 0)
@@ -108,7 +102,6 @@ struct SmallEpisode: Codable, Hashable {
     }
 }
 
-/// A media in a list (search, home sections, activity, collection)
 struct Media: Codable, Hashable, Identifiable {
     var id: String
     var title = ""
@@ -131,7 +124,6 @@ struct Media: Codable, Hashable, Identifiable {
     var featureAt: String?
     var summary: String?
     var user: User?
-    /// Jobs of the person on the people page ("Director", the character played...)
     var roles: [String] = []
 
     init(id: String, title: String, type: String) {
@@ -167,7 +159,6 @@ struct Media: Codable, Hashable, Identifiable {
         roles = c.value(.roles, [])
     }
 
-    /// A media in a list: the same media may come back for another episode, a rewatch or another friend
     var listKey: String { "\(type)-\(id)-\(episode.map { String($0.id) } ?? "")-\(watchedAt ?? "")-\(user.map { String($0.id) } ?? "")" }
 }
 
@@ -205,7 +196,6 @@ struct People: Codable, Hashable, Identifiable {
     }
 }
 
-/// The people page: PersonSerializer of the API
 struct Person: Codable, Hashable {
     var id: String
     var name = ""
@@ -233,7 +223,6 @@ struct Person: Codable, Hashable {
     }
 }
 
-/// Same order as the tabs of the website
 let PERSON_ROLES = ["cast", "directing", "writing", "crew"]
 
 struct PersonMedias: Decodable {
@@ -285,7 +274,6 @@ struct NextEpisode: Codable, Hashable {
     }
 }
 
-/// Details of a movie or a series
 struct MediaDetails: Codable, Hashable {
     var id: String
     var title = ""
@@ -444,12 +432,10 @@ struct Torrent: Codable, Hashable {
     var id: String
     var status = "not-downloaded"
     var quality: String?
-    /// In gigabytes
     var size = 0.0
     var language: String?
     var seeders = 0
     var isSeasonPack = false
-    /// The one to play, chosen by the API
     var isSelected = false
 
     init(from decoder: Decoder) throws {
@@ -468,9 +454,7 @@ struct Torrent: Codable, Hashable {
 struct TorrentStream: Decodable {
     var status = ""
     var stream = ""
-    /// The video can be played, even if the rest of it is still being downloaded
     var ready = false
-    /// Why the download failed, and the code of an error that would be the same with every torrent
     var error: String?
     var errorCode: String?
 
@@ -502,7 +486,6 @@ struct TorrentRequestState: Decodable, Equatable {
 }
 
 struct PlaybackSaved: Decodable {
-    /// This save finished the video
     let finished: Bool
 }
 
@@ -517,7 +500,6 @@ struct WatchlistState: Decodable {
     enum CodingKeys: String, CodingKey { case inWatchlist }
 }
 
-/// tracks.json written by the transcoder next to the playlist
 struct StreamTracks: Decodable {
     var subtitles: [SubtitleTrack] = []
 
@@ -546,10 +528,8 @@ struct SubtitleTrack: Decodable, Hashable {
     enum CodingKeys: String, CodingKey { case language, title, forced, file }
 }
 
-/// TV sign-in with a phone (see README)
 struct TvLoginSession: Decodable {
     var code: String
-    /// Page of the website opened on the phone by the QR code
     var url: String
 }
 
@@ -568,7 +548,6 @@ struct TvLoginStatus: Decodable {
     enum CodingKeys: String, CodingKey { case status, access, refresh }
 }
 
-/// Media sent by the website to open on the TV, the episode of a series is optional
 struct TvCast: Decodable, Hashable {
     var type: String
     var id: String

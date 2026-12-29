@@ -5,7 +5,6 @@ interface iExitOptions {
     duration: number
 }
 
-/** The clone loses what is not in the attributes: the typed text and the scroll of the lists. */
 function copyState(source: HTMLElement, clone: HTMLElement) {
     const sources = [source, ...source.querySelectorAll<HTMLElement>("*")];
     const clones = [clone, ...clone.querySelectorAll<HTMLElement>("*")];
@@ -18,8 +17,6 @@ function copyState(source: HTMLElement, clone: HTMLElement) {
     });
 }
 
-/** A ref that plays an animation when React removes the element: a copy of it, that can't be used, takes its place until the end.
- * To create outside of the components, or the ref would change at each render. */
 export default function exitAnimation({keyframes, duration}: iExitOptions) {
     return (node: HTMLElement | null) => () => {
         if (!node || reducedMotion())
@@ -27,12 +24,10 @@ export default function exitAnimation({keyframes, duration}: iExitOptions) {
         const clone = node.cloneNode(true) as HTMLElement;
         const rect = node.getBoundingClientRect();
         const {color, fontFamily} = getComputedStyle(node);
-        // the page gets its scrollbar back at once: the copy keeps the place it had without it
         const scrollbarWidth = document.documentElement.style.getPropertyValue("--scrollbar-width");
         const scrolls = [...node.querySelectorAll("*")].map((element) => element.scrollTop);
         const restoreState = copyState(node, clone);
 
-        // the strict mode detaches the refs without removing the element
         queueMicrotask(() => {
             if (node.isConnected)
                 return;
@@ -58,5 +53,4 @@ export default function exitAnimation({keyframes, duration}: iExitOptions) {
 
 export const fadeExit = exitAnimation({keyframes: [{opacity: 1}, {opacity: 0}], duration: 180});
 export const menuExit = exitAnimation({keyframes: [{opacity: 1}, {opacity: 0, transform: "scale(0.95)"}], duration: 90});
-/** Only the time for the background, the bar and the results to leave: they have their own animations in globals.css. */
 export const searchExit = exitAnimation({keyframes: [], duration: 220});

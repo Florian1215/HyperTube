@@ -27,7 +27,6 @@ export default function AuthModalLayout({type}: {type: AuthModalType}) {
 
     const open = activeModal.type === type;
 
-    // the session came back in the meantime, when the API was only down for a moment
     useEffect(() => {
         if (open && user)
             closeModal();

@@ -7,7 +7,6 @@ object ServerConfig {
     val SERVER_URL: String = BuildConfig.SERVER_URL.trimEnd('/')
     val API_URL = "$SERVER_URL/api/v1/"
 
-    // Same rules as getApiFileUrl on the website
     fun fileUrl(path: String?): String? = when {
         path.isNullOrBlank() -> null
         path.startsWith("http://") || path.startsWith("https://") -> path

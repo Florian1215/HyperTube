@@ -7,6 +7,5 @@ class IsUserOwner(BasePermission):
 
 
 class IsSiteAdmin(BasePermission):
-    """Same rule as the 'admin' permission sent to the front: a superuser, or a user with every permission."""
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.perm == 'admin'

@@ -13,10 +13,8 @@ import ModalLayout from "@/components/layout/ModalLayout";
 import SubtitlePreview from "@/components/admin/SubtitlePreview";
 import {episodeCode} from "@/components/admin/AdminTable";
 
-// every subtitle added by the admins is in French
 const ADDED_LANGUAGE = "fr";
 const SAVE_DELAY = 500;
-// the subtitles of the video are written while it is converted
 const RELOAD_DELAY = 15000;
 const NO_SUBS: iSub[] = [];
 
@@ -33,13 +31,11 @@ function formatOffset(offset: number, locale: string) {
     return `${offset.toLocaleString(locale, {signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 3})} s`;
 }
 
-/** The French subtitles of the media. Not searched by TMDB id: a movie and a series can have the same one, and OpenSubtitles then opens the series. */
 function getProviderUrl({media}: iAdminDownload, episode: string | null, imdbId?: string | null) {
     const query = encodeURIComponent(imdbId ? `imdb:${imdbId}` : `${media.title} ${episode ?? media.year}`);
     return `https://www.opensubtitles.com/fr/fr/search-all/q-${query}/hearing_impaired-include/machine_translated-/trusted_sources-`;
 }
 
-/** Plays an imported video to add subtitles to it and synchronize them: what is saved is what everyone gets. */
 export default function SubtitlesModal({download, closeAction}: {download: iAdminDownload, closeAction: () => void}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
@@ -48,10 +44,8 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
     const fileInput = useRef<HTMLInputElement>(null);
     const saveTimeouts = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const [saving, setSaving] = useState(false);
-    // undefined: not chosen yet, the first one is displayed; null: none
     const [chosen, setChosen] = useState<string | null>();
     const [loaded, setLoaded] = useState<{file: string, subs: iSub[]}>();
-    // the offsets changed but not saved yet
     const [drafts, setDrafts] = useState<Record<string, number>>({});
 
     const episode = episodeCode(download.season_number, download.episode_number);
@@ -64,14 +58,12 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
     const isAdded = selected?.is_added;
     const offset = selected ? drafts[selected.file] ?? selected.offset : 0;
 
-    // the page behind doesn't scroll
     useLayoutEffect(() => lockScroll(), []);
 
     useEffect(() => {
         if (!file)
             return;
         const controller = new AbortController();
-        // raw: without the saved offset, the player applies the one being chosen
         const load = () => loadVTT(`${getStreamUrl(download.id, file)}?raw=1`, controller.signal).then((subs) => {
             if (!controller.signal.aborted)
                 setLoaded({file, subs});
@@ -84,7 +76,6 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
         };
     }, [download.id, file, isAdded, completed]);
 
-    /** Every change returns the new list. */
     const save = async (request: () => Promise<iAdminSubtitle[]>) => {
         const saved = await execute(request);
         if (saved)
@@ -96,7 +87,6 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
         setSaving(true);
         const saved = await save(() => uploadSubtitle(locale, download.id, newFile, ADDED_LANGUAGE));
         setSaving(false);
-        // the last added one
         const added = saved?.filter((subtitle) => subtitle.is_added).at(-1);
         if (added)
             setChosen(added.file);
@@ -109,7 +99,6 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
         setSaving(false);
     };
 
-    /** Displayed right away, then saved for everyone after the last click, even if the modal is closed meanwhile. */
     const moveSubtitle = (delay: number) => {
         if (!file)
             return;
@@ -118,7 +107,6 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
         clearTimeout(saveTimeouts.current[file]);
         saveTimeouts.current[file] = setTimeout(async () => {
             await save(() => updateSubtitleOffset(locale, download.id, file, newOffset));
-            // after an error too: the saved offset is displayed again. Kept if it was changed meanwhile
             setDrafts((prev) => prev[file] === newOffset ? Object.fromEntries(Object.entries(prev).filter(([key]) => key !== file)) : prev);
         }, SAVE_DELAY);
     };
@@ -154,7 +142,6 @@ export default function SubtitlesModal({download, closeAction}: {download: iAdmi
                         <Button disabled={searchingImdb} onClick={() => window.open(getProviderUrl(download, episode, imdb?.imdb_id), "_blank", "noopener,noreferrer")}>{t("findSubtitles")}</Button>
                         <input ref={fileInput} type="file" accept=".srt,.vtt" className="hidden" onChange={(e) => {
                             const newFile = e.target.files?.[0];
-                            // the same file can be chosen again after an error
                             e.target.value = "";
                             if (newFile)
                                 void handleUpload(newFile);

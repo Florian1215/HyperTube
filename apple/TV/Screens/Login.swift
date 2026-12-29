@@ -10,7 +10,6 @@ struct LoginView: View {
             ColorsBar(height: 14)
             Spacer()
             HStack(spacing: 120) {
-                // Steps on the left, the only action is going back
                 VStack(alignment: .leading, spacing: 34) {
                     Logo(height: 44, color: .dBlack)
                     Text(L(model.success ? "login_success" : "login_title").uppercased())
@@ -32,7 +31,6 @@ struct LoginView: View {
                 .foregroundStyle(Color.dBlack)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                // The QR code on white whatever the mode, in a frame of glass
                 ZStack {
                     RoundedRectangle(cornerRadius: 36, style: .continuous).fill(.white)
                     if let url = model.url, let image = qrCode(url) {

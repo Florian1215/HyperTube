@@ -1,12 +1,8 @@
 import SwiftUI
 
-/// Width of a card of the rows, 16:9 like the backdrops of the website
 let CARD_WIDTH: CGFloat = 300
 let PAGE_PADDING: CGFloat = 32
 
-/* ----------------------------------------------------- BACKGROUND -------------------------------------------------- */
-/// The color of the mode with the soft blobs of the six colors of HyperTube, and the blurred backdrop of the media shown
-/// at the top: the glass of the toolbar and of the sidebar has something to refract, like on the website
 struct AppBackground: View {
     var ambient: String? = nil
     @Environment(\.colorScheme) private var scheme
@@ -47,8 +43,6 @@ struct AppBackground: View {
     }
 }
 
-/* ------------------------------------------------------ PROFILES --------------------------------------------------- */
-/// Picture of the user, or its initials on its color
 struct ProfilePicture: View {
     let user: User
     var size: CGFloat = 40
@@ -97,8 +91,6 @@ struct AvatarStack: View {
     }
 }
 
-/* -------------------------------------------------------- TEXTS ---------------------------------------------------- */
-/// Big title of the website with its exponent (the year of a media, the number of seasons...)
 struct BigTitle: View {
     let title: String
     var exponent: String? = nil
@@ -117,7 +109,6 @@ struct BigTitle: View {
     }
 }
 
-/// Title of a row, with the link to the whole list
 struct SectionHeader: View {
     let title: String
     var action: (() -> Void)? = nil
@@ -138,8 +129,6 @@ struct SectionHeader: View {
     }
 }
 
-/* ------------------------------------------------------ LOADING ---------------------------------------------------- */
-/// The shape of the content to come, breathing while it loads
 struct Placeholder: View {
     var radius: CGFloat = 14
     @State private var on = false
@@ -154,7 +143,6 @@ struct Placeholder: View {
     }
 }
 
-/// Progress of the media at the bottom of its image, in the accent of the user
 struct ProgressLine: View {
     let fraction: Double
     var height: CGFloat = 4
@@ -172,7 +160,6 @@ struct ProgressLine: View {
     }
 }
 
-/// The error of a page with the button to load it again
 struct ErrorView: View {
     let retry: () -> Void
 
@@ -185,8 +172,6 @@ struct ErrorView: View {
     }
 }
 
-/* ------------------------------------------------------- NOTICES --------------------------------------------------- */
-/// The notifications of the website: a capsule of glass at the bottom of the window
 struct NoticeView: View {
     @Environment(AppModel.self) private var app
 
@@ -209,8 +194,6 @@ struct NoticeView: View {
     }
 }
 
-/* -------------------------------------------------------- HOVER ---------------------------------------------------- */
-/// The hover of the website: the card lifts a little under the pointer
 struct HoverLift: ViewModifier {
     var scale: CGFloat = 1.03
     @State private var hovered = false
@@ -230,7 +213,6 @@ extension View {
     }
 }
 
-/// The plain button of the cards: no bezel, the card is the button
 struct CardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

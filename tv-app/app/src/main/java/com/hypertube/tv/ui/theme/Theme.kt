@@ -20,8 +20,6 @@ import androidx.tv.material3.darkColorScheme
 import androidx.tv.material3.lightColorScheme
 import com.hypertube.tv.R
 
-// Colors of the website (globals.css). Black and White are fixed (over the images, in the player),
-// the d colors follow the mode like light-dark() on the website: DBlack is the text, DWhite the background
 object HtColors {
     val Black = Color(0xFF212121)
     val BlackLight = Color(0xFF2E2E2E)
@@ -78,7 +76,6 @@ object HtText {
     val Small = TextStyle(fontFamily = HtFonts.Body, fontWeight = FontWeight.Light, fontSize = 14.sp, lineHeight = 19.sp)
 }
 
-// Capsules for what can be pressed, like on tvOS, and the rounded corners of the website for the rest, larger as a TV is watched from afar
 object HtShapes {
     val Image = RoundedCornerShape(8.dp)
     val Button = RoundedCornerShape(50)
@@ -90,7 +87,6 @@ val LocalAccent = staticCompositionLocalOf { HtColors.Purple }
 
 val LocalDarkMode = staticCompositionLocalOf { true }
 
-// Dark whatever the mode, like the dark-mode class of the website (player)
 @Composable
 fun DarkMode(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDarkMode provides true, LocalContentColor provides HtColors.White, content = content)

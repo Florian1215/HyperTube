@@ -34,16 +34,13 @@ import com.hypertube.tv.ui.theme.LocalAccent
 
 data class Tab(val name: String, val count: Int? = null)
 
-// Tabs of the website with the number of items next to the name, the focus enters on the active one
 @Composable
 fun HtTabs(tabs: List<Tab>, active: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     val activeFocus = rememberFocusEntry()
 
     LazyRow(
-        // The active tab may be scrolled out of the row
         modifier.offset(x = (-4).dp).tabRow(activeFocus),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        // Room for the focused tab, which is larger (taken back by the offset)
         contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
     ) {
         itemsIndexed(tabs) { index, tab ->
@@ -57,13 +54,10 @@ fun HtTabs(tabs: List<Tab>, active: Int, onChange: (Int) -> Unit, modifier: Modi
     }
 }
 
-// Tabs component of the website (src/components/ui/Tabs.tsx): boxed tabs on an accent line, the active one is open at the bottom
-// and outlined with the accent color, the count is small at the top right of the name
 @Composable
 fun FolderTabs(tabs: List<Tab>, active: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     val accent = LocalAccent.current
     val activeFocus = rememberFocusEntry()
-    // A segment of the tabs: its top, right and bottom borders (null: no border), over the focused background
     fun Modifier.borders(top: Color?, right: Color?, bottom: Color?) = drawWithContent {
         drawContent()
         val width = 1.dp.toPx()

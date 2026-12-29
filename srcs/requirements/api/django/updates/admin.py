@@ -33,7 +33,6 @@ class UpdateTranslationInline(admin.StackedInline):
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def get_extra(self, request, obj=None, **kwargs):
-        # a new update starts with a form for every language
         return 0 if obj else 2
 
 

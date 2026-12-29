@@ -62,6 +62,5 @@ export function updateCommentCache(queryClient: QueryClient, comment: iComment) 
 export function removeCommentCache(queryClient: QueryClient, commentId: number, userId: number) {
     removeQuery(queryClient, ["comments"], commentId);
     removeQuery(queryClient, ["user-comments", userId, 1], commentId);
-    // the user may have written other comments on the media: only the API knows if the bubble stays
     refreshWatchedBy(queryClient);
 }

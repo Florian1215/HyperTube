@@ -2,8 +2,6 @@ import SwiftUI
 
 private let CONTENT_WIDTH: CGFloat = 1500
 
-/// Port of src/app/[type]/[id]/page.tsx: watch / resume (best source chosen automatically), watchlist, feature,
-/// torrent request, information, watched by, seasons and episodes, collection
 struct MediaView: View {
     let type: String
     let id: String
@@ -12,7 +10,6 @@ struct MediaView: View {
     @Environment(AppModel.self) private var app
     @State private var model: MediaModel?
     @State private var player: PlayerController?
-    /// Season shown in the seasons section, the one of the episode to play until another is chosen
     @State private var seasonTab: Int?
     @FocusState private var heroFocused: Bool
 
@@ -94,9 +91,6 @@ struct MediaView: View {
         return seasonTab ?? model.watched.season
     }
 
-    /* ------------------------------------------------- PLAYER ------------------------------------------------- */
-    /// Like the website, the player replaces the page while it plays: a new request (another stream, or the same one
-    /// reloaded) presents a new player, none dismisses it
     private var playerRequest: PlayerRequest? {
         guard let model, let url = model.streamURL, model.playerError == nil else { return nil }
         return PlayerRequest(url: url, key: model.playerKey)
@@ -121,8 +115,6 @@ private struct PlayerRequest: Equatable {
     let key: Int
 }
 
-/* -------------------------------------------------------- HERO ----------------------------------------------------- */
-/// The whole hero is focusable like the website where a click on the backdrop plays the media, OK starts the playback
 private struct MediaHero: View {
     let media: MediaDetails
     let model: MediaModel
@@ -197,7 +189,6 @@ private struct HeroLabel: View {
                 .padding(.vertical, 18)
                 .glassCaption(radius: 36)
         } else {
-            // The play button of the website: glass tinted with the accent once a source is found, lit up on focus
             let available = !model.torrentsLoading && model.best != nil
             HStack(spacing: 18) {
                 Image(systemName: "play.fill").font(.system(size: 34))
@@ -214,7 +205,6 @@ private struct HeroLabel: View {
     }
 }
 
-/// Title and buttons under the hero (the title is under the hero on the website too)
 private struct MediaActions: View {
     let media: MediaDetails
     let model: MediaModel
@@ -244,8 +234,6 @@ private struct MediaActions: View {
     }
 }
 
-/* -------------------------------------------------------- INFO ----------------------------------------------------- */
-/// InfoMedia of the website on a pane of glass. Focusable so the remote reaches it, OK opens who watched it
 private struct InfoSection: View {
     let media: MediaDetails
     let watchedBy: [WatchedBy]
@@ -307,7 +295,6 @@ private struct InfoSection: View {
     }
 }
 
-/// Label on the left, value on the right
 private struct InfoRow<Value: View>: View {
     let name: String
     @ViewBuilder let value: () -> Value
@@ -345,7 +332,6 @@ private func statusName(_ status: String?) -> String? {
     }
 }
 
-/* ------------------------------------------------------- SEASONS --------------------------------------------------- */
 private struct SeasonsSection: View {
     let serie: MediaDetails
     let model: MediaModel
@@ -360,7 +346,6 @@ private struct SeasonsSection: View {
 
         VStack(spacing: 40) {
             BigTitle(title: L("serie_seasons"), exponent: String(count))
-            // Coming from the infos or the episodes, the focus goes to the active season instead of the first one
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 20) {
@@ -409,7 +394,6 @@ private struct SeasonsSection: View {
     }
 }
 
-/// Picture of the season, its number of episodes and its overview
 private struct SeasonBanner: View {
     let season: Season
 
@@ -439,7 +423,6 @@ private struct SeasonBanner: View {
     }
 }
 
-/* ------------------------------------------------------ COLLECTION ------------------------------------------------- */
 private struct CollectionSection: View {
     let media: MediaDetails
     let collection: MediaCollection?
@@ -465,8 +448,6 @@ private struct CollectionSection: View {
     }
 }
 
-/// MediaRow of the website on a pane of glass: number, image, title, subtitle, overview and progress.
-/// The selected one (the episode to play, the movie of the page) has the accent around its image
 private struct ListRow: View {
     let number: Int
     let title: String
@@ -518,7 +499,6 @@ private struct ListRow: View {
     }
 }
 
-/* -------------------------------------------------------- ERROR ---------------------------------------------------- */
 private struct PlayerErrorDialog: View {
     let isSeries: Bool
     let error: String

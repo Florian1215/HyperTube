@@ -29,7 +29,6 @@ export default function SelectTorrentModal() {
     }, [activeModal.torrents]);
 
     const setDefaultTorrent = activeModal.setDefaultTorrent;
-    // the modal stays mounted: a choice made here only applies to the list it was made on
     const [defaultChoice, setDefaultChoice] = useState<{torrents: iTorrent[], id: string | null, selectedId: string | null}>();
     const defaultId = defaultChoice?.torrents === torrents ? defaultChoice.id : (torrents.find((torrent) => torrent.is_default)?.id ?? null);
     const selectedId = defaultChoice?.torrents === torrents ? defaultChoice.selectedId : torrents.find((torrent) => torrent.is_selected)?.id;

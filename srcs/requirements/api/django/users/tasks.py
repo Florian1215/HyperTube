@@ -11,7 +11,6 @@ from users.models import LetterboxdAccount
 
 logger = logging.getLogger(__name__)
 
-# read together, but not all at once: the progress would be stuck during minutes
 LINKS_READ = 100
 
 
@@ -54,7 +53,6 @@ def import_letterboxd_export(account_id, films, language, files=()):
             except (APIException, DataError) as exc:
                 logger.warning('Letterboxd film not imported: %s: %s', get_film_key(film), exc)
                 not_found.append(film)
-            # updated_at tells that the import is still running. Disconnected meanwhile: nothing more to import
             if not accounts.update(done=done, updated_at=timezone.now()):
                 return
         finish_import(account, files, watchlist)

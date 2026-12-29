@@ -19,10 +19,8 @@ const COLUMNS_CLASS = `${ROW_CLASS} lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_6.
 const MENU_WIDTH = 448;
 const MENU_HEIGHT = 440;
 const MENU_MARGIN = 8;
-// the space of a title from the top of the list, under the names of the columns
 const ROW_TOP = 72;
 
-/** Imported as it is on Letterboxd: logged, watched or in the watchlist, with its dates. */
 function getChoice(film: iLetterboxdNotFound, media: iLetterboxdSuggestion): iLetterboxdChoice {
     const status = getNotFoundStatus(film);
     const dates: (string | null)[] = {log: film.logs, watched: [film.watched], watchlist: [film.watchlist]}[status];
@@ -30,7 +28,6 @@ function getChoice(film: iLetterboxdNotFound, media: iLetterboxdSuggestion): iLe
     return {type: media.type, id: Number(media.id), status, dates: dates.filter((date): date is string => !!date)};
 }
 
-/** The films that the import didn't find, next to the closest ones of HyperTube: each one can be changed, then all are imported. */
 export default function LetterboxdMatchModal({films, progress, acceptAction, ignoreAction, closeAction}: {
     films: iLetterboxdNotFound[],
     progress: {done: number, total: number} | null,
@@ -41,9 +38,7 @@ export default function LetterboxdMatchModal({films, progress, acceptAction, ign
     const t = useTranslations("settings.letterboxd");
     const locale = useLocale();
     const [searchedFilms] = useState(films);
-    // null: the search failed
     const [suggestions, setSuggestions] = useState<Record<string, iLetterboxdSuggestion[] | null>>({});
-    // null: not imported
     const [changes, setChanges] = useState<Record<string, iLetterboxdSuggestion | null>>({});
     const [openKey, setOpenKey] = useState<string | null>(null);
 
@@ -52,7 +47,6 @@ export default function LetterboxdMatchModal({films, progress, acceptAction, ign
         const search = async () => {
             for (let i = 0; i < searchedFilms.length && !controller.signal.aborted; i += LETTERBOXD_SUGGESTIONS_SIZE) {
                 const page = searchedFilms.slice(i, i + LETTERBOXD_SUGGESTIONS_SIZE);
-                // the user can still search the films of a request that failed
                 const results = await getLetterboxdSuggestions(locale, page, controller.signal).catch(() => null);
                 if (!controller.signal.aborted)
                     setSuggestions((prev) => ({...prev, ...Object.fromEntries(page.map((film, j) => [getNotFoundKey(film), results?.[j] ?? null]))}));
@@ -70,14 +64,11 @@ export default function LetterboxdMatchModal({films, progress, acceptAction, ign
     const loading = rows.some(({key}) => suggestions[key] === undefined);
     const count = rows.filter(({media}) => media).length;
 
-    // the films whose search failed stay in the list
     const acceptAll = () => acceptAction(rows.filter(({key, media}) => media || key in changes || suggestions[key])
         .map(({film, key, media}) => ({film, choice: media && getChoice(film, media), ignored: key in changes})));
 
-    // the menu open can already be the one of another film
     const closeMenu = (key: string) => setOpenKey((current) => current === key ? null : current);
 
-    // Escape and a click outside only close the menu when it's open
     return (<ModalLayout title={t("notFound", {count: rows.length})} onCloseAction={openKey ? undefined : closeAction} addMaxWTitle={false}>
         <div className={POPUP_CLASS}>
             <div data-match-list className={LIST_CLASS}>
@@ -117,7 +108,6 @@ function MatchRow({film, media, suggestions, open, disabled, toggleAction, close
     ignoreAction: () => void
 }) {
     const t = useTranslations("settings.letterboxd");
-    // the dates are like 2026-12-24
     const lastLog = film.logs.toSorted().at(-1);
     const container = useRef<HTMLDivElement>(null);
     const title = useRef<HTMLSpanElement>(null);
@@ -125,7 +115,6 @@ function MatchRow({film, media, suggestions, open, disabled, toggleAction, close
 
     const toggle = () => {
         if (!open && title.current) {
-            // the list goes up to leave enough space under the title
             const missing = title.current.getBoundingClientRect().bottom + MENU_HEIGHT + 2 * MENU_MARGIN - window.innerHeight;
             const list = title.current.closest("[data-match-list]");
             if (missing > 0 && list)
@@ -150,15 +139,12 @@ function MatchRow({film, media, suggestions, open, disabled, toggleAction, close
             </button>
             {open && menuStyle && <MediaMenu film={film} media={media} suggestions={suggestions} container={container} style={menuStyle} chooseAction={chooseAction} closeAction={closeAction}/>}
         </div> : <div className={BACKDROP_CLASS}><div className="custom-loading rounded-media"/></div>}
-        {/* the icon after the date, for all the icons to be aligned on the right */}
         <FilmStatus status={getNotFoundStatus(film)} date={lastLog} className="hidden lg:flex flex-row-reverse"/>
         <IconButton color="gray" title={t("ignore")} disabled={disabled} onClick={ignoreAction}><CrossIcon size={20} color="current"/></IconButton>
     </li>);
 }
 
-/** Under the title, or above it for the last films on a small screen. The list would cut the menu: it's placed on the screen instead. */
 function getMenuStyle(title: DOMRect): React.CSSProperties {
-    // without the scrollbar of the page
     const screenWidth = document.documentElement.clientWidth;
     const width = Math.min(MENU_WIDTH, screenWidth - 2 * MENU_MARGIN);
     const left = Math.max(MENU_MARGIN, Math.min(title.left, screenWidth - width - MENU_MARGIN));
@@ -170,7 +156,6 @@ function getMenuStyle(title: DOMRect): React.CSSProperties {
     return {width, left, bottom: window.innerHeight - title.top + MENU_MARGIN, maxHeight: Math.min(MENU_HEIGHT, above)};
 }
 
-/** The other films that can be the one of Letterboxd, or any film with a search. */
 function MediaMenu({film, media, suggestions, container, style, chooseAction, closeAction}: {
     film: iLetterboxdNotFound,
     media: iLetterboxdSuggestion | null,
@@ -199,7 +184,6 @@ function MediaMenu({film, media, suggestions, container, style, chooseAction, cl
                 closeAction();
         };
         const closeOnScroll = (e: Event) => {
-            // the menu doesn't follow the list. The scroll that made space for it ends after it's open
             if (e.target instanceof Element && e.target.contains(container.current) && container.current?.getBoundingClientRect().top !== top)
                 closeAction();
         };
@@ -219,7 +203,6 @@ function MediaMenu({film, media, suggestions, container, style, chooseAction, cl
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // the corners of the desktop on every screen: the ones of mobile can't be seen on the tags and the selected media
     return (<div className="fixed z-20 flex flex-col gap-3 p-3 bg-dwhite border rounded-media [--radius-media:0.375rem]" style={style}>
         <div className="relative flex items-center shrink-0">
             <input ref={inputRef} type="search" value={query} placeholder={tSearch(`${type}SearchPlaceholder`)} aria-label={tSearch(`${type}SearchPlaceholder`)}
@@ -233,7 +216,6 @@ function MediaMenu({film, media, suggestions, container, style, chooseAction, cl
             {!medias && <li className="p-1"><div className={BACKDROP_CLASS}><div className="custom-loading rounded-media"/></div></li>}
             {medias?.map((result) => {
                 const selected = media?.type === result.type && String(media.id) === String(result.id);
-                // the corners of the background are the ones of the backdrop plus the padding between them
                 return (<li key={`${result.type}-${result.id}`} className="py-1">
                     <button type="button" aria-pressed={selected} title={result.title} onClick={() => chooseAction(result)}
                             className={`flex items-center gap-3 w-full p-1 pr-2 text-left rounded-[calc(var(--radius-media)+--spacing(1))] ${selected ? "bg-dblack" : "hover:bg-dwhite-light"}`}>

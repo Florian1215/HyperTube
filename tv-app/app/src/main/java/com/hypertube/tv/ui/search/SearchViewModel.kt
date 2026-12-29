@@ -27,7 +27,6 @@ val SEARCH_TYPES = listOf(MOVIES, SERIES, PEOPLE, USERS)
 data class SearchState(
     val type: String = MOVIES,
     val text: String = "",
-    // A list of the home page ("continue to watch", "upcoming"...) instead of a text search
     val special: String? = null,
     val medias: List<Media> = emptyList(),
     val people: List<People> = emptyList(),
@@ -132,7 +131,6 @@ class SearchViewModel(private val container: AppContainer, type: String?, query:
         }
     }
 
-    // Hides the medias without images and the series with too few votes: the API already filters the movies
     private fun isRelevant(media: Media) = !media.posterUrl.isNullOrBlank() && !media.backdropUrl.isNullOrBlank() &&
         (media.type == MOVIES || media.voteCount > 50 || media.releaseDate.isNullOrBlank() || isFuture(media.releaseDate))
 }

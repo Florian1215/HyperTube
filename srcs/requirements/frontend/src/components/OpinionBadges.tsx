@@ -5,7 +5,6 @@ import {iWatchedBy} from "@/types/media";
 
 const BADGE_CLASSNAME = "absolute -bottom-1 z-10 flex items-center justify-center size-4";
 
-/** On the picture of a user: a heart when they liked the media, a bubble when they commented it. */
 export default function OpinionBadges({user}: {user: Pick<iWatchedBy, "has_comment" | "has_like">}) {
     const tMedia = useTranslations("media");
 

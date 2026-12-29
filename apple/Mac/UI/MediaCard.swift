@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// MediaCard of the website: the backdrop with the title under it, the progress, the episode and the friend who watched it.
-/// A click opens the media, a right click its menu
 struct MediaCard: View {
     let media: Media
     var showEpisode = false
     var showProgress = true
     var width: CGFloat = CARD_WIDTH
-    /// Shown instead of the year (the release date of the coming soon)
     var label: String? = nil
     @Environment(AppModel.self) private var app
 
@@ -64,7 +61,6 @@ struct MediaCard: View {
     }
 }
 
-/// A row of the home page: its title and its cards side by side
 struct MediaShelf: View {
     let title: String
     let medias: [Media]?
@@ -81,7 +77,6 @@ struct MediaShelf: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 18) {
                         if let medias {
-                            // The same media can come back for another episode: a key used twice breaks the row
                             ForEach(unique(medias), id: \.listKey) { media in
                                 MediaCard(media: media, showEpisode: showEpisode, showProgress: showProgress, label: label(media))
                             }
@@ -101,7 +96,6 @@ struct MediaShelf: View {
     }
 }
 
-/// The grid of the search and of the profiles, loading the next page at the end
 struct MediaGrid: View {
     let medias: [Media]
     var showEpisode = false
@@ -120,7 +114,6 @@ struct MediaGrid: View {
     }
 }
 
-/// A card taking the width of its column
 private struct GridCard: View {
     let media: Media
     let showEpisode: Bool
@@ -134,10 +127,7 @@ private struct GridCard: View {
     }
 }
 
-/* -------------------------------------------------------- MENU ----------------------------------------------------- */
 extension View {
-    /// MediaRightClick of the website: watchlist, watched state, featuring and progress.
-    /// Only for an account, the guest has no list
     func mediaMenu(_ target: MenuTarget) -> some View {
         modifier(MediaMenuModifier(target: target))
     }
@@ -176,8 +166,6 @@ private struct MediaMenuModifier: ViewModifier {
     }
 }
 
-/* ------------------------------------------------------- SHEETS ---------------------------------------------------- */
-/// SetFeatureModal: feature the media on the home page with one of its backdrops
 struct FeatureSheet: View {
     let media: Media
     var details: MediaDetails?
@@ -272,7 +260,6 @@ struct FeatureSheet: View {
     }
 }
 
-/// Who watched the media, a click opens the profile
 struct WatchedBySheet: View {
     let users: [WatchedBy]
     let onDismiss: () -> Void

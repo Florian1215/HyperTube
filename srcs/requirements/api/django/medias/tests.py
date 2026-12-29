@@ -22,7 +22,6 @@ class SearchTests(TestCase):
         cache.clear()
 
     def search(self, *results, runtimes=None, type='movies', error=None):
-        """The ids of the results, and the ids whose runtime was asked to TMDB."""
         asked = []
 
         def get_media(tmdb, type, movie_id, get_credits=True):

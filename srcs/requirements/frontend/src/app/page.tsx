@@ -25,11 +25,9 @@ import PageMeta from "@/components/PageMeta";
 import {RetryError} from "@/components/LoadError";
 
 const LOGO_HEIGHTS = {xs: 100, md: 200, lg: 250, xl: 300};
-/** The same heights, for the server that doesn't know the size of the screen. */
 const LOGO_PLACE = "h-25 md:h-50 lg:h-62.5 xl:h-75";
 
 const GENRE_COUNT = 8;
-/** 3 genres on the small screens, then 4, 6 and 8. In CSS: they would move the page if their number changed once displayed. */
 function getGenreClass(index: number) {
     if (index < 3)
         return "";
@@ -81,7 +79,6 @@ export default function HomePage() {
     const {data: friendAct, isLoading: activityLoading} = useFollowingActivity(user?.id);
     const activities = (friendAct?.results ?? []).filter((activity) => activity.backdrop_url);
 
-    // The placeholders keep the place of the sections until it's known which ones are above them: nothing moves while the page loads.
     const featuredLoading = featuredMoviesLoading || featuredSeriesLoading;
     const layoutLoading = userLoading || featuredLoading;
     const layoutKey = `${userLoading}-${featuredLoading}`;
@@ -92,13 +89,11 @@ export default function HomePage() {
         <PageMeta title={tMeta("home")} description={tMeta("homeDescription")}/>
         <AnimateLogo maxHeight={heightAnimationLogo} />
         {(featuredLoading || sortedFeatured.length > 0) && <SliderHero medias={featuredLoading ? [] : sortedFeatured.slice(0, 5)}/>}
-        {/* the genres are chosen in the browser: their line is kept for them */}
         <div className="my-6 md:my-8 min-h-8.5">
             <GenreTags genreCount={GENRE_COUNT} tagClassName={getGenreClass} className="justify-center w-full max-md:flex-nowrap"/>
         </div>
 
         <div className={`flex flex-col ${GAP} ${PAGE_PX}`}>
-            {/* without the popular medias, the page would be empty and say nothing about the error */}
             {moviesError && seriesError && !movies && !series && <RetryError error={moviesError} retryAction={() => {
                 void refetchMovies();
                 void refetchSeries();
@@ -202,7 +197,6 @@ function AnimateLogo({maxHeight}: {maxHeight: number}) {
     </div>);
 }
 
-/** Horizontal distance (px) a touch must travel to count as a swipe. */
 const SWIPE_THRESHOLD = 50;
 
 function SliderHero({medias}: {medias: iMedia[]}) {
@@ -252,7 +246,6 @@ function SliderHero({medias}: {medias: iMedia[]}) {
             return;
         const dx = e.touches[0].clientX - touch.x;
         const dy = e.touches[0].clientY - touch.y;
-        // the first clear movement decides: horizontal drags the slider, vertical lets the page scroll
         if (touch.horizontal === undefined && Math.max(Math.abs(dx), Math.abs(dy)) > 8)
             touch.horizontal = Math.abs(dx) > Math.abs(dy);
         if (touch.horizontal)
@@ -275,7 +268,6 @@ function SliderHero({medias}: {medias: iMedia[]}) {
     return (<div className="overflow-x-clip w-full touch-pan-y"
                  onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
                  onClickCapture={(e) => {
-                     // a swipe must not open the movie under the finger
                      if (swipedRef.current) {
                          swipedRef.current = false;
                          e.preventDefault();
@@ -290,7 +282,6 @@ function SliderHero({medias}: {medias: iMedia[]}) {
                                                                                            <TitleMedia media={media} clickable={true} white={true}/>
                                                                                        </Link>}>
                     <Link href={formatURL(media)} className="size-full z-20 absolute"/>
-                    {/* click zones to change slide with a mouse only: on touch screens they would cover the whole image, swipe is used instead */}
                     <div className="hidden pointer-fine:block h-full w-50 z-30 absolute left-0 custom-cursor-left" onClick={() => onSlide?.(-1)}/>
                     <div className="hidden pointer-fine:block h-full w-50 z-30 absolute right-0 custom-cursor-right" onClick={() => onSlide?.(1)}/>
                 </MediaHero>)) :

@@ -13,7 +13,6 @@ func parseDate(_ value: String?) -> Date? {
     return dayFormatter.date(from: String(value.prefix(10)))
 }
 
-/// "4 December 2026" in the language of the device
 func formatDate(_ value: String?) -> String? {
     parseDate(value)?.formatted(date: .long, time: .omitted)
 }
@@ -23,7 +22,6 @@ func isFuture(_ value: String?) -> Bool {
     return date > Calendar.current.startOfDay(for: Date())
 }
 
-/// "1:02:03" or "2:03", like formatTime on the website
 func formatTime(_ seconds: Double) -> String {
     let total = max(0, Int(seconds))
     let h = total / 3600, m = (total % 3600) / 60, s = total % 60

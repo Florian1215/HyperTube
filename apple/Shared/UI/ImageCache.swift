@@ -7,7 +7,6 @@ import AppKit
 typealias PlatformImage = NSImage
 #endif
 
-/// Pictures of the API, kept in memory once decoded: the rows of the home page come back to the same pictures often
 @MainActor
 final class ImageCache {
     static let shared = ImageCache()
@@ -53,7 +52,6 @@ extension Image {
     }
 }
 
-/// Picture of the API (a path or a full URL), fading in once loaded over a soft placeholder
 struct RemoteImage: View {
     let path: String?
     var contentMode: ContentMode = .fill

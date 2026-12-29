@@ -52,7 +52,6 @@ struct HomeView: View {
         .scrollClipDisabled()
         .background(AppBackground(ambient: heroes.flatMap { $0.isEmpty ? nil : $0[heroIndex % $0.count].backdropUrl }))
         .task(id: app.changes) { await model.load(app) }
-        // The hero gets the focus when the page opens, once its content is there
         .onChange(of: model.featured?.isEmpty == false) { _, ready in
             guard ready && !heroFocusedOnce else { return }
             heroFocusedOnce = true
@@ -68,9 +67,6 @@ struct HomeView: View {
     }
 }
 
-/* -------------------------------------------------------- ROWS ----------------------------------------------------- */
-/// A section of the home page: its title, then a row of cards scrolled by the remote, ended by the card opening the
-/// whole list ("see all" of the website)
 struct Row<Content: View>: View {
     let title: String
     let onSeeAll: (() -> Void)?
@@ -106,7 +102,6 @@ struct MediaRow: View {
     var body: some View {
         Row(title: title, onSeeAll: medias == nil ? nil : onSeeAll) {
             if let medias {
-                // The same media can come back for another episode: a key used twice breaks the row
                 ForEach(unique(medias), id: \.listKey) { media in
                     MediaCard(media: media, showEpisode: showEpisode, showProgress: showProgress, label: label(media)) {
                         app.open(.media(type: media.type, id: media.id))
@@ -122,14 +117,11 @@ struct MediaRow: View {
     }
 }
 
-/* -------------------------------------------------------- HERO ----------------------------------------------------- */
-/// Featured medias, auto slide every 6 seconds. The whole hero is focusable: OK opens the media, left/right change the slide
 private struct Hero: View {
     let medias: [Media]?
     @Binding var index: Int
     var focus: FocusState<Bool>.Binding
     @Environment(AppModel.self) private var app
-    /// 1 slides from the right, -1 from the left
     @State private var direction = 1
 
     var body: some View {
@@ -184,7 +176,6 @@ private struct Hero: View {
                 default: break
                 }
             }
-            // Automatic slider like the website, the timer restarts after each slide
             .task(id: index) {
                 guard medias.count > 1 else { return }
                 try? await Task.sleep(for: .seconds(6))
@@ -207,9 +198,6 @@ private struct Hero: View {
     }
 }
 
-/* ------------------------------------------------------- FRIENDS --------------------------------------------------- */
-/// Port of FriendActivityCard: the episodes seen by the same friends are stacked, the focused one comes to the front
-/// (the hover on the website)
 private struct FriendStack: View {
     let stack: [Media]
     @Environment(AppModel.self) private var app

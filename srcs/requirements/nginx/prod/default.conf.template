@@ -1,15 +1,10 @@
-# Docker's embedded DNS: upstreams are resolved per request, so nginx
-# keeps working when the api or frontend container is recreated.
 resolver 127.0.0.11 valid=10s ipv6=off;
 
-# Keep the scheme given by a TLS-terminating proxy in front of nginx
 map $http_x_forwarded_proto $forwarded_proto {
     default $http_x_forwarded_proto;
     ''      $scheme;
 }
 
-# Caddy reaches nginx through the Docker Desktop gateway: trust the
-# X-Forwarded-For it sends so $remote_addr is the visitor's IP
 set_real_ip_from 192.168.65.0/24;
 set_real_ip_from 172.16.0.0/12;
 set_real_ip_from 127.0.0.1;
@@ -21,12 +16,9 @@ server {
     server_name _;
     server_tokens off;
 
-    # Profile pictures are limited to 5 MB by the API
     client_max_body_size 10m;
-    # Keep the published port in redirects issued by nginx
     absolute_redirect off;
 
-    # Ask search engines not to index or follow anything on this site
     add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex" always;
 
     proxy_http_version 1.1;
@@ -35,24 +27,19 @@ server {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $forwarded_proto;
 
-    # Django static files, collected by the api container at startup
     location /static/ {
         alias /staticfiles/;
         expires 7d;
     }
 
-    # Django: API and admin
     location ~ ^/(api|admin)/ {
         set $api http://api:8000;
         proxy_pass $api;
-        # Streams and torrent files are long-lived responses
         proxy_buffering off;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
     }
 
-    # Images and videos dropped in the admin markdown editor of the updates:
-    # videos are uploaded raw (up to 500 MB, checked by the API) and converted there
     location = /admin/updates/update/upload-image/ {
         client_max_body_size 500m;
         set $api http://api:8000;
@@ -66,7 +53,6 @@ server {
         return 301 /admin/;
     }
 
-    # Next.js
     location / {
         set $frontend http://frontend:4200;
         proxy_pass $frontend;

@@ -1,4 +1,3 @@
-// Assembles dist/: the sources, the libraries, and the fonts and texts shared with the Android app (tv-app)
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -30,6 +29,5 @@ for (const [lang, dir] of [['en', 'values'], ['fr', 'values-fr'], ['de', 'values
 }
 writeFileSync(join(dist, 'config.js'), `window.CONFIG = ${JSON.stringify({server})};\nwindow.STRINGS = ${JSON.stringify(strings)};\n`);
 
-// webOS 4 is Chrome 53: the build fails on a syntax it does not know
 parse(readFileSync(join(dist, 'app.js'), 'utf8'), {ecmaVersion: 2016});
 console.log(`dist/ ready, server: ${server}`);

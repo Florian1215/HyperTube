@@ -7,15 +7,12 @@ from django.db.models.functions import Coalesce, Collate
 from medias.models import Media, MediaLanguage
 from users.models import LETTERBOXD_OPINIONS, UserHistory, UserLike, UserRating
 
-# the date that puts a media at the top of each list
 LIST_DATES = {'history': Coalesce('history__watched_at', 'history__updated_at'), 'watchlist': F('watchlist__created_at')}
 SORTS = {'title': 'sort_title', 'year': 'release_date', 'grade': 'rating'}
-# the stars given by the viewer, or by the user of the list
 STARS_SORTS = {'user_rating': 'viewer_half_stars', 'owner_rating': 'owner_half_stars'}
 
 
 class WithoutAccents(Func):
-    """The letters without their accents: 'amelie' finds 'Amélie'."""
     template = "regexp_replace(normalize(%(expressions)s, NFD), '[\u0300-\u036f]', '', 'g')"
     output_field = CharField()
 
@@ -29,7 +26,6 @@ def get_library(user_id, list_name):
 
 
 def watched_by(viewer):
-    """Condition on the medias entirely watched: a series needs all its episodes, without the specials."""
     if not viewer.is_authenticated:
         return Value(False)
     views = UserHistory.objects.filter(user=viewer, media=OuterRef('pk'), complete=True)
@@ -40,7 +36,6 @@ def watched_by(viewer):
 
 
 def rated_by(user_id):
-    """The half stars given to the media, None without a rating."""
     if user_id is None:
         return Value(None, output_field=IntegerField())
     return Subquery(UserRating.objects.filter(user=user_id, media=OuterRef('pk'), **LETTERBOXD_OPINIONS).values('half_stars'), output_field=IntegerField())
@@ -53,7 +48,6 @@ def filter_type(queryset, params):
 
 
 def get_options(queryset, params, viewer, user_id):
-    """What the medias can be filtered by, and whose ratings can be displayed, whatever the other filters."""
     medias = filter_type(queryset, params)
     values = list(medias.values_list('year', 'original_language'))
     views = UserHistory.objects.filter(user=user_id, complete=True, watched_at__isnull=False, media__in=medias.values('pk'))
@@ -68,9 +62,6 @@ def get_options(queryset, params, viewer, user_id):
 
 
 def filter_library(queryset, params, lang, viewer, user_id):
-    """params: search, type, genres (ids separated by commas, the medias have all of them), year (2024, or 2020s for the decade),
-    rating (the lowest one, out of 10), user_rating (the stars given by the viewer, from 0.5 to 5, or none), language (the original one), viewed (the year of a view of the user of the list),
-    liked (1: only the ones liked by the user of the list), sort (the date in the list by default) and order (asc or desc)"""
     title = MediaLanguage.objects.filter(media=OuterRef('pk'), lang=lang).values('title')[:1]
     queryset = queryset.annotate(lang_title=Coalesce(Subquery(title), 'original_title'))
 
@@ -105,11 +96,9 @@ def filter_library(queryset, params, lang, viewer, user_id):
 
     order = ['listed_at', 'id'] if params.get('order') == 'asc' and params.get('sort') not in (*SORTS, *STARS_SORTS) else ['-listed_at', '-id']
     if params.get('sort') in SORTS:
-        # the database sorts the accents and the lower case after Z
         queryset = queryset.annotate(sort_title=Collate('lang_title', 'und-x-icu'))
         order.insert(0, ('-' if params.get('order') == 'desc' else '') + SORTS[params['sort']])
     elif params.get('sort') in STARS_SORTS:
-        # the medias without a rating are always at the end
         stars = F(STARS_SORTS[params['sort']])
         order.insert(0, stars.desc(nulls_last=True) if params.get('order') == 'desc' else stars.asc(nulls_last=True))
     return queryset.order_by(*order).prefetch_related('genres')

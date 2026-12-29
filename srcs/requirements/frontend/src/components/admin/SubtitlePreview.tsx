@@ -6,7 +6,6 @@ import IconButton from "@/components/ui/Button/IconButton";
 import {iSub} from "@/utils/loadVTT";
 import formatTime from "@/utils/formatTime";
 
-// the playlist of some videos is only written once they are entirely downloaded
 const RETRY_DELAY = 5000;
 const SUBTITLE_STEP = 0.5;
 
@@ -42,7 +41,6 @@ export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}:
                 return;
             }
             clearTimeout(retry);
-            // a playlist never loaded has to be asked again, else the loading goes on where it stopped
             retry = setTimeout(() => hls.levels.length ? hls.startLoad() : hls.loadSource(src), RETRY_DELAY);
         });
         hls.loadSource(src);
@@ -53,7 +51,6 @@ export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}:
         };
     }, [src]);
 
-    // at each image: the timeupdate events, 4 times per second, are too late to judge the synchronization
     useEffect(() => {
         let frame: number;
         const update = () => {
@@ -79,7 +76,6 @@ export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}:
             video?.pause();
     };
 
-    // the whole player and not the video alone, that would have no subtitles
     const toggleFullscreen = () => {
         if (document.fullscreenElement)
             void document.exitFullscreen();
@@ -91,7 +87,6 @@ export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}:
         const video = videoRef.current;
         if (!video)
             return;
-        // infinite when Safari reads itself a video still being converted
         setDuration(Number.isFinite(video.duration) ? video.duration : (video.seekable.length ? video.seekable.end(video.seekable.length - 1) : 0));
     };
 

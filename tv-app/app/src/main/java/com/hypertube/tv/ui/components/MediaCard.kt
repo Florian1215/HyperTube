@@ -57,14 +57,11 @@ import com.hypertube.tv.util.formatDate
 
 val CARD_WIDTH: Dp = 248.dp
 
-// Thin outline of the images, dimmer than on the website: on a TV the bright one is for the focus
 val CardBorder: BorderStroke @Composable get() = BorderStroke(1.dp, HtColors.DBlack.copy(alpha = 0.35f))
 
-// Slightly smaller than the page texts so the titles fit on the cards
 private val CardTitle = HtText.Title.copy(fontSize = 34.sp, lineHeight = 34.sp)
 private val CardSmall = HtText.Small.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
-// MediaCard of the website: backdrop (or episode poster), title, progress and watched state
 @Composable
 fun MediaCard(
     media: Media?,
@@ -75,7 +72,6 @@ fun MediaCard(
     showProgress: Boolean = true,
     label: String? = null,
     titleStyle: TextStyle = CardTitle,
-    // Watched date (and rewatch icon) in the top right corner while focused, like the history of the website
     inHistory: Boolean = false,
 ) {
     if (media == null) {
@@ -96,7 +92,6 @@ fun MediaCard(
         NetworkImage(episode?.posterUrl ?: media.backdropUrl, Modifier.fillMaxSize(), contentDescription = media.title)
         if (showProgress && media.complete)
             Box(Modifier.fillMaxSize().background(CompleteColor)) {
-                // In the history the eye only comes with the watched date, on focus
                 if (!inHistory)
                     HtIcon(HtIcons.Eye, size = 20.dp, tint = HtColors.White, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
             }
@@ -128,7 +123,6 @@ fun MediaCard(
     }
 }
 
-// What a context menu acts on: a media, one of its seasons or one of its episodes
 data class MenuTarget(
     val media: Media,
     val season: Int? = null,
@@ -142,13 +136,11 @@ data class MenuTarget(
 fun Media.menuTarget(showEpisode: Boolean = false) =
     if (showEpisode && episode != null) MenuTarget(this, episode.seasonNumber, episode.episodeNumber) else MenuTarget(this)
 
-// Port of MediaRightClick: watchlist, watched state, featuring and progress
 @Composable
 fun MediaMenu(target: MenuTarget, onDismiss: () -> Unit, onChanged: () -> Unit = {}) {
     val container = LocalAppContainer.current
     val repository = container.repository
     val user by currentUser()
-    // Scope of the app: the menu closes right after the click, its own scope would cancel the request
     val scope = container.scope
     val context = LocalContext.current
     var featureMedia by remember { mutableStateOf<Media?>(null) }
@@ -212,7 +204,6 @@ fun MediaMenu(target: MenuTarget, onDismiss: () -> Unit, onChanged: () -> Unit =
     })
 }
 
-// SetFeatureModal: feature the media on the home page with one of its backdrops
 @Composable
 fun FeatureDialog(media: Media, onDismiss: () -> Unit, details: MediaDetails? = null) {
     val container = LocalAppContainer.current

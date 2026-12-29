@@ -5,7 +5,6 @@ import {useTranslations} from "next-intl";
 import {getApiFileUrl} from "@/services/apiClient";
 import {useHoverEffect} from "@/components/ui/HoverEffect";
 
-/** At 17px and 20px, the capitals are 12px and 14px high: an even number like their circle, for the same space above and below on every screen. */
 const INITIALS_SIZES = ["text-[1.25rem]", "text-3xl sm:text-5xl", "text-6xl", "text-[1.0625rem]"];
 
 export default function ProfilePicture({user, size = 0, color, className}: {user: iUser, size?: 0 | 1 | 2 | 3, color?: string, className?: string}) {
@@ -22,8 +21,6 @@ export default function ProfilePicture({user, size = 0, color, className}: {user
         if (color === undefined)
             color = user.color;
 
-        // in SVG, the line under the letters is placed from the center of the circle: half the height of the capitals lower.
-        // In HTML, each browser places it in its own way: the initials were too high on Firefox
         children = <svg className={`custom-condensed size-full overflow-visible pointer-events-none ${INITIALS_SIZES[size]}`}>
             <text x="50%" y="50%" dy="0.345em" textAnchor="middle" fill="currentColor">{initial}</text>
         </svg>;

@@ -2,7 +2,6 @@ import {getRequestConfig} from "next-intl/server";
 import {headers} from "next/headers";
 import {routing, tLocale} from "@/i18n/routing";
 
-// The locale is never in the URL: it is the first language of the browser the site is translated in
 function getBrowserLocale(acceptLanguage: string | null): tLocale {
     const languages = (acceptLanguage ?? "").split(",").map((part) => {
         const [tag, quality] = part.trim().split(";q=");

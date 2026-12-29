@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// DEPARTMENT_ROLES of the website: the tab opened first
 private let DEPARTMENT_ROLES = ["Acting": "cast", "Directing": "directing", "Writing": "writing", "Creator": "writing"]
 
 @MainActor
@@ -12,7 +11,6 @@ final class PeopleModel {
     var notFound = false
     var error = false
     var role: String?
-    /// Number of medias by role, the tabs without medias are hidden
     var counts: [String: Int]?
     var medias: [Media] = []
     var page = 0
@@ -42,7 +40,6 @@ final class PeopleModel {
                 self.person = person
                 let main = DEPARTMENT_ROLES[person.department ?? ""] ?? "crew"
                 await loadPage(main, 1)
-                // Like the website, the main role only when it has medias
                 if !roles.contains(main), let first = roles.first {
                     await loadPage(first, 1)
                 }

@@ -26,11 +26,8 @@ import androidx.compose.ui.unit.sp
 import com.hypertube.tv.ui.theme.HtColors
 import com.hypertube.tv.ui.theme.HtText
 
-// The top of the next section stays visible under the stage
 val STAGE_HEIGHT = 456.dp
 
-// Top of the home and of the media page: the backdrop covers the whole width and melts into the page on the left, where the texts are,
-// and at the bottom. The shades take the color of the page (a transparent black would turn gray in the light mode), so the texts follow the mode like everywhere else
 @Composable
 fun Stage(backdrop: String?, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val page = HtColors.DWhite
@@ -50,9 +47,7 @@ fun Stage(backdrop: String?, modifier: Modifier = Modifier, content: @Composable
 }
 
 
-// Whatever gets the focus in the stage, the list scrolls to show all of it instead of centering a button
 private class WholeStage : BringIntoViewResponder {
-    // Larger than any stage, the list stops at its top
     override fun calculateRectForParent(localRect: Rect) = Rect(0f, -TOP, localRect.right, 1f - TOP)
 
     override suspend fun bringChildIntoView(localRect: () -> Rect?) = Unit
@@ -62,7 +57,6 @@ private class WholeStage : BringIntoViewResponder {
     }
 }
 
-// The longer the title, the smaller: it takes two lines at most
 fun stageTitle(title: String): TextStyle = when {
     title.length <= 18 -> HtText.Hero
     title.length <= 34 -> HtText.Hero.copy(fontSize = 54.sp, lineHeight = 52.sp)

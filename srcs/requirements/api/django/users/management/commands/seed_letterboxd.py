@@ -11,21 +11,18 @@ from users.models import LetterboxdAccount, LetterboxdMatch, User, UserHistory, 
 from users.tasks import import_letterboxd_export
 
 USERNAME = 'letterboxd_test'
-# only for a local database: the command is refused without DEBUG
 PASSWORD = 'letterboxd-local-2026'
-# a hyphen is refused by Letterboxd: the feed of a real member can never be imported
 LETTERBOXD_USERNAME = 'hypertube-test'
 EXPORT_DIR = Path(__file__).resolve().parents[2] / 'fixtures' / 'letterboxd'
 
-# watched on HyperTube: (tmdb_id, date, or None when it's unknown)
 VIEWS = (
-    (348, date(2026, 11, 1)),  # Alien, logged the day after on Letterboxd: the same view
-    (550, date(2026, 12, 12)),  # Fight Club, only its first view is logged
-    (157336, date(2026, 12, 20)),  # Interstellar
-    (129, date(2026, 10, 5)),  # Spirited Away
-    (244786, None),  # Whiplash
+    (348, date(2026, 11, 1)),
+    (550, date(2026, 12, 12)),
+    (157336, date(2026, 12, 20)),
+    (129, date(2026, 10, 5)),
+    (244786, None),
 )
-WATCHLIST = ((438631, date(2026, 12, 1)), (670, date(2026, 9, 18)))  # Dune, Oldboy
+WATCHLIST = ((438631, date(2026, 12, 1)), (670, date(2026, 9, 18)))
 
 
 def read_export():
@@ -39,7 +36,6 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError('Only for a local database: DEBUG is off.')
-        # before the transaction: it can be long
         medias = {tmdb_id: get_media('movies', tmdb_id, 'fr') for tmdb_id, _ in VIEWS + WATCHLIST}
         films, files = read_export()
         with transaction.atomic():
@@ -49,7 +45,6 @@ class Command(BaseCommand):
             UserHistory.objects.filter(user=user).delete()
             UserWatchlist.objects.filter(user=user).delete()
             LetterboxdAccount.objects.filter(user=user).delete()
-            # its titles must not be found by the next import
             LetterboxdMatch.objects.filter(user=user).delete()
             for tmdb_id, day in VIEWS:
                 view = UserHistory.objects.create(user=user, media=medias[tmdb_id], complete=True, pourcent=100, watched_at=day and noon(day))

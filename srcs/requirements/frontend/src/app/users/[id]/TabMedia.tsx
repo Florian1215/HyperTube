@@ -14,12 +14,9 @@ import {iUser} from "@/types/user";
 import {tMedia, tViewType} from "@/types/utils";
 import SmallText from "@/components/ui/SmallText";
 
-/** How long (ms) the grid stays while the list loads. */
 const MAX_LIST_WAIT = 800;
 
-/** The buttons to change the view. It's in the URL: kept in the other tabs, and when coming back from a media. */
 function Views({user, list, type, grid}: {user: iUser, list: tLibrary, type?: tMedia, grid: ReactNode}) {
-    // the list was asked, the grid is still displayed until it's loaded
     const [listAsked, setListAsked] = useState(false);
     const searchParams = useSearchParams();
     const viewType: tViewType = searchParams.get("view") === "list" ? "list" : "grid";
@@ -35,14 +32,12 @@ function Views({user, list, type, grid}: {user: iUser, list: tLibrary, type?: tM
             params.set("view", value);
         else
             params.delete("view");
-        // without the router: the page has nothing to ask to the server, the view changes at once
         const query = params.toString();
         window.history.replaceState(null, "", window.location.pathname + (query && `?${query}`));
     };
 
     const viewButtons = <ViewTypeButtons viewType={listPending ? "list" : viewType} onChange={(value) => value === "list" && viewType === "grid" ? setListAsked(true) : changeView(value)}/>;
 
-    // closer to the tabs than the other sections of the page
     return (<div className="-mt-2 sm:-mt-6 xl:-mt-10">
         {listPending && <LibraryPreload user={user} list={list} type={type} maxWait={MAX_LIST_WAIT} onReady={() => changeView("list")}/>}
         {viewType === "list" ? <LibraryList key={user.id} user={user} list={list} type={type} viewButtons={viewButtons}/> :

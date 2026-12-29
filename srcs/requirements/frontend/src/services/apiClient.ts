@@ -8,12 +8,10 @@ export function getApiFileUrl(path: string) {
     return /^(https?:)?\/\//.test(path) || path.startsWith("/") ? path : `${API_URL}${path}`;
 }
 
-/** The refresh token itself is refused. Any other failure (network, API down, too many requests) says nothing about the session. */
 function isSessionOver(error: unknown) {
     return error instanceof ApiError ? error.status === 400 || error.status === 401 : localStorage.getItem("refresh") === null;
 }
 
-/** retried: the request was already sent again after a refresh, it's not done twice. */
 export default async function apiClient<T>(endpoint: string, locale?: string, options?: ApiOptions, retried = false): Promise<T> {
     const token = localStorage.getItem("access");
     if (!locale)

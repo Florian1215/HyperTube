@@ -52,7 +52,6 @@ def get_season_fields(season_data):
 def get_episode_fields(episode_data):
     return {
         'episode_type': episode_data['episode_type'],
-        # not known yet for the episodes to come
         'runtime': episode_data['runtime'] or 0,
         'rating': episode_data['vote_average'],
         'release_date': episode_data['air_date'] or '',
@@ -71,7 +70,6 @@ def create_season(serie, season_data):
 def get_season_lifetime(season):
     episodes = list(season.episodes.all())
     fetched_on = (season.fetched_at or season.created_at).date().isoformat()
-    # an episode was released since: its name, its picture and its runtime are often only known at that time
     if any(fetched_on < episode.release_date and is_released(episode.release_date) for episode in episodes):
         return timedelta()
     last_season = season.serie.in_production and season.season_number == season.serie.number_of_seasons
@@ -82,8 +80,6 @@ def get_season_lifetime(season):
 
 
 def refresh_season(season, lang):
-    """Fetches again the season and its episodes. The episodes are updated and not created again:
-    the history of the users is linked to them."""
     with external_service('TMDB', MEDIA_NOT_FOUND.format(type='season')):
         season_data = TMDBService(lang).get_season(season.serie.tmdb_id, season.season_number)
         with transaction.atomic():
@@ -91,7 +87,6 @@ def refresh_season(season, lang):
                 setattr(season, field, value)
             season.fetched_at = timezone.now()
             season.save()
-            # the other languages are fetched again when they are asked, with the new episodes
             season.languages.exclude(lang=lang).delete()
             season.languages.update_or_create(lang=lang, defaults={
                 'name': season_data['name'],
@@ -108,7 +103,6 @@ def refresh_season(season, lang):
                     'name': episode_data['name'],
                     'overview': episode_data['overview'],
                 })
-            # removed from TMDB: only kept when a user watched it
             season.episodes.exclude(episode_number__in=numbers).filter(history__isnull=True).delete()
 
 
@@ -129,11 +123,9 @@ def get_or_fetch_season_in(language, serie, season_number):
             tmdb = TMDBService(language)
             season_data = tmdb.get_season(serie.tmdb_id, season_number)
             try:
-                # all or nothing: a season without all its episodes would be served as it is by the next requests
                 with transaction.atomic():
                     season = create_season(serie, season_data)
             except IntegrityError:
-                # created by a concurrent request
                 season = Season.objects.get(serie=serie, season_number=season_data['season_number'])
     get_or_fetch_season_lang(season, language, season_data)
     return season

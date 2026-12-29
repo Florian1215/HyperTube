@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The sign in modal of the website as a sheet: username and password (with the passwords of the keychain), the
-/// account is added next to the ones already signed in
 struct LoginSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -97,8 +95,6 @@ struct LoginSheet: View {
     }
 }
 
-/* ------------------------------------------------------ SETTINGS --------------------------------------------------- */
-/// The settings window of the app (⌘,): appearance, accounts and server
 struct SettingsView: View {
     var body: some View {
         TabView {

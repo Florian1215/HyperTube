@@ -84,13 +84,11 @@ export function updateMediaProgress(mediaId: string, mediaType: tMedia, progress
     return apiClient<iProgress>(`${mediaType}/${mediaId}/progress/`, undefined, {method: "PATCH", body: JSON.stringify(data)});
 }
 
-/** The API decides whether the video is watched, with the minutes played (utils/watchedMinutes.ts). duration: in seconds */
 export function savePlayback(mediaId: string, mediaType: tMedia, progress: number, pourcent: number, watched_minutes: number[], duration: number, season_number?: number, episode_number?: number) {
     const data = {progress, pourcent, watched_minutes, duration: Math.round(duration), season_number, episode_number};
     return apiClient<iProgress>(`${mediaType}/${mediaId}/progress/`, undefined, {method: "PATCH", body: JSON.stringify(data)});
 }
 
-/** Without an account there is no history: only the admins see it, on the downloads page. */
 export function updateVisitorProgress(streamId: string, pourcent: number) {
     return apiClient<null>(`downloads/${streamId}/progress/`, undefined, {method: "PATCH", body: JSON.stringify({pourcent})});
 }
@@ -131,15 +129,12 @@ export async function hideRequestedMedia(queryClient: QueryClient, userId: numbe
     void queryClient.invalidateQueries({queryKey: ["torrent-request", media.type]});
 }
 
-/** A paused series is hidden from "Continue watching" and "Coming soon". The API resumes it when an episode is watched. */
 export async function updateSeriePause(queryClient: QueryClient, media: Pick<iMedia, "id">, paused: boolean) {
     await apiClient<Pick<iMedia, "watch_state">>(`series/${media.id}/pause/`, undefined, {method: paused ? "POST" : "DELETE"});
-    // every list tells whether its series are paused
     ["medias", "user-media-history", "user-watchlist", "user-library", "person"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
     void queryClient.invalidateQueries({queryKey: ["media", "series", String(media.id)]});
 }
 
-/** The new state of a media in every list where it's displayed. */
 function syncMediaState(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, state: Pick<iMedia, "in_watchlist" | "liked">) {
     const mediaId = String(media.id);
     const setState = <T extends Pick<iMedia, "id" | "type">>(item: T): T =>
@@ -160,12 +155,10 @@ export function syncMediaWatchlist(queryClient: QueryClient, media: Pick<iMedia,
 
 export function syncMediaLike(queryClient: QueryClient, media: Pick<iMedia, "id" | "type">, liked: boolean) {
     syncMediaState(queryClient, media, {liked});
-    // filtered by the likes
     void queryClient.invalidateQueries({queryKey: ["user-library"]});
     refreshWatchedBy(queryClient, media);
 }
 
-/** The heart and the bubble on the pictures of "Watched by". Without a media, the ones of every media. */
 export function refreshWatchedBy(queryClient: QueryClient, media?: Pick<iMedia, "id" | "type">) {
     void queryClient.invalidateQueries({queryKey: media ? ["media", media.type, String(media.id)] : ["media"]});
     if (media?.type !== "movies")
@@ -192,7 +185,6 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
     void queryClient.invalidateQueries({queryKey: ["person"], predicate: (query) => query.queryKey[2] !== "medias" || episodeNumber !== undefined});
 
     if (media.type === "series") {
-        // started or resumed: its next episodes are back in "Coming soon"
         if (media.watch_state !== "watching")
             void queryClient.invalidateQueries({queryKey: ["user-watchlist"]});
         void queryClient.invalidateQueries({queryKey: ["series", mediaId, "season"]});
@@ -217,7 +209,6 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
     if (!progress || newProgress.complete !== media.complete)
         void queryClient.invalidateQueries({queryKey: ["media", media.type, mediaId]});
     if (!progress) {
-        // only the last view is deleted: the media may still be watched thanks to a previous one
         void queryClient.invalidateQueries({queryKey: ["medias", media.type]});
         void queryClient.invalidateQueries({queryKey: ["person"], predicate: (query) => query.queryKey[2] === "medias"});
     }
@@ -255,8 +246,6 @@ export function syncMediaProgress(queryClient: QueryClient, userId: number, medi
     });
 }
 
-/** ready: the video can be played, even if the rest of it is still being downloaded. progress: % of the video downloaded.
- * error: why the download failed, when its status is "error". The API ends by itself the downloads that don't advance anymore. */
 export type tTorrentStream = {id: string, status: iTorrent["status"], stream: string, ready: boolean, progress: number, error: string | null, error_code: "transcode_unreachable" | null};
 
 export function torrentStreaming(torrentId: string, episode_number?: number, season_number?: number) {
@@ -272,7 +261,6 @@ export function torrentStreamStatus(torrentId: string, episode_number?: number, 
     return apiClient<tTorrentStream>(`torrents/${torrentId}/${params.size ? `?${params}` : ""}`);
 }
 
-/** excludedIds: the torrents that failed to start, not selected by the API while another one is left. */
 export function useTorrents(media?: iMedia, season_number?: number, episode_number?: number, excludedIds: string[] = []) {
     const isSerie = media?.type === "series";
     const exclude = excludedIds.join(",");
@@ -295,7 +283,6 @@ export function useTorrents(media?: iMedia, season_number?: number, episode_numb
     );
 }
 
-/** selected_id: the torrent selected by the API after the change. */
 type tDefaultTorrent = {torrent_id: string | null, selected_id: string | null};
 
 export function updateDefaultTorrent(media: Pick<iMedia, "id" | "type">, torrentId: string | null, season_number?: number, episode_number?: number) {
@@ -310,7 +297,6 @@ export function updateDefaultTorrent(media: Pick<iMedia, "id" | "type">, torrent
 
 type tTorrentRequest = {requested: boolean};
 
-/** A series is requested by season, never by episode. */
 function torrentRequestEndpoint(media: Pick<iMedia, "id" | "type">, season_number?: number) {
     const endpoint = `${media.type}/${media.id}/torrents/request/`;
 

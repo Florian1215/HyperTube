@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Port of src/app/search/page.tsx: the search field of the toolbar, its scopes (movies, series, people, users) and the
-/// results loaded page after page. Also the "see all" lists of the home page (special) with the movies / series scopes
 struct SearchView: View {
     let type: String
     let special: String?
@@ -124,7 +122,6 @@ struct SearchView: View {
 
 }
 
-/// The lists of the home page are for movies or for series: the scopes of the search field switch between them
 private struct TypeScopes: ViewModifier {
     let enabled: Bool
     @Binding var type: String
@@ -154,8 +151,6 @@ func specialTitle(_ special: String) -> String {
     }
 }
 
-/* -------------------------------------------------------- ROWS ----------------------------------------------------- */
-/// Row of the friends activity list (FriendsActivityList on the website)
 private struct ActivityRow: View {
     let activity: Media
     @Environment(AppModel.self) private var app
@@ -274,7 +269,6 @@ struct UserRow: View {
     }
 }
 
-/// Follow in the accent of the user, unfollow in plain glass
 struct FollowButton: View {
     let following: Bool
     let action: () -> Void

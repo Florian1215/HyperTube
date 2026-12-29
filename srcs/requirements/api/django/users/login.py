@@ -1,4 +1,3 @@
-"""The sign in with a password, on the website and on the Django admin: blocked for a while after too many failures."""
 from math import ceil
 
 from django.contrib.admin.forms import AdminAuthenticationForm
@@ -12,17 +11,13 @@ from config.limits import Limit, get_visitor
 from users.authentication import open_session
 
 LOGIN_BLOCK = 15 * 60
-# by visitor and account: a stranger can't block the account of someone else
 ACCOUNT_LIMIT = Limit('login', 5, LOGIN_BLOCK)
-# by visitor: the same password tried on many accounts
 VISITOR_LIMIT = Limit('login-visitor', 20, LOGIN_BLOCK)
 
 
 class LoginAttempt:
-    """Counted before the password is checked, so simultaneous attempts are all counted, then forgotten when it's right."""
     def __init__(self, request, username):
         self.visitor = get_visitor(request)
-        # the login ignores the case
         self.account = f'{self.visitor}:{username.strip().lower()}'
         slot, wait = ACCOUNT_LIMIT.take(self.account)
         if slot is not None:

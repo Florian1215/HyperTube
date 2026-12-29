@@ -58,7 +58,6 @@ class SelectedTorrentTests(TestCase):
         create_torrent(self.media, 'ideal')
         DefaultTorrent.objects.create(media=self.media, torrent=create_torrent(self.media, 'chosen', 18, quality='480p'))
         self.assertEqual(self.get_selected(), ['chosen'])
-        # it failed to start: the next one, then again the choice of the admin when nothing else is left
         self.assertEqual(self.get_selected(exclude='chosen'), ['ideal'])
         self.assertEqual(self.get_selected(exclude='chosen,ideal'), ['chosen'])
         self.client.force_authenticate(User.objects.create_superuser('admin'))
@@ -71,14 +70,12 @@ class SelectedTorrentTests(TestCase):
         other = create_torrent(self.media, 'other', 3.4, quality='720p')
         download = DownloadMedia.objects.create(id='other', torrent=other, status='completed')
         self.assertEqual(self.get_selected(), ['other'])
-        # stuck for hours: it isn't better than the other ones anymore
         DownloadMedia.objects.filter(id=download.id).update(status='downloading', active_at=timezone.now() - timedelta(hours=1))
         self.assertEqual(self.get_selected(), ['ideal'])
 
 
 @override_settings(**SETTINGS)
 class CompletePackTests(TestCase):
-    """The TV apps already installed never send the season of an episode of a whole series pack."""
     def setUp(self):
         caches['default'].clear()
         self.media = create_media('series')
@@ -161,7 +158,6 @@ class LaunchTests(TestCase):
         status = self.get_status()
         self.assertEqual(status['status'], 'error')
         self.assertIn('interrupted', status['error'])
-        # it can be started again, and its first task doesn't run over the new one
         self.assertEqual(self.start().status_code, 201)
         old, new = [call.args for call in self.delay.call_args_list]
         with patch('torrents.tasks.fetch_torrent_file', side_effect=ValueError) as run:

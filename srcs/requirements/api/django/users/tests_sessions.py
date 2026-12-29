@@ -35,7 +35,6 @@ class SessionTests(TestCase):
         return self.call('post', 'users/me/password/', {'current_password': current, 'new_password': new}, tokens)
 
     def get_legacy_tokens(self):
-        """The ones of the apps signed in before the sessions existed."""
         token = RefreshToken.for_user(self.user)
         return {'access': str(token.access_token), 'refresh': str(token)}
 
@@ -45,7 +44,6 @@ class SessionTests(TestCase):
         self.assertEqual(renewed.status_code, 200)
         self.assertNotEqual(renewed.json()['refresh'], tokens['refresh'])
         self.assertEqual(self.me(renewed.json()), 200)
-        # the answer of the first one was lost: the same token is sent again
         self.assertEqual(self.refresh(tokens).status_code, 200)
         self.assertEqual(UserSession.objects.count(), 1)
 
@@ -71,7 +69,6 @@ class SessionTests(TestCase):
         for tokens in (phone, tv, legacy):
             self.assertEqual((self.me(tokens), self.refresh(tokens).status_code), (401, 401))
         self.assertEqual(self.call('get', 'auth/tv/AAAAAAAA/').json()['status'], 'expired')
-        # the device that changed it stays signed in
         self.assertEqual((self.me(response.json()), self.refresh(response.json()).status_code), (200, 200))
         self.assertEqual((self.login().status_code, self.login('changed').status_code), (401, 200))
 

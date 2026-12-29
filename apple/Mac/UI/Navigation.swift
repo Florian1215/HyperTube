@@ -1,7 +1,6 @@
 import SwiftUI
 import Observation
 
-/// Pages of the sidebar: the links of the navbar of the website, then the lists of the signed in user
 enum SidebarItem: Hashable {
     case home
     case search(String)
@@ -46,7 +45,6 @@ enum SidebarItem: Hashable {
         }
     }
 
-    /// The lists that need an account
     var needsAccount: Bool {
         switch self {
         case .list(SEARCH_CONTINUE), .list(SEARCH_UPCOMING), .list(SEARCH_FRIENDS), .watchlist, .history: true
@@ -58,14 +56,12 @@ enum SidebarItem: Hashable {
     static let library: [SidebarItem] = [.list(SEARCH_CONTINUE), .list(SEARCH_UPCOMING), .list(SEARCH_FRIENDS), .watchlist, .history]
 }
 
-/// The stream on screen: the player covers the window while it plays, like the website where it replaces the page
 struct Playing: Identifiable {
     let id = UUID()
     let session: PlaybackSession
     let model: MediaModel
 }
 
-/// State of the window: the page of the sidebar, the search, the sheets and the player
 @MainActor
 @Observable
 final class Navigation {
@@ -73,11 +69,9 @@ final class Navigation {
         didSet { if sidebar != oldValue { searchText = "" } }
     }
     var searchText = ""
-    /// Asks the search field of the toolbar to take the focus (⌘F), the search page clears it once done
     var focusSearch = false
     var showLogin = false
     var playing: Playing?
-    /// The window is in full screen: the player hides the sidebar and the toolbar anyway
     var fullScreen = false
 
     func select(_ item: SidebarItem, app: AppModel) {

@@ -1,14 +1,12 @@
 import Foundation
 import Observation
 
-/// The episode to play: iWatchEpisode on the website
 struct WatchEpisode: Equatable {
     let season: Int
     let episode: Int
     let runtime: Double
 }
 
-/// The media page: details, the source to play, the seasons or the collection, and the playback
 @MainActor
 @Observable
 final class MediaModel {
@@ -18,17 +16,14 @@ final class MediaModel {
     var notFound = false
     var error = false
     var selected: WatchEpisode?
-    /// Season of the episode to play
     var season: Season?
     var torrents: [Torrent] = []
     var torrentsLoading = true
     var torrentRequest: TorrentRequestState?
     var collection: MediaCollection?
-    /// Seasons displayed in the seasons section, by number
     var seasons: [Int: Season] = [:]
     var starting = false
     var streamURL: URL?
-    /// Increased to play the same stream again in a new player
     var playerKey = 0
     var playerError: String?
 
@@ -37,12 +32,10 @@ final class MediaModel {
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var episodeTask: Task<Void, Never>?
     @ObservationIgnored private var preloaded: String?
-    /// Torrents that failed to start, by movie / episode: the API selects another one while there is one left
     @ObservationIgnored private var failed: [String: Set<String>] = [:]
     @ObservationIgnored private var autoPlay: Bool
     @ObservationIgnored private var playEpisode: (Int, Int)?
 
-    /// play starts the playback once loaded (media cast from the website), of playEpisode (season, episode) for a series
     init(app: AppModel, type: String, id: String, play: Bool, playEpisode: (Int, Int)?) {
         self.app = app
         self.type = type
@@ -53,7 +46,6 @@ final class MediaModel {
 
     var isSeries: Bool { media?.isSeries == true }
 
-    /// Without a selected episode, the next episode to watch given by the API
     var watched: WatchEpisode {
         selected ?? WatchEpisode(season: media?.nextEpisode?.seasonNumber ?? 1, episode: media?.nextEpisode?.episodeNumber ?? 1,
                                  runtime: media?.nextEpisode?.progress ?? 0)
@@ -75,7 +67,6 @@ final class MediaModel {
 
     var runtime: Int? { isSeries ? episodeDetails?.runtime : media?.runtime }
 
-    /// getFollowingEpisode of the website
     var following: WatchEpisode? {
         guard let current = media, current.isSeries, let currentSeason = season else { return nil }
         let watched = watched
@@ -88,7 +79,6 @@ final class MediaModel {
         return nil
     }
 
-    /* ------------------------------------------------- LOADING ------------------------------------------------ */
     func load() async {
         guard let repository else { return }
         error = false
@@ -112,7 +102,6 @@ final class MediaModel {
         }
     }
 
-    /// After a change made elsewhere (context menu, progress): reloads the details and the loaded seasons
     func refresh() async {
         guard let repository, streamURL == nil else { return }
         if let media = try? await repository.media(type, id) {
@@ -127,7 +116,6 @@ final class MediaModel {
         }
     }
 
-    /// Season, torrents and torrent request of the episode to play
     private func loadEpisodeData() {
         guard let media, let repository else { return }
         let watched = watched
@@ -178,7 +166,6 @@ final class MediaModel {
         loadEpisodeData()
     }
 
-    /* ------------------------------------------------- PLAYBACK ----------------------------------------------- */
     func play(_ torrentId: String? = nil) {
         guard let app, let repository else { return }
         guard let torrentId = torrentId ?? best?.id else {
@@ -203,11 +190,9 @@ final class MediaModel {
                 guard !error.isCancellation else { return }
                 app.notify(app.errorText(error))
                 starting = false
-                // Nothing wrong with the torrent when the transcode server is down, or when nothing can be downloaded for now
                 if (error as? StreamError)?.transcodeDown != true && (error as? HTTPError)?.status != 503 {
                     failed[key, default: []].insert(torrentId)
                 }
-                // The torrent may have been replaced by the API (removed from the tracker)
                 loadEpisodeData()
             }
         }
@@ -225,7 +210,6 @@ final class MediaModel {
         }
     }
 
-    /// Connects the playback to the page: progress, next episode, end and errors
     func bind(_ session: PlaybackSession) {
         session.hasNext = { [weak self] in self?.following != nil }
         session.onProgress = { [weak self] progress, pourcent, minutes, duration in
@@ -238,7 +222,6 @@ final class MediaModel {
         session.onError = { [weak self] message in self?.onPlayerError(message) }
     }
 
-    /// The config of the player for the stream to play
     func playbackConfig(url: URL, user: User?) -> PlaybackSession.Config? {
         guard let media else { return nil }
         let episode = media.isSeries ? watched : nil
@@ -267,7 +250,6 @@ final class MediaModel {
         playerKey += 1
     }
 
-    /// Whether this save finished the video
     func reportProgress(_ progress: Double, pourcent: Double, minutes: [Int], duration: Double) async -> Bool {
         guard let media, let repository, app?.user != nil else { return false }
         let saved = try? await repository.savePlayback(media.type, media.id, progress: progress, pourcent: pourcent, minutes: minutes, duration: duration,
@@ -275,7 +257,6 @@ final class MediaModel {
         return saved?.finished ?? false
     }
 
-    /// Starts the download of the next episode when the "next episode" button shows up
     func preloadFollowing() {
         guard let following, let media, let repository else { return }
         let key = "\(following.season)-\(following.episode)"
@@ -298,7 +279,6 @@ final class MediaModel {
         }
     }
 
-    /* ------------------------------------------------- ACTIONS ------------------------------------------------ */
     func toggleWatchlist() {
         guard let media, let app, let repository else { return }
         Task {

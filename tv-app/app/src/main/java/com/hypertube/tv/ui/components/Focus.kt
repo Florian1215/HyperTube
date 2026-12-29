@@ -41,7 +41,6 @@ import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 
-// The TV equivalent of the website hover effect: the focused element grows and takes the accent color
 @Composable
 fun FocusSurface(
     onClick: () -> Unit,
@@ -56,7 +55,6 @@ fun FocusSurface(
     focusedContentColor: Color = contentColor,
     border: BorderStroke? = null,
     focusedBorder: BorderStroke? = border,
-    // Liquid glass behind the container
     glass: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -71,7 +69,6 @@ fun FocusSurface(
         interactionSource = interactions,
         modifier = modifier
             .zIndex(if (focused) 1f else 0f)
-            // Read while drawing only, the animation does not recompose
             .graphicsLayer {
                 val scale = 1f + (focusedScale - 1f) * focus
                 scaleX = scale
@@ -103,7 +100,6 @@ private fun BorderStroke?.toBorder(shape: Shape): Border = if (this == null) Bor
 
 enum class ButtonVariant { Primary, Outline, Ghost }
 
-// Every focused button is filled with the accent color: the same signal everywhere, readable from the couch in both modes
 @Composable
 fun HtButton(
     text: String?,
@@ -145,7 +141,6 @@ fun HtButton(
 
 private val BUTTON_HEIGHT = 42.dp
 
-// RadioButton of the website: the selected one is filled. Focused, the others keep a tinted background to tell them apart
 @Composable
 fun HtChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val accent = LocalAccent.current
@@ -166,7 +161,6 @@ fun HtChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
     }
 }
 
-// Rows of the lists (episodes, people, users, menus): light background and accent outline while focused
 @Composable
 fun FocusRow(
     onClick: () -> Unit,
@@ -187,9 +181,6 @@ fun FocusRow(
     )
 }
 
-// Requester of a custom focus target (focusProperties enter, focusRestorer fallback) that knows whether its element is shown.
-// The focus search crashes on a requester of an element not composed (still loading, scrolled out of a lazy row),
-// orDefault then lets the focus go to the default element
 class FocusEntry {
     val requester = FocusRequester()
     internal var attached = 0
@@ -202,7 +193,6 @@ fun rememberFocusEntry() = remember { FocusEntry() }
 
 fun Modifier.focusEntry(target: FocusEntry): Modifier = focusRequester(target.requester).then(FocusEntryElement(target))
 
-// Row of tabs: the focus enters on the active one, and left/right stay in the row instead of jumping to the top bar at its ends
 fun Modifier.tabRow(active: FocusEntry): Modifier = focusProperties {
     enter = { active.orDefault }
     exit = { if (it == FocusDirection.Left || it == FocusDirection.Right) FocusRequester.Cancel else FocusRequester.Default }

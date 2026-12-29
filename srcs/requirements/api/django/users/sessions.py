@@ -1,4 +1,3 @@
-"""The endpoints that renew and close the sessions (users/authentication.py)."""
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -35,7 +34,6 @@ class SessionRefreshSerializer(TokenRefreshSerializer):
 
 
 class LogoutView(APIView):
-    """POST auth/logout/: closes the session of a refresh token. An unknown or expired one is already signed out."""
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -50,7 +48,6 @@ class LogoutView(APIView):
 
 
 class CloseSessionsView(APIView):
-    """DELETE users/me/sessions/: signs out every device but this one, that gets the tokens of a new session."""
     permission_classes = [IsAuthenticated]
 
     def delete(self, request):
@@ -60,12 +57,10 @@ class CloseSessionsView(APIView):
 
 class PasswordSerializer(serializers.Serializer):
     current_password = serializers.CharField()
-    # the same rule as the registration
     new_password = serializers.CharField(min_length=3)
 
     def validate(self, attrs):
         user = self.context['request'].user
-        # a stolen session must not be used to guess the password
         attempt = LoginAttempt(self.context['request'], user.username)
         if not user.check_password(attrs['current_password']):
             raise serializers.ValidationError({'current_password': [PASSWORD_INVALID]})
@@ -76,7 +71,6 @@ class PasswordSerializer(serializers.Serializer):
 
 
 class PasswordView(APIView):
-    """POST users/me/password/: changes the password, and signs out every device but this one."""
     permission_classes = [IsAuthenticated]
 
     def post(self, request):

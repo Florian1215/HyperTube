@@ -39,7 +39,6 @@ class ProgressTests(TransactionTestCase):
             self.assertEqual(UserHistory.objects.count(), 1)
 
     def test_end_of_the_video(self):
-        """The view finished stays finished, whatever the saves at the same time."""
         for _ in range(15):
             UserHistory.objects.all().delete()
             self.save({'progress': 10, 'pourcent': 90})
@@ -69,7 +68,6 @@ class ProgressTests(TransactionTestCase):
 
     @staticmethod
     def migrate_back(name):
-        """The views as they were at this migration."""
         executor = MigrationExecutor(connection)
         return executor.migrate([('users', name)]).apps.get_model('users', 'UserHistory').objects
 
@@ -80,7 +78,6 @@ class ProgressTests(TransactionTestCase):
         self.assertEqual((data['complete'], data['pourcent']), (False, 99))
 
     def test_watched_minute_after_minute(self):
-        # the credits are the 15 last minutes
         self.assertFalse(self.play(range(94))['finished'])
         self.assertTrue(self.play(range(95))['finished'])
         self.assertEqual(UserHistory.objects.get().complete, True)
@@ -96,7 +93,6 @@ class ProgressTests(TransactionTestCase):
 
     def test_reopened_once_watched(self):
         self.play(range(95))
-        # the last save sent again, the credits, some scenes
         for minutes in (range(96), range(95, 110), range(90, 94)):
             data = self.play(minutes)
             self.assertEqual((data['complete'], data['finished']), (True, False))
@@ -119,10 +115,10 @@ class ProgressTests(TransactionTestCase):
         target = {'user_id': self.user.id, 'media_id': self.media.id}
         now = timezone.now()
         views = [history.create(**target, complete=True, pourcent=100, watched_at=now, **view) for view in (
-            {'progress': 5700},  # the first one is kept, even if it was not watched
-            {'progress': 5700},  # reopened at the end
-            {'progress': 5700},  # watched again
-            {'progress': 0},  # marked as watched
+            {'progress': 5700},
+            {'progress': 5700},
+            {'progress': 5700},
+            {'progress': 0},
             {'progress': 5700, 'letterboxd_date': now.date()},
         )]
         history.filter(id=views[2].id).update(created_at=now - timedelta(minutes=90))

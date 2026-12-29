@@ -112,7 +112,6 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
     }
     val medias = state.medias
 
-    // Infinite scroll instead of the pagination of the website
     LaunchedEffect(nearEnd, state.hasMore, state.loading) {
         if (nearEnd && state.hasMore && !state.loading)
             viewModel.loadMore()
@@ -218,7 +217,6 @@ private fun typeName(type: String) = when (type) {
     else -> R.string.search_type_movies
 }
 
-// Row of the friends activity list (FriendsActivityList on the website)
 @Composable
 private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () -> Unit) {
     FocusRow(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.fillMaxWidth()) {
@@ -253,7 +251,6 @@ private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () ->
 
 @Composable
 private fun PersonCard(people: People, onClick: () -> Unit) {
-    // Focus: light background and accent outline, the name keeps its color
     FocusRow(onClick = onClick, modifier = Modifier.fillMaxWidth(), focusedScale = 1.03f) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             NetworkImage(people.picture, Modifier.width(92.dp).height(124.dp).clip(HtShapes.Image).border(CardBorder, HtShapes.Image), contentDescription = people.name, noise = false)
@@ -277,7 +274,6 @@ private fun PersonCard(people: People, onClick: () -> Unit) {
 @Composable
 private fun UserRow(user: User, canFollow: Boolean, onClick: () -> Unit, onFollow: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        // OK opens the profile with the history, same focus as the people cards
         FocusRow(onClick = onClick, modifier = Modifier.weight(1f), focusedScale = 1.01f) {
             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ProfilePicture(user, size = 52.dp)

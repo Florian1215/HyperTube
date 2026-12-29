@@ -1,6 +1,6 @@
 x-api-environment: &api-environment
   TZ: Europe/Paris
-  DEBUG: "True" # True or False
+  DEBUG: "True"
   SERVER_NAME: ${SERVER_NAME:-localhost}
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
   POSTGRES_DB: ${POSTGRES_DB_NAME}
@@ -68,8 +68,8 @@ services:
       - stream-volume:/stream
     environment:
       <<: *api-environment
-      MAKEMIGRATIONS: "true" # true or false, dev only: generated files must be committed
-      MIGRATION: "true" # true or false
+      MAKEMIGRATIONS: "true"
+      MIGRATION: "true"
     expose:
       - "8000"
     networks:

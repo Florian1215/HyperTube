@@ -9,7 +9,6 @@ import {RetryError} from "@/components/LoadError";
 import Pagination from "@/components/ui/Pagination";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
-/** Every registered user with a quick look at their stats and their last activity. */
 export default function AdminUsers() {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");

@@ -20,7 +20,6 @@ import SmallText from "@/components/ui/SmallText";
 import Tabs from "@/components/ui/Tabs";
 import PageMeta from "@/components/PageMeta";
 
-// shared by the person info and its loading placeholder, so both have the same layout on mobile and desktop
 const INFO_CLASSNAME = "flex flex-col sm:flex-row gap-4 sm:gap-8 items-center sm:items-start w-full max-w-4xl mx-auto";
 const PICTURE_CLASSNAME = "relative border w-4/5 sm:w-62 aspect-3/2 sm:aspect-5/6 shrink-0 overflow-hidden rounded-media";
 const TEXT_CLASSNAME = "flex flex-col gap-2 xl:gap-4 min-w-0 items-center sm:items-start text-center sm:text-left mt-4 sm:mt-8 max-w-9/10";
@@ -58,7 +57,6 @@ export default function Page() {
     return (<div className={`flex flex-col gap-6 sm:gap-12 xl:gap-16 ${PAGE_PX} mt-8 sm:mt-12`}>
         {meta}
         {person ? <PersonInfo person={person}/> : <PersonInfoLoading/>}
-        {/* until the counts are known, every role is shown without its count */}
         {roles.length > 0 && <Tabs tabs={roles.map((role) => t(role))} counts={counts && roles.map((role) => counts[role])} activeTab={Math.max(roles.indexOf(activeRole), 0)} onChange={switchTab}/>}
         {medias && medias.results.length === 0 ?
             <SmallText>{t("noMedias")}</SmallText> :

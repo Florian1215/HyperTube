@@ -10,7 +10,6 @@ let SEARCH_TYPES = [MOVIES, SERIES, PEOPLE, USERS]
 final class SearchModel {
     var type: String
     var text: String
-    /// A list of the home page ("continue to watch", "upcoming"...) instead of a text search
     var special: String?
     var medias: [Media] = []
     var people: [People] = []
@@ -72,7 +71,6 @@ final class SearchModel {
         }
     }
 
-    /// Infinite scroll instead of the pagination of the website
     func loadMore() {
         guard !loading, hasMore else { return }
         task = Task { await load(page + 1) }
@@ -127,7 +125,6 @@ final class SearchModel {
         }
     }
 
-    /// Same filter as the website search: hides the medias without images or with too few votes
     private func isRelevant(_ media: Media) -> Bool {
         media.posterUrl?.isEmpty == false && media.backdropUrl?.isEmpty == false &&
             (media.voteCount > 50 || media.releaseDate?.isEmpty != false || isFuture(media.releaseDate))
@@ -139,7 +136,6 @@ func uniqued<T, K: Hashable>(_ items: [T], by key: KeyPath<T, K>) -> [T] {
     return items.filter { seen.insert($0[keyPath: key]).inserted }
 }
 
-/// The job of a person in the language of the app
 func departmentName(_ department: String?) -> String? {
     switch department {
     case nil, "": nil

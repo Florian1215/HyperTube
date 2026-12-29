@@ -4,8 +4,6 @@ fun activityKey(activity: Media) = "${activity.type}-${activity.id}" + (activity
 
 private fun mediaKey(activity: Media) = "${activity.type}-${activity.id}"
 
-// Port of groupActivities (src/components/FriendsActivity.tsx): the episodes of a season
-// watched by exactly the same friends end up in the same stack
 fun groupActivities(activities: List<Media>): List<List<Media>> {
     val episodes = LinkedHashMap<String, MutableList<Media>>()
     activities.forEach { activity ->

@@ -44,8 +44,6 @@ const baseMetadata: Metadata = {
     manifest: "/site.webmanifest",
 };
 
-/** The preview of a link to the site: the logo and the media featured on the home page, the most recent first.
- * The media, search, person and user pages replace it with their own one. */
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getLocale();
     const t = await getTranslations("meta");

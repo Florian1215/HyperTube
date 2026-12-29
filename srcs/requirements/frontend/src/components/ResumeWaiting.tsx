@@ -3,7 +3,6 @@ import {useTranslations} from "next-intl";
 import {tMedia} from "@/types/utils";
 import formatTime from "@/utils/formatTime";
 
-/** Over the image of the media, until the position to resume is downloaded. */
 export default function ResumeWaiting({time, type, startAction}: {time: number, type: tMedia, startAction: () => void}) {
     const t = useTranslations("media.resumeChoice");
 
@@ -14,7 +13,6 @@ export default function ResumeWaiting({time, type, startAction}: {time: number, 
     </div>);
 }
 
-/** The position to resume on the progress bar, even where the video isn't downloaded yet. */
 export function ResumeMarker({time, duration}: {time: number, duration: number}) {
     if (duration <= 0)
         return null;

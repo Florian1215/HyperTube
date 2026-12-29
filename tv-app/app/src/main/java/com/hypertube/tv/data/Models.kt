@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonPrimitive
 const val MOVIES = "movies"
 const val SERIES = "series"
 
-// Some ids are numbers in the API and strings in others, both end up as a string
 object LenientStringSerializer : KSerializer<String> {
     override val descriptor = PrimitiveSerialDescriptor("LenientString", PrimitiveKind.STRING)
 
@@ -66,7 +65,6 @@ data class SmallEpisode(
     val name: String? = null,
 )
 
-// A media in a list (search, home sections, activity, collection)
 @Serializable
 data class Media(
     @Serializable(with = LenientStringSerializer::class) val id: String,
@@ -91,10 +89,8 @@ data class Media(
     val summary: String? = null,
     val user: User? = null,
     @SerialName("has_comment") val hasComment: Boolean = false,
-    // Jobs of the person on the people page ("Director", the character played...)
     val roles: List<String> = emptyList(),
 ) {
-    // A media in a list: the same media may come back for another episode, a rewatch or another friend
     val listKey get() = "$type-$id-${episode?.id}-$watchedAt-${user?.id}"
 }
 
@@ -110,7 +106,6 @@ data class People(
     @SerialName("known_for") val knownFor: List<KnownFor> = emptyList(),
 )
 
-// The people page: PersonSerializer of the API
 @Serializable
 data class Person(
     @Serializable(with = LenientStringSerializer::class) val id: String,
@@ -125,7 +120,6 @@ data class Person(
     @SerialName("medias_count") val mediasCount: Int = 0,
 )
 
-// Same order as the tabs of the website
 val PERSON_ROLES = listOf("cast", "directing", "writing", "crew")
 
 @Serializable
@@ -161,7 +155,6 @@ data class NextEpisode(
     val progress: Double = 0.0,
 )
 
-// Details of a movie or a series
 @Serializable
 data class MediaDetails(
     @Serializable(with = LenientStringSerializer::class) val id: String,
@@ -259,7 +252,6 @@ data class Torrent(
     val peers: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("is_season_pack") val isSeasonPack: Boolean = false,
-    // The one to play, chosen by the API
     @SerialName("is_selected") val isSelected: Boolean = false,
 )
 
@@ -268,9 +260,7 @@ data class TorrentStream(
     @Serializable(with = LenientStringSerializer::class) val id: String = "",
     val status: String = "",
     val stream: String = "",
-    // The video can be played, even if the rest of it is still being downloaded
     val ready: Boolean = false,
-    // Why the download failed, and the code of an error that would be the same with every torrent
     val error: String? = null,
     @SerialName("error_code") val errorCode: String? = null,
 )
@@ -284,7 +274,6 @@ data class Progress(
     val complete: Boolean = false,
     val pourcent: Double = 0.0,
     @SerialName("watched_at") val watchedAt: String? = null,
-    // This save finished the view
     val finished: Boolean = false,
 )
 
@@ -308,11 +297,9 @@ data class SubtitleTrack(
     val file: String = "",
 )
 
-// TV sign-in with a phone (see README)
 @Serializable
 data class TvLoginSession(
     val code: String,
-    // Page of the website opened on the phone by the QR code
     val url: String,
 )
 
@@ -323,7 +310,6 @@ data class TvLoginStatus(
     val refresh: String? = null,
 )
 
-// Media sent by the website to open on the TV, the episode of a series is optional
 @Serializable
 data class TvCast(
     val type: String,

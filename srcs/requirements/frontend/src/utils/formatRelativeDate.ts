@@ -1,4 +1,3 @@
-/** "today", "3 days ago", "2 weeks ago"... in the given locale. precise: "5 minutes ago" and "2 hours ago" instead of "today". */
 export default function formatRelativeDate(date: string | number, locale: string, precise = false) {
     const elapsed = new Date(date).getTime() - Date.now();
     const days = Math.round(elapsed / 86400000);

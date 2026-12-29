@@ -19,9 +19,7 @@ import {useAdminImports, useAdminRequests} from "@/services/admin.service";
 interface iMenuItem {
     name: string
     href?: string
-    // opened in another tab, with an arrow at the end of its line
     external?: boolean
-    // a line above it, to start a new group
     separated?: boolean
     action?: () => void
     danger?: boolean
@@ -44,7 +42,6 @@ export default function Navbar() {
     const requestsCount = requests?.count ?? 0;
 
     const adminItems: iMenuItem[] = isAdmin ? [
-        // the imported torrents stay in the page until they are deleted
         ...(requestsCount > 0 || imports?.count ? [{name: t("requests") + (requestsCount > 0 ? ` (${requestsCount})` : ""), href: "/requests"}] : []),
         {name: t("downloads"), href: "/downloads"},
         {name: t("users"), href: "/users"},
@@ -121,7 +118,6 @@ function AccountMenu({label, items, onClick, hasMenu, children}: {label: string,
         clearTimeout(closeTimer.current);
         setIsOpen(true);
     }} onPointerLeave={(e) => {
-        // a short delay, so the pointer can leave the menu for a moment without closing it
         if (e.pointerType === "mouse")
             closeTimer.current = setTimeout(() => setIsOpen(false), MENU_CLOSE_DELAY);
     }}>

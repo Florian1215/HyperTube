@@ -5,15 +5,12 @@ from celery.schedules import crontab
 from pathlib import Path
 from urllib.parse import urlsplit
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path('/stream/').resolve()
 TORRENT_DIR = DATA_DIR / 'torrents'
 STREAM_DIR = DATA_DIR / 'streams'
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/api/v1/media/'
 SECRET_KEY = environ['SECRET_KEY']
@@ -26,7 +23,6 @@ C411_BASE_URL = 'https://c411.org/api'
 C411_API_KEY = environ['C411_API_KEY']
 CELERY_BROKER_URL = environ.get('CELERY_BROKER_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = environ.get('CELERY_RESULT_BACKEND', 'redis://localhost:6379/1')
-# the hours below are the ones of the host, whose cron fixes the permissions of the medias at 2:00
 CELERY_TIMEZONE = environ.get('TZ', 'Europe/Paris')
 CELERY_BEAT_SCHEDULE = {
     'delete-expired-downloads': {
@@ -37,7 +33,6 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'torrents.tasks.expire_inactive_downloads',
         'schedule': crontab(minute='*/5'),
     },
-    # after the expired ones: nothing else is deleted when they were enough
     'free-disk-space': {
         'task': 'torrents.tasks.free_disk_space',
         'schedule': crontab(hour=3, minute=15),
@@ -60,7 +55,6 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# shared by the processes of the API and of the worker (database 0 is the Celery broker, 1 its results)
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
@@ -74,10 +68,8 @@ TRANSCODE_PORT = environ.get('TRANSCODE_PORT', 5024)
 
 TRANSCODE_URL = f"http://{environ.get('TRANSCODE_HOST', 'host.docker.internal')}:{TRANSCODE_PORT}"
 
-# alerts for what has to be fixed (config/notify.py): disabled without a topic
 NTFY_URL = environ.get('NTFY_URL', 'https://ntfy.sh')
 NTFY_TOPIC = environ.get('NTFY_TOPIC', '')
-# sent by the monitoring to check the services (config/health.py): disabled without a token
 HEALTH_TOKEN = environ.get('HEALTH_TOKEN', '')
 
 DEBUG = environ.get('DEBUG', 'False').lower() == 'true'
@@ -90,15 +82,12 @@ def env_list(name, default=''):
 
 
 SERVER_URLS = [urlsplit(value) for value in env_list('SERVER_NAME')]
-# api: the Next.js server, that asks the API for the link previews of the pages
 ALLOWED_HOSTS = ['api', 'localhost', '127.0.0.1', '192.168.1.30', '192.168.1.65', '10.0.2.2', *(url.hostname if url.scheme else url.path for url in SERVER_URLS)]
 CSRF_TRUSTED_ORIGINS = [f'{url.scheme}://{url.netloc}' for url in SERVER_URLS if url.scheme]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
 
 AUTH_USER_MODEL = 'users.User'
-
-# Application definition
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -153,9 +142,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -167,9 +153,6 @@ DATABASES = {
     }
 }
 
-
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -187,9 +170,6 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Internationalization
-# https://docs.djangoproject.com/en/6.1/topics/i18n/
-
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'UTC'
@@ -199,15 +179,9 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
-
 STATIC_URL = 'static/'
 STATIC_ROOT = environ.get('STATIC_ROOT', BASE_DIR / 'staticfiles')
 
-
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 MAILERS = {
     'default': {
@@ -215,9 +189,6 @@ MAILERS = {
     },
 }
 
-# Logging
-# Django only logs to the console when DEBUG is true by default, so 500
-# tracebacks are lost in production without this.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -239,7 +210,6 @@ LOGGING = {
     },
 }
 
-# Rest framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'users.authentication.SessionAuthentication',
@@ -250,7 +220,6 @@ REST_FRAMEWORK = {
         'rest_framework.filters.OrderingFilter',
     ],
     'DEFAULT_PAGINATION_CLASS': 'config.pagination.CustomPagination',
-    # nginx: the address it adds at the end of X-Forwarded-For is the one of the visitor (config/limits.py)
     'NUM_PROXIES': 1,
 }
 
@@ -259,8 +228,6 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
     'ROTATE_REFRESH_TOKENS': True,
-    # a token is refused with its session, never for having been renewed (users/authentication.py)
     'BLACKLIST_AFTER_ROTATION': False,
-    # the login with a username and a password sets last_login, like the Django admin login
     'UPDATE_LAST_LOGIN': True,
 }

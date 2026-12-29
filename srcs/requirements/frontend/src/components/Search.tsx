@@ -40,7 +40,6 @@ import {Link} from "@/i18n/navigation";
 
 const NO_PARAMS = new URLSearchParams();
 
-// quick search: a symbol key switches the searched type
 const TYPE_SHORTCUTS: Record<string, tSearch> = {"!": "movies", "@": "series", "#": "people", "$": "users"};
 
 export default function Search({modal = false}: {modal?: boolean}) {
@@ -74,13 +73,11 @@ export default function Search({modal = false}: {modal?: boolean}) {
             return undefined;
         const ids = new Set<string>();
         return mediasPages.pages.flatMap((p) => p.results).filter((m) => {
-            // the activity of the friends has a line for each view, not for each media
             const id = "user" in m ? getViewKey(m as iMediaActivity) : `${m.type}-${m.id}`;
             return !ids.has(id) && !!ids.add(id);
         });
     }, [mediasPages]);
     const loadMore = useCallback(() => void fetchNextPage({cancelRefetch: false}), [fetchNextPage]);
-    // the genre filter of the list matches nothing: nothing more is loaded, only "no results" is shown
     const [filterEmpty, setFilterEmpty] = useState(false);
     const hasMoreMedias = !isError && !!hasNextPage && !filterEmpty;
     const {data: people, error: peopleError, refetch: refetchPeople} = usePeopleSearch(searchValue.trim(), hasResults && isPeopleSearch, page);
@@ -92,7 +89,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const t = useTranslations("search");
     const inputRef = useRef<HTMLInputElement>(null);
     const resultsRef = useRef<HTMLDivElement>(null);
-    // the type just chosen, until the URL has it: the results can arrive before
     const chosenType = useRef<tSearch>(null);
 
     useEffect(() => {
@@ -101,7 +97,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
         const handleKeyDown = (e: KeyboardEvent) => {
             const shortcut = TYPE_SHORTCUTS[e.key];
             if (shortcut && !e.isComposing && !e.ctrlKey && !e.metaKey) {
-                // the symbol switches the type instead of being typed
                 e.preventDefault();
                 localStorage.setItem("searchType", shortcut);
                 setTypeSearch(shortcut);
@@ -135,7 +130,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
     useEffect(() => {
         const el = inputRef.current;
         if (!el) return;
-        // without any scroll to it: it is still above the screen when the animation starts
         el.focus({preventScroll: true});
         el.setSelectionRange(el.value.length, el.value.length);
     }, []);
@@ -158,7 +152,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
             params.set("q", q);
         else
             params.delete("q");
-        // the type is only saved in this browser: in the URL, a shared link opens and previews the same search
         const savedType = localStorage.getItem("searchType");
         if (chosenType.current)
             params.set("type", chosenType.current);
@@ -184,7 +177,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
             router.replace(`${pathname}?${params.toString()}`);
         }
     };
-    // the search can be opened above the page of the search
     const viewName = modal ? "search-modal" : "search";
     const handleSetViewType = (value: tViewType) => {
         localStorage.setItem("searchViewType", value);
@@ -195,7 +187,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const changeSort = (type: tSort, side: boolean) => setSort({type, side});
 
     const searchBar = (<>
-        {/* ---------- SEARCH BAR ---------- */}
         <div className="relative flex items-center">
             <input id="search-bar" ref={inputRef} type="search" placeholder={t(typeSearch + "SearchPlaceholder")} value={searchValue} onChange={handleSearchChange} className="z-10 w-full text-5xl md:text-7xl xl:text-8xl 2xl:text-9xl font-condensed uppercase border-b focus:border-b-2" />
             <CloseButton className="absolute right-2 z-20" disabled={!modal && searchValue.length === 0} onClickAction={() => {
@@ -206,7 +197,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
         </div>
     </>);
     const results = (<>
-        {/* ---------- Filter ---------- */}
         <div className="flex justify-between gap-4">
             <div className="min-w-0">
                 <HorizontalScroll className="gap-2 sm:gap-4">
@@ -231,7 +221,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
         {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={hasMoreMedias} loading={isFetchingNextPage && !filterEmpty} onLoadMore={loadMore}
                 loader={viewType === "grid" && debouncedSearch !== SEARCH_FRIENDS ? <MediasGrid className="mt-4 xl:mt-6"/> : <LoadingText/>}>
             <div ref={resultsRef} data-search-results>
-                {/* the medias already loaded stay when the next section fails */}
                 {(medias || !mediasError) && <div key={viewType} data-view={viewName}><Results t={t} medias={medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/></div>}
                 {mediasError && !isFetchingNextPage && <RetryError error={mediasError} retryAction={() => isFetchNextPageError ? loadMore() : void refetchMedias()}/>}
             </div>
@@ -285,7 +274,6 @@ function PeopleResults({t, people}: {t: tT, people?: iPeople[]}) {
 function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore, onFilterEmptyChange}: {t: tT, medias?: iMedia[], search: string, viewType: tViewType, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre: undefined | iGenre, hasMore: boolean, onFilterEmptyChange: (empty: boolean) => void}) {
     const locale = useLocale();
 
-    // the API may have filtered every movie of the first section
     if (medias && medias.length === 0)
         return hasMore ? null : (<SmallText>{t("noResults")}</SmallText>);
 
@@ -299,11 +287,9 @@ function Results({t, medias, search, viewType, sort, changeSort, genre, hasMore,
         return (<MediasGrid mediaSets={medias}/>);
 
     const today = new Date();
-    // the movies with few votes are already filtered by the API, with their runtime
     if (medias)
         medias = medias.filter(m => m.poster_url?.length > 0 && m.backdrop_url?.length > 0 && (m.type === "movies" || m.vote_count > 10 || !m.release_date || new Date(m.release_date) > today));
 
-    // the next sections are loaded while the filtered list is empty
     if (medias && medias.length === 0)
         return hasMore ? null : (<SmallText>{t("noResults")}</SmallText>);
 

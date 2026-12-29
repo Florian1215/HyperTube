@@ -19,11 +19,8 @@ import {chooseLetterboxdMedia, connectLetterboxd, disconnectLetterboxd, iLetterb
     useLetterboxd, useLetterboxdDifferences} from "@/services/letterboxd.service";
 
 const IMPORT_REFRESH_DELAY = 2000;
-// the first sync, right after the connection, is done in the background
 const SYNC_REFRESH_DELAY = 5000;
-// each film is several requests to TMDB
 const PARALLEL_IMPORTS = 3;
-// the first films say too little about the speed
 const MIN_ESTIMATE_FILMS = 10;
 const TEXT_CLASS = "text-[0.6875rem]! sm:text-xs!";
 
@@ -45,7 +42,6 @@ export default function LetterboxdSection({user}: {user: iUser}) {
         }
         if (wasWaiting.current) {
             wasWaiting.current = false;
-            // films were added to the history and to the watchlist: every other page is outdated
             void queryClient.invalidateQueries({predicate: (query) => query.queryKey[0] !== LETTERBOXD_KEY});
         }
     }, [waiting, importing, refetch, queryClient]);
@@ -57,7 +53,6 @@ export default function LetterboxdSection({user}: {user: iUser}) {
         const data = await execute(request);
         if (data) {
             queryClient.setQueryData([LETTERBOXD_KEY, user.id, locale], data);
-            // the likes, the ratings and the button to log a movie depend on the account
             void queryClient.invalidateQueries({predicate: (query) => query.queryKey[0] !== LETTERBOXD_KEY});
         }
         setSaving(false);
@@ -123,15 +118,12 @@ function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, 
             link: (chunks) => <a className="font-semibold hover:text-accent" href={getLetterboxdProfileUrl(account.username ?? "")} target="_blank" rel="noopener noreferrer">{chunks}</a>,
         })}</p>
         <input ref={fileRef} type="file" accept=".zip,.csv" multiple className="hidden" onChange={upload}/>
-        {/* the margins make the space under the username look the same as the one above it */}
         {imported && <div className="flex justify-center gap-8 w-full -mt-1">
             <Count label={t("watchedCount", {count: watchedCount})} count={watchedCount}/>
             {seriesCount > 0 && <Count label={t("seriesCount", {count: seriesCount})} count={seriesCount}/>}
             <Count label={t("watchlistCount")} count={watchlistCount}/>
         </div>}
-        {/* only once */}
         {!imported && <>
-            {/* on one line, wider than the column: it only wraps on mobile */}
             {!importing && <SmallText className={`${TEXT_CLASS} sm:whitespace-nowrap`}>{t.rich("importDescription", {
                 link: (chunks) => <a className="underline hover:text-dblack" href={LETTERBOXD_EXPORT_URL} target="_blank" rel="noopener noreferrer">{chunks}</a>,
             })}</SmallText>}
@@ -148,7 +140,6 @@ function Connected({user, account, updatedAt, saving, runAction}: {user: iUser, 
     </>);
 }
 
-/** The time left is estimated from the speed since the page was opened. updatedAt: when done was read. */
 function ImportProgress({done, total, updatedAt}: {done: number, total: number, updatedAt: number}) {
     const t = useTranslations("settings.letterboxd");
     const [start] = useState({done, updatedAt});
@@ -174,7 +165,6 @@ function Count({label, count}: {label: string, count: number}) {
     </p>);
 }
 
-/** The movies watched or in the watchlist here, but not on Letterboxd, to add there from a popup. */
 function Differences({user}: {user: iUser}) {
     const t = useTranslations("settings.letterboxd");
     const {data: differences} = useLetterboxdDifferences(user.id);
@@ -189,7 +179,6 @@ function Differences({user}: {user: iUser}) {
     </>);
 }
 
-/** A warning that opens a popup. */
 function PopupLink({children, onClick}: {children: string, onClick: () => void}) {
     return (<button type="button" className="flex items-center gap-2 mt-2 text-sm font-semibold hover:text-accent" onClick={onClick}>
         <WarningIcon/>
@@ -197,7 +186,6 @@ function PopupLink({children, onClick}: {children: string, onClick: () => void})
     </button>);
 }
 
-/** The films that the import didn't find, to correct in a popup. */
 function NotFound({user, films}: {user: iUser, films: iLetterboxdNotFound[]}) {
     const t = useTranslations("settings.letterboxd");
     const [open, setOpen] = useState(false);
@@ -223,7 +211,6 @@ function NotFound({user, films}: {user: iUser, films: iLetterboxdNotFound[]}) {
                 try {
                     await (choice ? chooseLetterboxdMedia(locale, film, choice) : ignoreLetterboxdFilm(locale, film, ignored));
                 } catch {
-                    // it stays in the list
                     if (choice)
                         failed++;
                 }
@@ -232,13 +219,11 @@ function NotFound({user, films}: {user: iUser, films: iLetterboxdNotFound[]}) {
             }
         };
 
-        // the popup keeps all its films until the end, and the import goes on when it's closed
         setImporting({films, done: 0, total: toImport.length});
         await Promise.all(Array.from({length: PARALLEL_IMPORTS}, importNext));
         await queryClient.invalidateQueries({queryKey: [LETTERBOXD_KEY]});
         setOpen(false);
         setImporting(null);
-        // films were added to the history and to the watchlist: every other page is outdated
         void queryClient.invalidateQueries({predicate: (query) => query.queryKey[0] !== LETTERBOXD_KEY});
         if (failed)
             addNotification(t("acceptFailed", {count: failed}), "error");

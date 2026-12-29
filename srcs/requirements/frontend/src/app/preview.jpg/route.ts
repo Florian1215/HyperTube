@@ -3,7 +3,6 @@ import {routing} from "@/i18n/routing";
 import {drawPreview} from "@/utils/previewImage";
 import {getPreview} from "@/utils/previewTiles";
 
-/** The image of the link previews, see linkPreview: the page and its parameters are in the query. */
 export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const locale = routing.locales.find((name) => name === params.get("locale")) ?? routing.defaultLocale;

@@ -68,14 +68,12 @@ services:
       - stream-volume:/stream
     environment:
       <<: *api-environment
-      MIGRATION: "true" # true or false
-      COLLECTSTATIC: "true" # true or false
+      MIGRATION: "true"
+      COLLECTSTATIC: "true"
     expose:
       - "8000"
-    # The transcode service runs on the host
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    # Docker Desktop keeps a stale host resolver after VPN changes (TMDB unresolvable until reboot): use public DNS
     dns:
       - 1.1.1.1
       - 8.8.8.8
@@ -106,7 +104,6 @@ services:
     command: celery -A config worker -B -s /tmp/celerybeat-schedule -l INFO
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    # Docker Desktop keeps a stale host resolver after VPN changes (TMDB unresolvable until reboot): use public DNS
     dns:
       - 1.1.1.1
       - 8.8.8.8
@@ -156,7 +153,6 @@ volumes:
       type: none
       o: bind
       device: "../medias"
-  # Uploaded profile pictures, shared with the development stack
   media-volume:
     name: media-volume
     driver: local

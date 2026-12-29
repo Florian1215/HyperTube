@@ -13,13 +13,10 @@ import {AdminCell, AdminRow, AdminTable, formatDateTime, MediaThumbnail, UserCel
 import AdminImports from "@/components/admin/AdminImports";
 import RequesterPicker from "@/components/admin/RequesterPicker";
 
-/** The movies and seasons the users asked for, then the ones already imported, whose subtitles can be added and synchronized. */
 export default function AdminRequests() {
-    // the download whose subtitles are displayed in a modal: opened as soon as a torrent is imported
     const [selected, setSelected] = useState<iAdminDownload>();
     const [importsIndex, setImportsIndex] = useState(1);
 
-    // the imported one is the first of the list, which follows its status
     const openImported = (download: iAdminDownload) => {
         setImportsIndex(1);
         setSelected(download);
@@ -31,14 +28,12 @@ export default function AdminRequests() {
     </div>);
 }
 
-/** An admin uploads a .torrent file for each of them. */
 function RequestsList({importedAction}: {importedAction: (download: iAdminDownload) => void}) {
     const [index, setIndex] = useState(1);
     const t = useTranslations("adminPanel");
     const {data: requests} = useAdminRequests(index);
     const lastPage = requests ? Math.max(1, Math.ceil(requests.count / requests.per_page)) : index;
 
-    // every request of the current page was handled: go back to the last page that still has some
     if (index > lastPage)
         setIndex(lastPage);
 
@@ -72,7 +67,6 @@ function RequestRow({request, importedAction}: {request: iAdminRequest, imported
             return;
         addNotification(tSuccess("torrentImported", {title: [media.title, season].filter(Boolean).join(" ")}), "success");
         importedAction(uploaded);
-        // the media page of this browser knew no torrent for it
         ["admin-requests", "admin-downloads", "torrents", "torrent-request"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
     };
 
@@ -92,7 +86,6 @@ function RequestRow({request, importedAction}: {request: iAdminRequest, imported
         <AdminCell className="w-0">
             <input ref={fileInput} type="file" accept=".torrent,application/x-bittorrent" className="hidden" onChange={(e) => {
                 const file = e.target.files?.[0];
-                // the same file can be chosen again after an error
                 e.target.value = "";
                 if (file)
                     void handleUpload(file);

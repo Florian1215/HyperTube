@@ -25,7 +25,6 @@ def changelist_link(model, label, **filters):
 
 
 def table(headers, rows, empty, footer=''):
-    """A read-only table in the admin style, shown inside the user page."""
     if not rows:
         return format_html('<p>{}</p>', empty)
     head = format_html_join('', '<th>{}</th>', ((h,) for h in headers))
@@ -182,7 +181,6 @@ class LetterboxdAccountAdmin(admin.ModelAdmin):
 
 @admin.register(LetterboxdMatch)
 class LetterboxdMatchAdmin(admin.ModelAdmin):
-    """To correct a wrong choice: it's used for everyone."""
     list_display = ('film', 'type', 'tmdb_id', 'user', 'updated_at')
     list_filter = ('type',)
     search_fields = ('film', 'user__username')

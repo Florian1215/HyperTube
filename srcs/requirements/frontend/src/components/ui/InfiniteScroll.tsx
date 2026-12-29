@@ -17,14 +17,11 @@ export default function InfiniteScroll({children, hasMore, loading, onLoadMore, 
         const element = ref.current;
         if (!element)
             return;
-        // load the next section a bit before reaching the bottom.
-        // Several changes can come in the same call: only the last one is still true, the others would load the sections endlessly
         const observer = new IntersectionObserver((entries) => setInView(entries[entries.length - 1].isIntersecting), {root: getScrollParent(element), rootMargin: "0px 0px 600px 0px"});
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
 
-    // checked again after each load, in case the bottom is still visible
     useEffect(() => {
         if (inView && hasMore && !loading)
             onLoadMore();

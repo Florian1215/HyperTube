@@ -50,13 +50,10 @@ class SmallMediaSerializer(MediaTitleMixin, MediaProgressMixin, MediaWatchlistMi
 
 class MediaLibrarySerializer(SmallMediaSerializer):
     genres = serializers.SerializerMethodField()
-    # the dates of the views of the user of the list, the last one first: null when it's unknown
     views = serializers.SerializerMethodField()
-    # of the user of the list, null for a movie
     watched_episodes = serializers.SerializerMethodField()
     listed_at = serializers.DateTimeField(read_only=True)
     viewer_watched = serializers.BooleanField(read_only=True)
-    # the stars given by the viewer, then the ones given by the user of the list
     user_rating = serializers.SerializerMethodField()
     owner_rating = serializers.SerializerMethodField()
 
@@ -257,7 +254,6 @@ class MediaProgressSerializer(serializers.ModelSerializer):
     season_number = serializers.IntegerField(min_value=0, required=False)
     episode_number = serializers.IntegerField(min_value=0, required=False)
     rewatch = serializers.BooleanField(required=False)
-    # sent by the players: every minute played since they were opened, and the length of the video in seconds
     watched_minutes = serializers.ListField(child=serializers.IntegerField(min_value=0, max_value=1439), max_length=1440, required=False, write_only=True)
     duration = serializers.IntegerField(min_value=1, required=False, write_only=True)
 
@@ -290,7 +286,6 @@ class MediaProgressSerializer(serializers.ModelSerializer):
         if duration is not None:
             minutes = sorted({*instance.watched_minutes, *validated_data['watched_minutes']})
             validated_data['watched_minutes'] = minutes
-            # the player says what was played, not whether it's enough
             validated_data['complete'] = is_entirely_watched(minutes, duration, instance.episode_id is not None)
             validated_data['pourcent'] = min(99, validated_data.get('pourcent', instance.pourcent))
         if validated_data.get('complete'):
@@ -323,7 +318,6 @@ class MediaHistorySerializer(MediaWatchlistMixin, serializers.ModelSerializer):
 
 
 class MediaContinueWatchingSerializer(MediaHistorySerializer):
-    # there because its torrent was requested, not because it was started: it can be hidden
     requested = serializers.BooleanField()
 
     class Meta(MediaHistorySerializer.Meta):
@@ -361,12 +355,9 @@ class MediaActivitySerializer(MediaHistorySerializer):
 
 class MediaTorrentSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
-    # a whole series pack is streamed like a season pack: one episode at a time
     is_season_pack = serializers.SerializerMethodField()
     is_complete_pack = serializers.BooleanField(read_only=True)
-    # chosen by an admin
     is_default = serializers.SerializerMethodField()
-    # the one to play unless the user picks another one: the choice of the admin, or the automatic one
     is_selected = serializers.SerializerMethodField()
 
     class Meta:

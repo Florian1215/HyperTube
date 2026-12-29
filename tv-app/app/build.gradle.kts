@@ -7,11 +7,9 @@ plugins {
 
 import java.util.Properties
 
-// The debug builds talk to a local server (gradle.properties or -Phypertube.serverUrl), the release to the production
 val debugServerUrl = (findProperty("hypertube.serverUrl") as String?)?.trimEnd('/') ?: "http://10.0.2.2:8080"
 val releaseServerUrl = "https://hypertube.bajeanno.com"
 
-// Release signing, from keystore.properties (not committed, see README): without it the release APK is unsigned
 val keystore = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
     Properties().apply { file.inputStream().use(::load) }
 }
@@ -41,7 +39,6 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "SERVER_URL", "\"$debugServerUrl\"")
-            // The local server is plain http
             manifestPlaceholders["cleartextTraffic"] = true
         }
         release {

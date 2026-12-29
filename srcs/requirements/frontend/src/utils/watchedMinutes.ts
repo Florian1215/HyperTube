@@ -1,9 +1,6 @@
-// between two time updates in seconds, one per second when the tab is in the background: more is a move in the video
 const MAX_STEP = 3;
-// different seconds played for a minute to be watched
 const MINUTE_WATCHED = 30;
 
-/** The minutes really played since the player was opened, from 0. The API decides with them whether the video is watched. */
 export default class WatchedMinutes {
     private position?: number;
     private readonly seconds = new Set<number>();

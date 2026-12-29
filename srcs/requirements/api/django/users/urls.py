@@ -16,7 +16,6 @@ router.register('users', UserViewSet)
 
 urlpatterns = [
     path('admin-panel/downloads/', AdminDownloadsApiView.as_view(), name='admin-downloads'),
-    # the ids of the episodes of a season pack contain slashes (<torrent>/e<n>)
     path('admin-panel/downloads/<path:pk>/imdb/', AdminDownloadImdbApiView.as_view(), name='admin-download-imdb'),
     path('admin-panel/downloads/<path:pk>/subtitles/', AdminSubtitlesApiView.as_view(), name='admin-subtitles'),
     path('admin-panel/downloads/<path:pk>/subtitles/<str:file>/', AdminSubtitleApiView.as_view(), name='admin-subtitle'),

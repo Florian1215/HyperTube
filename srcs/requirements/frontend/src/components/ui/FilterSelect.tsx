@@ -1,7 +1,6 @@
 import {ReactNode} from "react";
 import {RightIcon} from "@/components/Icons";
 
-/** A select that looks like the radio buttons: filled when its value is not the default one. */
 export default function FilterSelect({label, value, onChange, active, children}: {label: string, value: string, onChange: (value: string) => void, active: boolean, children: ReactNode}) {
     return (<div className={`relative flex items-center rounded-media border border-black-light ${active ? "text-dwhite bg-dblack" : "text-dblack bg-dwhite hover:bg-dwhite-light"}`}>
         <select aria-label={label} title={label} value={value} onChange={(e) => onChange(e.target.value)}

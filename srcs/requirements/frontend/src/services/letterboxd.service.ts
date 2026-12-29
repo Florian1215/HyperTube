@@ -5,7 +5,6 @@ import {tMedia} from "@/types/utils";
 
 export type tLetterboxdStatus = "log" | "watched" | "watchlist";
 
-/** A film of the export that was not found: the dates of its logs, and the ones it was marked as watched and added to the watchlist. */
 export interface iLetterboxdNotFound {
     name: string
     year: string
@@ -14,18 +13,14 @@ export interface iLetterboxdNotFound {
     watchlist: string | null
 }
 
-/** A media that can be a film not found */
 export type iLetterboxdSuggestion = Pick<iMedia, "type" | "title" | "year" | "backdrop_url"> & {id: string | number};
 
-/** A film not found when all are accepted: imported with this choice, or removed from the list without one */
 export interface iLetterboxdAccepted {
     film: iLetterboxdNotFound
     choice: iLetterboxdChoice | null
-    /** the user doesn't want it: the next imports don't search it again */
     ignored: boolean
 }
 
-/** What the user chose for a film not found */
 export interface iLetterboxdChoice {
     type: tMedia
     id: number
@@ -41,7 +36,6 @@ export interface iLetterboxd {
     total?: number
     not_found?: iLetterboxdNotFound[]
     imported_at?: string | null
-    /** The whole account was imported, not just some of its files */
     imported?: boolean
     watched_count?: number
     series_count?: number
@@ -55,11 +49,9 @@ export interface iLetterboxdFilm {
     title: string
     year: string
     backdrop_url: string
-    /** only for the movies to log, null when it was watched without a date */
     watched_at?: string | null
 }
 
-/** The movies of HyperTube missing on Letterboxd. */
 export interface iLetterboxdDifferences {
     to_log: iLetterboxdFilm[]
     to_watchlist: iLetterboxdFilm[]
@@ -67,13 +59,10 @@ export interface iLetterboxdDifferences {
 
 export const LETTERBOXD_KEY = "letterboxd";
 export const LETTERBOXD_DIFFERENCES_KEY = "letterboxd-differences";
-/** Downloads the .zip directly, after the sign in page when needed. */
 export const LETTERBOXD_EXPORT_URL = "https://letterboxd.com/data/export/";
 export const LETTERBOXD_FILE_MAX_SIZE_MB = 10;
-/** The maximum of films for each request of suggestions */
 export const LETTERBOXD_SUGGESTIONS_SIZE = 10;
 
-/** Letterboxd redirects the TMDB id to the page of the film. */
 export function getLetterboxdFilmUrl(movieId: string | number) {
     return `https://letterboxd.com/tmdb/${movieId}/`;
 }
@@ -114,12 +103,10 @@ export function useLetterboxdDifferences(userId: number) {
         [LETTERBOXD_DIFFERENCES_KEY, userId],
         (locale, signal) => apiClient<iLetterboxdDifferences>("users/letterboxd/differences/", locale, {signal}),
         true,
-        // always outdated: read again when the user comes back from Letterboxd
         0
     );
 }
 
-/** Removes a film from HyperTube: its views missing on Letterboxd, or its place in the watchlist. */
 export function removeLetterboxdDifference(locale: string, id: number, type: tLetterboxdDifference) {
     return apiClient<null>("users/letterboxd/differences/", locale, {method: "DELETE", body: JSON.stringify({id, type})});
 }
@@ -128,14 +115,12 @@ export function getNotFoundKey({name, year}: iLetterboxdNotFound) {
     return `${name} (${year})`;
 }
 
-/** The medias that can be each film, in the same order, the closest first. null when the search failed. */
 export function getLetterboxdSuggestions(locale: string, films: iLetterboxdNotFound[], signal?: AbortSignal) {
     return apiClient<(iLetterboxdSuggestion[] | null)[]>("users/letterboxd/suggestions/", locale, {
         method: "POST", body: JSON.stringify({films: films.map(({name, year}) => ({name, year}))}), signal
     });
 }
 
-/** From the files of the export that have the film. */
 export function getNotFoundStatus(film: iLetterboxdNotFound): tLetterboxdStatus {
     if (film.logs.length)
         return "log";
@@ -143,7 +128,6 @@ export function getNotFoundStatus(film: iLetterboxdNotFound): tLetterboxdStatus 
         return "watched";
     if (film.watchlist)
         return "watchlist";
-    // only in the files of the likes, of the reviews and of the ratings: it was watched
     return "watched";
 }
 

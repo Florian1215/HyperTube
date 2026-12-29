@@ -7,11 +7,8 @@ from rest_framework.exceptions import NotFound
 
 from config.errors import MEDIA_NOT_FOUND
 
-# The series whose TMDB seasons are not the ones of the streaming service and of the torrents:
-# their seasons are read from one of their TMDB episode groups, each group of it being a season.
 EPISODE_GROUPS = {
-    # La casa de papel: TMDB has 3 seasons (the Spanish broadcast), Netflix and the torrents have 5 parts
-    71446: '5eb730dfca7ec6001f7beb51',  # "Netflix Parts (edited version)"
+    71446: '5eb730dfca7ec6001f7beb51',
 }
 
 
@@ -24,7 +21,6 @@ class TMDBService:
         'fr': 'fr-FR'
     }
 
-    # Talk, News, Reality
     EXCLUDED_TV_GENRES = [10767, 10763, 10764]
 
     def __init__(self, language):
@@ -88,7 +84,6 @@ class TMDBService:
         return res
 
     def search_movie_by_year(self, title, year, include_adult=False):
-        """The year is the one of any release date of the movie: a festival, another country..."""
         response = requests.get(
             f'{settings.TMDB_BASE_URL}/search/movie',
             headers=self.headers,
@@ -99,7 +94,6 @@ class TMDBService:
         return response.json()['results']
 
     def get_movie_titles(self, movie_id):
-        """Every title of a movie, in all the countries and languages."""
         response = requests.get(
             f'{settings.TMDB_BASE_URL}/movie/{movie_id}',
             headers=self.headers,
@@ -161,7 +155,6 @@ class TMDBService:
         if part is None or not part['episodes']:
             raise NotFound(MEDIA_NOT_FOUND.format(type='season'))
         episodes = sorted(part['episodes'], key=lambda episode: episode['order'])
-        # the overview, the rating and the poster are the ones of the TMDB season of its first episode
         season_data = self.get_tmdb_season(tmdb_id, episodes[0]['season_number'], get_images)
         return {
             **season_data,
@@ -235,7 +228,6 @@ class TMDBService:
         return response.json()
 
     def get_person_short_movies(self, person_id, max_runtime):
-        """The ids of the movies of a person that TMDB lists with a runtime of at most max_runtime minutes."""
         ids = set()
         page = total_pages = 1
         while page <= total_pages:

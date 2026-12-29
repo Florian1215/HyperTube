@@ -19,7 +19,6 @@ fun formatDate(value: String?): String? =
 
 fun isFuture(value: String?): Boolean = parseDate(value)?.isAfter(LocalDate.now()) == true
 
-// "1:02:03" or "2:03", like formatTime on the website
 fun formatTime(seconds: Long): String {
     val total = seconds.coerceAtLeast(0)
     val h = total / 3600
@@ -33,7 +32,6 @@ fun formatRuntime(minutes: Int): String = "%dh%02d".format(minutes / 60, minutes
 fun displayLanguage(code: String?): String? = code?.let { Locale(it).getDisplayLanguage(Locale.getDefault()).ifBlank { it } }
     ?.replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
-// "3 days ago", the comments use dayjs fromNow on the website
 fun relativeTime(value: String?): String {
     if (value.isNullOrBlank())
         return ""
@@ -48,7 +46,6 @@ fun relativeTime(value: String?): String {
     ).toString()
 }
 
-// "today", "3 days ago", "2 weeks ago"... like formatRelativeDate on the website
 fun relativeDate(value: String?): String? {
     val date = parseDate(value) ?: return null
     val days = ChronoUnit.DAYS.between(date, LocalDate.now()).coerceAtLeast(0)

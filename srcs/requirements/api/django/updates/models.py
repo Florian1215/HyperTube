@@ -3,7 +3,6 @@ from datetime import timedelta
 from django.db import models
 from django.utils import timezone
 
-# how long a new update is announced on the site
 ANNOUNCE_DURATION = timedelta(days=7)
 LANGUAGES = [('fr', 'Français'), ('en', 'English'), ('de', 'Deutsch')]
 FALLBACK_LANGUAGE = 'en'
@@ -29,7 +28,6 @@ class Update(models.Model):
         return self.version
 
     def get_content(self, lang):
-        """The notes in the asked language, else in English, else in any language written."""
         translations = {t.lang: t.content for t in self.translations.all()}
         return translations.get(lang) or translations.get(FALLBACK_LANGUAGE) or next(iter(translations.values()), '')
 

@@ -24,7 +24,6 @@ class AuthInterceptor(private val tokens: TokenStore) : Interceptor {
     }
 }
 
-// Refreshes the access token on a 401, like apiClient on the website
 class TokenAuthenticator(
     private val tokens: TokenStore,
     private val client: OkHttpClient,
@@ -43,7 +42,6 @@ class TokenAuthenticator(
             if (current != null && current != sentToken)
                 return response.request.newBuilder().header("Authorization", "Bearer $current").build()
 
-            // A network or server error keeps the session, only a refused refresh token (400, 401) logs out
             val refreshed = try {
                 tokens.refresh?.let { refreshAccess(it) }
             } catch (e: IOException) {

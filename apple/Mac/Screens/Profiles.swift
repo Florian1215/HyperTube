@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Port of src/app/users/[id]/page.tsx: the profile, follow, and the history (movies, series, watchlist).
-/// own: the page of the sidebar (watchlist, history) of the signed in user
 struct UserView: View {
     let id: String
     let tab: UserTab
@@ -97,8 +95,6 @@ struct UserView: View {
     }
 }
 
-/* -------------------------------------------------------- PEOPLE --------------------------------------------------- */
-/// Port of src/app/people/[id]/page.tsx: the person, then its medias by role
 struct PersonView: View {
     let id: String
     @Environment(AppModel.self) private var app
@@ -172,7 +168,6 @@ struct PersonView: View {
     }
 }
 
-/// Picture, name, job, birth and the biography (expandable)
 private struct PersonInfo: View {
     let person: Person
     @Environment(AppModel.self) private var app

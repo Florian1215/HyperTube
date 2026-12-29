@@ -20,14 +20,12 @@ from users.letterboxd import fetch_feed, get_differences, get_film_key, get_medi
 from users.models import LetterboxdAccount, UserHistory, UserWatchlist
 from users.tasks import import_letterboxd_export, sync_letterboxd_account
 
-# without any film imported for this long, the worker was restarted: the import can be started again
 IMPORT_TIMEOUT = timedelta(minutes=10)
 
 
 class LetterboxdSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     not_found = serializers.SerializerMethodField()
-    # the whole account was imported, not just some of its files
     imported = serializers.SerializerMethodField()
     watched_count = serializers.SerializerMethodField()
     series_count = serializers.SerializerMethodField()
@@ -77,12 +75,10 @@ class LetterboxdFilmSerializer(serializers.Serializer):
 
 
 class LetterboxdIgnoreSerializer(LetterboxdFilmSerializer):
-    # False: only removed from the list, the next import searches it again
     ignore = serializers.BooleanField(default=True)
 
 
 class LetterboxdFilmsSerializer(serializers.Serializer):
-    # each one is several requests to TMDB
     films = LetterboxdFilmSerializer(many=True, max_length=10)
 
 
@@ -90,11 +86,9 @@ class LetterboxdChoiceSerializer(LetterboxdFilmSerializer):
     type = serializers.ChoiceField(choices=['movies', 'series'])
     id = serializers.IntegerField()
     status = serializers.ChoiceField(choices=['log', 'watched', 'watchlist'])
-    # one per log, optional for the others
     dates = serializers.ListField(child=serializers.DateField(), max_length=100)
 
     def validate(self, attrs):
-        # it can already be tomorrow for the user
         if any(day > timezone.localdate() + timedelta(days=1) for day in attrs['dates']) or attrs['status'] == 'log' and not attrs['dates']:
             raise serializers.ValidationError({'dates': LETTERBOXD_DATE_INVALID})
         return attrs
@@ -106,7 +100,6 @@ def get_account_data(user):
 
 
 def read_username(value):
-    """A username, or the link of a profile."""
     value = value.strip() if isinstance(value, str) else ''
     match = re.fullmatch(r'(?:(?:https?://)?(?:www\.)?letterboxd\.com/|@)?([a-zA-Z0-9_]{2,32})/?', value)
     if match is None:
@@ -122,7 +115,6 @@ class LetterboxdApiView(APIView):
 
     def put(self, request):
         username = read_username(request.data.get('username'))
-        # the user exists
         fetch_feed(username)
         account, created = LetterboxdAccount.objects.get_or_create(user=request.user, defaults={'username': username})
         if not created and account.username != username:
@@ -137,7 +129,6 @@ class LetterboxdApiView(APIView):
         return Response(get_account_data(request.user))
 
     def delete(self, request):
-        """What was imported is kept: it's the history of the user."""
         LetterboxdAccount.objects.filter(user=request.user).delete()
         return Response(get_account_data(request.user))
 
@@ -151,7 +142,6 @@ class LetterboxdImportApiView(APIView):
         account = accounts.first()
         if account is None:
             raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
-        # only once. An import that was interrupted, or without all the files, can be started again
         if LetterboxdSerializer.get_imported(account):
             raise ValidationError({'detail': LETTERBOXD_IMPORTED})
         films, files = parse_export(request.FILES.getlist('file'))
@@ -166,11 +156,9 @@ class LetterboxdImportApiView(APIView):
 
 
 class LetterboxdNotFoundApiView(APIView):
-    """The films not found by the import."""
     permission_classes = [IsAuthenticated]
 
     def get_film(self, request, serializer_class):
-        """(account, film, valid data)"""
         serializer = serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         account = LetterboxdAccount.objects.filter(user=request.user).first()
@@ -185,7 +173,6 @@ class LetterboxdNotFoundApiView(APIView):
         return account, film, serializer.validated_data
 
     def post(self, request):
-        """Imports the media chosen by the user."""
         account, film, data = self.get_film(request, LetterboxdChoiceSerializer)
         language = get_language_from_request(request)
         media = get_media(data['type'], data['id'], language)
@@ -194,7 +181,6 @@ class LetterboxdNotFoundApiView(APIView):
         return Response(get_account_data(request.user))
 
     def delete(self, request):
-        """Ignores the film, for the next imports too by default."""
         account, film, data = self.get_film(request, LetterboxdIgnoreSerializer)
         remove_not_found(account, get_film_key(film), None, keep=data['ignore'])
         return Response(get_account_data(request.user))
@@ -204,7 +190,6 @@ class LetterboxdSuggestionsApiView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        """The medias that can be each film not found, in the same order. Nothing is saved."""
         serializer = LetterboxdFilmsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         films = [(film['name'], film['year']) for film in serializer.validated_data['films']]
@@ -234,7 +219,6 @@ class LetterboxdDifferencesApiView(APIView):
         return Response(get_differences_data(self.get_account(), get_language_from_request(request)))
 
     def post(self, request):
-        """Marks a film as done on Letterboxd, without waiting for the next sync or import."""
         account = self.get_account()
         if account is None:
             raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
@@ -248,7 +232,6 @@ class LetterboxdDifferencesApiView(APIView):
         return Response(get_differences_data(account, get_language_from_request(request)))
 
     def delete(self, request):
-        """Removes a film from HyperTube instead: its views missing on Letterboxd, or its place in the watchlist."""
         account = self.get_account()
         if account is None:
             raise ValidationError({'detail': LETTERBOXD_NOT_CONNECTED})
@@ -256,7 +239,6 @@ class LetterboxdDifferencesApiView(APIView):
         serializer.is_valid(raise_exception=True)
         media = get_object_or_404(Media, type='movies', tmdb_id=serializer.validated_data['id'])
         if serializer.validated_data['type'] == 'log':
-            # the views that are on Letterboxd are kept
             views = [view.id for view in get_views_to_log(account) if view.media_id == media.id]
             UserHistory.objects.filter(id__in=views).delete()
         else:

@@ -2,12 +2,9 @@ package com.hypertube.tv.ui.player
 
 import kotlin.math.floor
 
-// Between two positions in seconds: more is a move in the video
 private const val MAX_STEP = 3.0
-// Different seconds played for a minute to be watched
 private const val MINUTE_WATCHED = 30
 
-// The minutes really played since the player was opened, from 0
 class WatchedMinutes {
     private var position: Double? = null
     private val seconds = mutableSetOf<Int>()

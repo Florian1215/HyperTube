@@ -94,7 +94,6 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
     return null;
 }
 
-/** Closes a context menu on any click, scroll, Escape or other context menu. */
 export function useCloseContextMenu(setContextMenu: (val?: iAxe) => void) {
     useEffect(() => {
         const closeMenu = () => setContextMenu(undefined);
@@ -133,8 +132,6 @@ export function isTouchClick(e: React.MouseEvent) {
 
 export function openMenuOnTouch(onContextMenu?: (e: React.MouseEvent) => void) {
     return (e: React.MouseEvent) => {
-        // Ignore taps inside an open menu: it is rendered within the same element,
-        // so this capture handler would otherwise reopen it under the finger.
         if (!onContextMenu || !isTouchClick(e) || (e.target as Element).closest("[data-context-menu]"))
             return;
         e.stopPropagation();

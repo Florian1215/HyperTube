@@ -100,20 +100,17 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
         return args
 
     def get_object(self):
-        # a media watched several times has one entry per view: the last one is the one displayed (MediaProgressMixin)
         obj = UserHistory.objects.filter(**self.get_target()).order_by('-updated_at').first()
         if obj is None:
             raise NotFound(PROGRESS_NOT_FOUND)
         return obj
 
     def update(self, request, *args, partial=False, **kwargs):
-        # can call TMDB: before the transaction, that locks the view
         target = self.get_target()
         data = request.data
         if not isinstance(data, Mapping) or not (data.get('progress') or data.get('complete') or data.get('pourcent')):
             raise ValidationError()
         with transaction.atomic():
-            # two saves at the same time (two devices, the end of the video): the second one waits for the first one
             obj = UserHistory.objects.select_for_update().filter(**target, complete=False).first()
             if obj is None and 'watched_minutes' in data:
                 last_view = self.get_view_reopened(target, data, partial)
@@ -125,20 +122,16 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
             serializer = self.get_serializer(obj, data=data, partial=partial)
             serializer.is_valid(raise_exception=True)
             serializer.save()
-        # an episode is being watched: a paused series is resumed. Not when it's marked as watched (null) or logged (a date)
         if target['media'].type == 'series' and 'watched_at' not in data:
             PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
         if 'episode' in target and is_just_started(minutes_before, serializer.instance.watched_minutes):
             try:
                 delete_previous_episode.delay(request.user.id, target['episode'].id)
             except OperationalError:
-                # Redis is down: the episode is deleted later, like the other ones
                 pass
-        # finished: by this save, the player has nothing else to send
         return Response({**serializer.data, 'finished': serializer.instance.complete})
 
     def get_view_reopened(self, target, data, partial):
-        """The last view when it's already finished and the video is not being watched again: nothing to save, it would be a duplicate."""
         last_view = UserHistory.objects.filter(**target, complete=True).order_by('-updated_at').first()
         if last_view is None:
             return None
@@ -167,7 +160,6 @@ class MediaWatchlistApiView(generics.GenericAPIView):
 
 
 def get_default_target(media, params):
-    """A movie has one default torrent, a series one per episode."""
     if media.type != 'series':
         return {'media': media, 'season_number': None, 'episode_number': None}
     return {'media': media, 'season_number': to_int(params.get('season_number')),
@@ -177,19 +169,16 @@ def get_default_target(media, params):
 class MediaTorrentsApiView(generics.ListAPIView):
     serializer_class = MediaTorrentSerializer
 
-    # the torrent to play, known once the list is
     selected = None
 
     def get_queryset(self):
         params = self.request.query_params
         torrents = get_or_fetch_torrent(self.request, **self.kwargs, season_number=params.get('season_number'),
                                         episode_number=params.get('episode_number'))
-        # a whole season has no torrent to play: each episode has its own
         if torrents and (self.kwargs['type'] != 'series' or params.get('episode_number') is not None):
             target = get_default_target(torrents[0].media, params)
             if self.kwargs['type'] == 'series':
                 remember_season(self.request, torrents, target['season_number'], target['episode_number'])
-            # a stuck download would be chosen for being already started
             expire_inactive_downloads()
             self.selected = get_best_torrent(torrents, **target, excluded=params.get('exclude', '').split(','))
         return torrents
@@ -206,7 +195,6 @@ class MediaTorrentsApiView(generics.ListAPIView):
 
 
 class MediaDefaultTorrentApiView(generics.GenericAPIView):
-    # the superusers have every permission
     permission_classes = [CanSetDefaultTorrent]
 
     def get_target(self):
@@ -225,13 +213,11 @@ class MediaDefaultTorrentApiView(generics.GenericAPIView):
         target = self.get_target()
         DefaultTorrent.objects.filter(**target).delete()
         torrents = get_or_fetch_torrent(request, **self.kwargs, season_number=target['season_number'], episode_number=target['episode_number'])
-        # the automatic choice is back
         selected = get_best_torrent(torrents, **target)
         return Response({'torrent_id': None, 'selected_id': selected.id if selected else None})
 
 
 class MediaTorrentRequestApiView(generics.GenericAPIView):
-    """Asks for a movie or for a whole season of a series."""
     permission_classes = [IsAuthenticated]
 
     def get_target(self):
@@ -242,14 +228,12 @@ class MediaTorrentRequestApiView(generics.GenericAPIView):
         return {'user': self.request.user, 'media': media, 'season': season}
 
     def get(self, request, *args, **kwargs):
-        # a request already made available is done: what is missing since then can be requested again
         return Response({'requested': TorrentRequest.objects.filter(**self.get_target(), available_at__isnull=True).exists()})
 
     def post(self, request, *args, **kwargs):
         target = self.get_target()
         if not TorrentRequest.objects.filter(**target).update(available_at=None):
             TorrentRequest.objects.create(**target)
-        # it has to show up in "Continue watching" once available
         PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
         return Response({'requested': True})
 
@@ -259,8 +243,6 @@ class MediaTorrentRequestApiView(generics.GenericAPIView):
 
 
 class MediaContinueWatchingApiView(generics.GenericAPIView):
-    """Hides a requested media from "Continue watching": its requests are done, every season at once.
-    The ones still waiting for a torrent are kept."""
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, *args, **kwargs):

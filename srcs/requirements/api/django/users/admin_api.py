@@ -1,4 +1,3 @@
-"""Admin pages of the site (downloads, requests and users), the equivalent of the Django admin lists."""
 import math
 import re
 import uuid
@@ -29,7 +28,6 @@ from users.serializers import UserSerializer
 
 
 def media_title(media, lang):
-    """The title in the asked language when it is already stored (no TMDB call for a whole list), else the original one."""
     for language in media.languages.all():
         if language.lang == lang:
             return language.title
@@ -48,12 +46,10 @@ class AdminMediaSerializer(serializers.Serializer):
 
 
 def get_video(download):
-    """The (media, season, episode) of a download, like the ones of the views."""
     return download.torrent.media_id, *(download.get_episode_numbers() if download.torrent.media.type == 'series' else (None, None))
 
 
 def get_requester_views(downloads):
-    """{download id: (% watched by who started it, when they watched it or None)}, in one query for the whole page."""
     downloads = list(downloads)
     views = {}
     for view in UserHistory.objects.filter(user__in={d.requested_by_id for d in downloads if d.requested_by_id},
@@ -66,7 +62,6 @@ def get_requester_views(downloads):
         if download.requested_by_id is None:
             requester_views[download.id] = download.visitor_pourcent, None
             continue
-        # like torrents/storage.py: a media finished before was downloaded to be watched again
         since = download.created_at - timedelta(days=1)
         watched = [(100 if complete else pourcent, seen_at if seen_at >= download.created_at else None)
                    for complete, pourcent, seen_at in views.get((download.requested_by_id, *get_video(download)), []) if not complete or seen_at >= since]
@@ -84,7 +79,6 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     season_number = serializers.SerializerMethodField()
     episode_number = serializers.SerializerMethodField()
     size = serializers.SerializerMethodField()
-    # annotated: reading the .torrent of every row would be slow
     is_imported = serializers.BooleanField()
     watched_pourcent = serializers.SerializerMethodField()
     seen_at = serializers.SerializerMethodField()
@@ -119,7 +113,6 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
 
     @staticmethod
     def get_size(obj):
-        # same as the Django admin: computed from the files once, then stored for completed downloads
         if obj.size is not None:
             return obj.size
         try:
@@ -132,9 +125,7 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
 
 
 class AdminViewSerializer(serializers.ModelSerializer):
-    """Someone else than who started the download and watched its video, in the list of the downloads."""
     kind = serializers.ReadOnlyField(default='view')
-    # not the one of a download
     id = serializers.SerializerMethodField()
     media = AdminMediaSerializer()
     user = UserSerializer()
@@ -157,13 +148,10 @@ class AdminViewSerializer(serializers.ModelSerializer):
 
 
 def get_played_views():
-    """The views of the players only: the ones marked as watched, logged or imported have neither a position nor minutes."""
     return UserHistory.objects.exclude(progress=0, watched_minutes=[]).annotate(seen_at=Coalesce('watched_at', 'updated_at'))
 
 
 def get_download_views():
-    """[(date, id)] of the views of the videos still downloaded, since their download: they leave the list with it.
-    Without the ones of who started it: they are on the line of the download."""
     downloads = {}
     for download in DownloadMedia.objects.select_related('torrent__media').defer('torrent__file'):
         downloads.setdefault(get_video(download), []).append(download)
@@ -174,14 +162,12 @@ def get_download_views():
         same_video = downloads.get(tuple(video), [])
         if any(download.requested_by_id == user_id for download in same_video):
             continue
-        # the day before: a view linked to a Letterboxd log is saved at noon, maybe before the download of the same evening
         if any(updated_at >= download.created_at and seen_at >= download.created_at - timedelta(days=1) for download in same_video):
             res.append((seen_at, view_id))
     return res
 
 
 class AdminDownloadsApiView(generics.ListAPIView):
-    """Every download, and every time someone else watched its video: the last ones first."""
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminDownloadSerializer
     filter_backends = []
@@ -191,7 +177,6 @@ class AdminDownloadsApiView(generics.ListAPIView):
             .prefetch_related('torrent__media__languages').defer('torrent__file') \
             .annotate(is_imported=Q(torrent__file__isnull=False)).order_by('-created_at')
         if 'imported' in self.request.query_params:
-            # only the ones of the .torrent files given to the requests
             downloads = downloads.filter(is_imported=True)
         return downloads
 
@@ -206,7 +191,6 @@ class AdminDownloadsApiView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         if 'imported' in request.query_params:
             return super().list(request, *args, **kwargs)
-        # only the ids and the dates of both are sorted together, then the rows of the page are read
         lines = [(date, 'download', key) for date, key in DownloadMedia.objects.values_list('created_at', 'id')]
         lines += [(date, 'view', str(key)) for date, key in get_download_views()]
         page = self.paginate_queryset(sorted(lines, reverse=True))
@@ -215,16 +199,11 @@ class AdminDownloadsApiView(generics.ListAPIView):
             .prefetch_related('media__languages')
         rows = self.get_serializer(self.get_queryset().filter(id__in=keys['download']), many=True).data
         rows += AdminViewSerializer(played, many=True, context=self.get_serializer_context()).data
-        # one deleted since the first query is missing
         found = {(row['kind'], row['id'].removeprefix('view-') if row['kind'] == 'view' else row['id']): row for row in rows}
         return self.get_paginated_response([found[kind, key] for _, kind, key in page if (kind, key) in found])
 
 
 class AdminDownloadDeleteApiView(generics.DestroyAPIView):
-    """Deletes a download and its files, like the Django admin.
-
-    The delete signal raises inside the transaction when the files cannot be removed: the row is then kept.
-    """
     permission_classes = [IsSiteAdmin]
     queryset = DownloadMedia.objects.all()
 
@@ -237,7 +216,6 @@ class AdminDownloadDeleteApiView(generics.DestroyAPIView):
 
 
 class AdminDownloadImdbApiView(APIView):
-    """The IMDb id of a downloaded movie, to search its subtitles on other sites: unlike the one of TMDB, it can't be the id of a series too."""
     permission_classes = [IsSiteAdmin]
 
     @staticmethod
@@ -251,7 +229,6 @@ class AdminDownloadImdbApiView(APIView):
 
 
 class AdminSubtitlesView(APIView):
-    """The subtitles of a download, with their delay: the same for everyone who watches it."""
     permission_classes = [IsSiteAdmin]
 
     @staticmethod
@@ -284,7 +261,6 @@ class AdminSubtitlesApiView(AdminSubtitlesView):
         return self.get_response(self.get_download(pk))
 
     def post(self, request, pk):
-        """Adds a .srt or .vtt file."""
         download = self.get_download(pk)
         file = request.FILES.get('file')
         if file is None:
@@ -303,7 +279,6 @@ class AdminSubtitleApiView(AdminSubtitlesView):
     MAX_OFFSET = 60 * 60
 
     def patch(self, request, pk, file):
-        """Synchronizes a subtitle: its offset in seconds, displayed later when it's positive."""
         download = self.get_download(pk)
         try:
             offset = float(request.data.get('offset'))
@@ -319,7 +294,6 @@ class AdminSubtitleApiView(AdminSubtitlesView):
         return self.get_response(download)
 
     def delete(self, request, pk, file):
-        """Removes an added subtitle, the ones of the video can't be."""
         download = self.get_download(pk)
         if not StreamSubtitle.objects.filter(stream_id=download.id, file=file, is_added=True).delete()[0]:
             raise NotFound(SUBTITLE_NOT_FOUND)
@@ -327,7 +301,6 @@ class AdminSubtitleApiView(AdminSubtitlesView):
 
 
 class AdminRequestUserSerializer(UserSerializer):
-    # only the request of an admin can be given to someone else
     is_admin = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
@@ -339,7 +312,6 @@ class AdminRequestUserSerializer(UserSerializer):
 
 
 class AdminRequestSerializer(serializers.ModelSerializer):
-    """A requested movie or season, with every user who asked for it."""
     media = AdminMediaSerializer()
     season_number = serializers.IntegerField(source='season.season_number', default=None)
     users = serializers.SerializerMethodField()
@@ -354,17 +326,14 @@ class AdminRequestSerializer(serializers.ModelSerializer):
 
 
 class AdminRequestsApiView(generics.ListAPIView):
-    """The old movies and seasons the users asked for: the recent ones are searched on C411 every night."""
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminRequestSerializer
     filter_backends = []
 
     def get_queryset(self):
         cutoff = old_release_cutoff()
-        # an unknown release date is an empty string
         old = Q(season__isnull=True, media__release_date__gt='', media__release_date__lt=cutoff) \
             | Q(season__release_date__gt='', season__release_date__lt=cutoff)
-        # one row for each movie or season: its first request
         first = TorrentRequest.objects.filter(old, available_at__isnull=True) \
             .order_by('media_id', 'season_id', 'created_at').distinct('media_id', 'season_id')
         return TorrentRequest.objects.filter(id__in=first.values('id')).select_related('media', 'season') \
@@ -375,7 +344,6 @@ class AdminRequestsApiView(generics.ListAPIView):
 
 
 class AdminRequestImportApiView(APIView):
-    """Gives a .torrent file to a request."""
     permission_classes = [IsSiteAdmin]
     MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -398,7 +366,6 @@ class AdminRequestImportApiView(APIView):
 
 
 class AdminRequestUserApiView(APIView):
-    """Gives the request of an admin to the user it was made for: they have it in "Continue watching" once available."""
     permission_classes = [IsSiteAdmin]
 
     @staticmethod
@@ -413,14 +380,12 @@ class AdminRequestUserApiView(APIView):
     def patch(self, request, pk):
         user, new_user = self.get_user(request.data, 'user'), self.get_user(request.data, 'new_user')
         with transaction.atomic():
-            # the id is the one of the row: its first request, maybe of someone else
             row = TorrentRequest.objects.filter(pk=pk, available_at__isnull=True).first()
             requests = TorrentRequest.objects.filter(media=row.media_id, season=row.season_id) if row else TorrentRequest.objects.none()
             torrent_request = requests.select_for_update().filter(user=user, available_at__isnull=True).first()
             if torrent_request is None or user.perm != 'admin':
                 raise NotFound(TORRENT_REQUEST_NOT_FOUND)
             if new_user != user:
-                # they may have asked for it too: only one request is kept
                 requests.filter(user=new_user).delete()
                 torrent_request.user = new_user
                 torrent_request.save(update_fields=['user'])
@@ -454,12 +419,10 @@ class AdminUserSerializer(UserSerializer):
 
     @staticmethod
     def get_can_feature(obj):
-        """Can put a media forward on the home page (the admins can too)."""
         return obj.is_active and obj.has_perm('medias.can_recommend_medias')
 
     @staticmethod
     def get_can_set_default_torrent(obj):
-        """Can choose the torrent played by default (the admins can too)."""
         return obj.is_active and obj.has_perm('torrents.can_set_default_torrent')
 
     def get_last_activity(self, obj):
@@ -478,8 +441,6 @@ class AdminUserSerializer(UserSerializer):
 
 
 def count(model, user_field, **filters):
-    """The rows of each user, counted apart: joined in a single query, the lists multiply each other,
-    millions of rows for a user with a long history."""
     rows = model.objects.filter(**{user_field: OuterRef('pk')}, **filters).order_by().values(user_field)
     return Coalesce(Subquery(rows.annotate(total=Count('pk')).values('total')), 0)
 
@@ -508,7 +469,6 @@ class AdminUsersApiView(generics.ListAPIView):
         return context
 
     def get_serializer(self, *args, **kwargs):
-        # the last activity of the users of the page, fetched in one query
         if args:
             ids = [user.last_activity_id for user in args[0] if user.last_activity_id]
             histories = UserHistory.objects.filter(id__in=ids) \

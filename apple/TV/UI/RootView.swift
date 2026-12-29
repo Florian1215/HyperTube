@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Navigation of the app: the home is the root, the other pages are pushed over it and the Menu button of the remote
-/// goes back. The dialogs and the notifications are shown over every page
 struct RootView: View {
     @Environment(AppModel.self) private var app
 
@@ -48,13 +46,10 @@ struct RootView: View {
     }
 }
 
-/* ------------------------------------------------------- TOP BAR --------------------------------------------------- */
 enum TopBarItem {
     case search, movies, series, none
 }
 
-/// Navbar of the website made of glass (the liquid-glass navbar): logo, search, movies, series and the profile.
-/// Part of each page so it scrolls away with the content
 struct TopBar: View {
     var selected: TopBarItem = .none
     @Environment(AppModel.self) private var app
@@ -99,7 +94,6 @@ private struct NavItem: View {
     }
 }
 
-/// Account icon to sign in, the profile picture opening the profiles menu once an account is signed in (the guest included)
 private struct AccountButton: View {
     @Environment(AppModel.self) private var app
 
@@ -127,10 +121,6 @@ private struct AccountButton: View {
     }
 }
 
-/* -------------------------------------------------------- PROFILES ------------------------------------------------- */
-/// Dropdown of the website navbar as a dialog of glass: the signed in accounts (OK on the current one opens its profile,
-/// on another switches to it), the guest who watches without an account and the + to add an account while there is room,
-/// then the switch of the mode and the logout (not for the guest)
 struct ProfilesDialog: View {
     let onDismiss: () -> Void
     @Environment(AppModel.self) private var app
@@ -177,7 +167,6 @@ struct ProfilesDialog: View {
             }
             .focusSection()
             HStack(spacing: 24) {
-                // The mode shown is the one it switches to
                 GlassButton(title: L(dark ? "nav_light_mode" : "nav_dark_mode"), icon: dark ? "sun.max.fill" : "moon.fill") {
                     app.dark = !dark
                 }
@@ -194,8 +183,6 @@ struct ProfilesDialog: View {
     }
 }
 
-/// Picture of a signed in account, of the guest or the + to add an account, with its name under it.
-/// The current account has a ring of glass, the focus lifts the picture and rings it with the accent
 private struct ProfileCell<Picture: View>: View {
     let name: String
     let current: Bool
@@ -236,7 +223,6 @@ private struct ProfileCellLabel<Picture: View>: View {
     }
 }
 
-/* ------------------------------------------------------- WATCHED BY ------------------------------------------------ */
 struct WatchedByDialog: View {
     let viewers: [WatchedBy]
     let onDismiss: () -> Void

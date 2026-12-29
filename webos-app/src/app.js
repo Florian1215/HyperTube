@@ -1,4 +1,3 @@
-/* HyperTube for LG TVs (webOS): port of tv-app. Plain JavaScript without a framework, the TVs of 2018 run Chrome 53 */
 (function () {
 'use strict';
 
@@ -8,13 +7,11 @@ const LANG = ['en', 'fr', 'de'].find((lang) => (navigator.language || '').toLowe
 const KEY = {LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27, PLAY: 415, PAUSE: 19, STOP: 413, FORWARD: 417, REWIND: 412};
 const POLL = 3000;
 
-/* ------------------------------------------------------ TOOLS ------------------------------------------------------ */
 function t(key, ...args) {
     const text = window.STRINGS[LANG][key] || window.STRINGS.en[key] || key;
     return text.replace(/%(?:(\d)\$)?[ds]/g, (_, n) => args[n ? n - 1 : 0]);
 }
 
-// Elements are built with text nodes only: nothing from the API is read as HTML
 function h(tag, props, ...children) {
     const parts = tag.split('.');
     const el = document.createElement(parts[0] || 'div');
@@ -91,7 +88,7 @@ const store = {
                 localStorage.removeItem(key);
             else
                 localStorage.setItem(key, JSON.stringify(value));
-        } catch (error) { /* full or disabled: only kept for this launch */ }
+        } catch (error) {}
     },
 };
 
@@ -108,7 +105,6 @@ function fileUrl(path) {
     return path[0] === '/' ? SERVER + path : API + path;
 }
 
-// The original images of TMDB are in 4K: too heavy for the memory of a TV
 function image(path, size) {
     const url = fileUrl(path);
     return url && url.replace(/(image\.tmdb\.org\/t\/p\/)(original|w\d+)\//, '$1' + size + '/');
@@ -157,9 +153,7 @@ const GENRES = {
 };
 const genreTags = (ids) => (ids || []).filter((id) => GENRES[id]).slice(0, 3).map((id) => h('span.tag', null, GENRES[id][['en', 'fr', 'de'].indexOf(LANG)]));
 
-/* ------------------------------------------------------- API ------------------------------------------------------- */
 let session = store.get('session');
-// Increased when the lists are out of date (progress, watchlist, sign in): the pages reload when they come back
 let changes = 0;
 let refreshing = null;
 
@@ -177,7 +171,7 @@ function send(method, url, body, token) {
             let data = xhr.responseText;
             try {
                 data = JSON.parse(data);
-            } catch (error) { /* a playlist, subtitles or an empty answer */ }
+            } catch (error) {}
             if (xhr.status >= 200 && xhr.status < 300)
                 resolve(data);
             else
@@ -188,7 +182,6 @@ function send(method, url, body, token) {
     });
 }
 
-// Only a refused refresh token signs out, a network error keeps the session
 function refreshToken() {
     if (!refreshing) {
         const used = session;
@@ -252,7 +245,6 @@ function applyAccent() {
     document.documentElement.style.setProperty('--accent', COLORS[user() && user().color] || COLORS.purple);
 }
 
-/* ------------------------------------------------------ NOTICES ---------------------------------------------------- */
 let noticeTimer;
 function notify(text) {
     const el = document.getElementById('notice');
@@ -262,11 +254,9 @@ function notify(text) {
     noticeTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
 }
 
-/* ------------------------------------------------------- FOCUS ----------------------------------------------------- */
 const screens = [];
 const modals = [];
 const current = () => screens[screens.length - 1];
-// The dialog on top, else the player, else the page
 const scope = () => modals.length ? modals[modals.length - 1].el : current().scope && current().scope() || current().el;
 
 function closest(el, className) {
@@ -278,7 +268,6 @@ function closest(el, className) {
 function focus(el) {
     if (!el)
         return;
-    // Chrome 53 has no preventScroll: the scroll is set right after
     const boxes = [closest(el, 'row'), closest(el, 'scroll'), closest(el, 'screen')].filter(Boolean);
     const before = boxes.map((box) => [box.scrollLeft, box.scrollTop]);
     el.focus();
@@ -324,7 +313,6 @@ function move(key) {
             return;
         const gap = horizontal ? Math.max(0, a.top - b.bottom, b.top - a.bottom) : Math.max(0, a.left - b.right, b.left - a.right);
         const offset = horizontal ? Math.abs(a.top + a.bottom - b.top - b.bottom) : Math.abs(a.left + a.right - b.left - b.right);
-        // Without a row, the sides stay on the same line
         if (horizontal && gap > 0)
             return;
         const score = Math.max(0, distance) * 4 + gap + offset / 20;
@@ -337,7 +325,6 @@ function move(key) {
         return undefined;
     const target = !horizontal && closest(best, 'row');
     if (target) {
-        // A row gives the focus back to its last element, or to its selected or first one
         const inside = list.filter((el) => closest(el, 'row') === target);
         best = inside.indexOf(target.last) >= 0 ? target.last : inside.find((el) => el.classList.contains('on'))
             || (target.classList.contains('top') ? target.querySelector('.links .f') : inside[0]);
@@ -372,7 +359,6 @@ function openMenu(title, actions, onClose) {
         }}, h('span.check', null, action.selected && icon('check')), action.name)))), onClose);
 }
 
-/* ---------------------------------------------------- NAVIGATION --------------------------------------------------- */
 function open(create) {
     const previous = current();
     if (previous) {
@@ -405,7 +391,6 @@ function back() {
     if (current().back && current().back())
         return undefined;
     if (screens.length === 1) {
-        // The home of the TV
         if (window.webOSSystem && window.webOSSystem.platformBack)
             window.webOSSystem.platformBack();
         else if (window.PalmSystem && window.PalmSystem.platformBack)
@@ -433,7 +418,6 @@ function show() {
         focusFirst(screen);
 }
 
-// The main button of the page, or its first element under the top bar
 function focusFirst(screen) {
     if (screen !== current() || modals.length)
         return;
@@ -455,7 +439,6 @@ function topLevel(create) {
 
 const openMedia = (media, options) => open((el) => MediaScreen(el, media.type, String(media.id), options || {}));
 
-/* ---------------------------------------------------- COMPONENTS --------------------------------------------------- */
 function button(text, iconName, onclick, outline, extra) {
     return h('div.btn.f' + (outline ? '.o' : '') + (extra || ''), {onclick}, iconName && icon(iconName), text);
 }
@@ -509,7 +492,6 @@ function message(text, retry) {
     return h('div.center', null, h('div.b', null, text), retry && h('div', null, button(t('retry'), null, retry)));
 }
 
-// Long press on OK: watchlist, watched state and progress
 function mediaMenu(media, target) {
     if (!user())
         return;
@@ -537,7 +519,6 @@ function mediaMenu(media, target) {
     openMenu(target.title || media.title, actions);
 }
 
-/* ------------------------------------------------------- HOME ------------------------------------------------------ */
 function shuffle(list, seed) {
     let value = seed;
     const copy = list.slice();
@@ -577,7 +558,6 @@ function HomeScreen(el) {
             index = (index + side + slides.length) % slides.length;
             const media = slides[index];
             bgs.forEach((bg, i) => {
-                // Loaded when it is shown, or next
                 if (i === index || i === (index + 1) % slides.length)
                     bg.style.backgroundImage = 'url("' + image(slides[i].backdrop_url, 'w1280') + '")';
                 bg.classList.toggle('on', i === index);
@@ -652,8 +632,6 @@ function bigTitle(media) {
 }
 const rating = (media) => media.rating > 0 && h('span.rating', null, '★ ' + Number(media.rating).toFixed(1));
 
-/* ------------------------------------------------------ SEARCH ----------------------------------------------------- */
-// list: one of the lists of the home page instead of a search
 function SearchScreen(el, initialType, list, title, navKey) {
     let type = initialType;
     let special = list || null;
@@ -671,7 +649,6 @@ function SearchScreen(el, initialType, list, title, navKey) {
     const grid = h('div.grid');
     const status = h('div.center');
 
-    // the API already filters the movies with few votes
     const relevant = (media) => media.poster_url && media.backdrop_url && (type === 'movies' || media.vote_count > 50 || !media.release_date || isFuture(media.release_date));
 
     function drawChips() {
@@ -714,7 +691,6 @@ function SearchScreen(el, initialType, list, title, navKey) {
             fill(status, !grid.firstChild && !more && t(type === 'people' ? 'search_no_people' : 'search_no_results'));
             if (special && page === 1)
                 focusFirst(screen);
-            // A page whose medias were all filtered out has nothing to scroll to
             if (more && grid.children.length < 8)
                 next();
         }, (error) => {
@@ -748,8 +724,6 @@ function personCard(person) {
         h('b', null, person.name), h('small', null, person.character || (person.department ? t('dept_' + person.department.replace(/ /g, '_')) : '')));
 }
 
-/* ------------------------------------------------------ PEOPLE ----------------------------------------------------- */
-// Tabs of medias of the person and profile pages: load(tab, page) gives a page of medias
 function mediaTabs(screen, tabs, load, emptyText) {
     let tab = tabs[0].key;
     let request = 0;
@@ -825,7 +799,6 @@ function UserScreen(el, person) {
                 h('div.big', null, person.username),
                 person.created_at && h('p.gray', null, t('profile_member_since', formatDate(person.created_at))),
                 h('div', {style: 'display:flex;margin-top:20px'}, button(t('nav_logout'), null, () => {
-                    // Closes the session on the server: its tokens would still work otherwise
                     orNull(send('POST', API + 'auth/logout/', {refresh: session && session.refresh}));
                     setSession(null);
                     home();
@@ -838,13 +811,10 @@ function UserScreen(el, person) {
     return screen;
 }
 
-/* ------------------------------------------------------ SIGN IN ---------------------------------------------------- */
-// The TV shows a QR code, the phone approves it on the website, then the TV gets its tokens
 function LoginScreen(el) {
     let running = false;
     const qr = h('div.qr');
     const address = h('p.gray');
-    // To compare it with the one of the phone
     const tvCode = h('div.big');
 
     function draw(url) {
@@ -913,8 +883,6 @@ function LoginScreen(el) {
     };
 }
 
-/* ------------------------------------------------------- MEDIA ----------------------------------------------------- */
-// The torrent to play is chosen by the API
 const selectedTorrent = (torrents) => (torrents || []).filter((torrent) => torrent.is_selected)[0] || null;
 
 function MediaScreen(el, type, id, options) {
@@ -923,7 +891,6 @@ function MediaScreen(el, type, id, options) {
     const seasons = {};
     const failed = {};
     let media = null;
-    // The episode to play
     let watched = options.season ? {season: options.season, episode: options.episode, progress: 0} : null;
     let chosen = false;
     let autoPlay = !!options.play;
@@ -964,7 +931,6 @@ function MediaScreen(el, type, id, options) {
         return watched.season < (media.number_of_seasons || 0) ? {season: watched.season + 1, episode: 1, progress: 0} : null;
     }
 
-    /* ---------------------------------------------- PLAYBACK ---------------------------------------------- */
     function play() {
         const torrent = best();
         if (starting || !torrents)
@@ -978,7 +944,6 @@ function MediaScreen(el, type, id, options) {
         startError = null;
         drawStage();
 
-        // Starts the download, then waits until the video can be played. The API ends by itself the downloads that don't advance anymore
         const wait = (stream) => {
             if (job !== starting || screen.closed)
                 return undefined;
@@ -987,7 +952,6 @@ function MediaScreen(el, type, id, options) {
                 starting = 0;
                 return startPlayer(url);
             }
-            // not-downloaded: it was deleted meanwhile
             if (stream.status === 'error' || stream.status === 'not-downloaded')
                 throw {stream: true, text: stream.error, down: stream.error_code === 'transcode_unreachable'};
             return delay(2000).then(() => job === starting ? api('torrents/' + torrent.id + '/' + query(body)) : null).then((status) => status && wait(status));
@@ -997,7 +961,6 @@ function MediaScreen(el, type, id, options) {
                 return;
             starting = 0;
             startError = error.down ? t('media_transcode_down') : t('media_start_error', (error.stream ? error.text : errorText(error)) || t('media_start_error_unknown')) + ' ' + t('media_retry_other');
-            // The next try takes another source, unless the transcode server is down or nothing can be downloaded for now
             if (!error.down && error.status !== 503)
                 failed[episodeKey()] = (failed[episodeKey()] || []).concat(torrent.id);
             loadEpisode();
@@ -1008,7 +971,6 @@ function MediaScreen(el, type, id, options) {
         const episode = details();
         const me = user();
         const target = watched;
-        // OK was pressed while a menu was open: the video goes over it
         modals.slice().forEach((modal) => modal.close());
         player = Player({
             url,
@@ -1045,14 +1007,12 @@ function MediaScreen(el, type, id, options) {
         screen.changes = changes;
         drawStage();
         focusFirst(screen);
-        // The last progress is being saved
         delay(500).then(() => {
             if (!screen.closed)
                 screen.load();
         });
     }
 
-    // Downloads the next episode while the end of the current one is playing
     function preload() {
         const next = following();
         if (!next || preloaded === next.season + '-' + next.episode)
@@ -1077,7 +1037,6 @@ function MediaScreen(el, type, id, options) {
         focusFirst(screen);
     }
 
-    /* ------------------------------------------------ PAGE ------------------------------------------------ */
     function drawStage() {
         const episode = details();
         const statuses = {'Rumored': 'rumored', 'Planned': 'planned', 'In Production': 'in_production', 'Post Production': 'post_production', 'Canceled': 'canceled', 'Returning Series': 'returning', 'Ended': 'ended', 'Pilot': 'pilot'};
@@ -1087,7 +1046,6 @@ function MediaScreen(el, type, id, options) {
         const suffix = series ? 'series' : 'movie';
         const summary = episode && episode.overview || media.summary;
         const hadFocus = stage.contains(document.activeElement);
-        // The same button after a redraw
         const buttons = stage.querySelectorAll('.stagetext .f');
         const focusedName = document.activeElement.name2;
         const named = (name, item) => {
@@ -1189,7 +1147,6 @@ function MediaScreen(el, type, id, options) {
         }, (error) => notify(t('error_watchlist', errorText(error))));
     }
 
-    // A series is requested by season, never by episode
     const requestPlace = () => series ? {season_number: watched.season} : {};
 
     function toggleRequest() {
@@ -1199,7 +1156,6 @@ function MediaScreen(el, type, id, options) {
         }, (error) => notify(errorText(error)));
     }
 
-    // Season, sources and request of the episode to play
     function loadEpisode() {
         const job = ++episodeJob;
         torrents = null;
@@ -1214,7 +1170,6 @@ function MediaScreen(el, type, id, options) {
                 return null;
             drawStage();
             drawList();
-            // The torrents that failed to start are not selected by the API while another one is left
             const excluded = failed[episodeKey()];
             return results(base + 'torrents/' + query(Object.assign({exclude: excluded && excluded.join(',')}, place(watched))));
         }).then((found) => {
@@ -1288,7 +1243,6 @@ function MediaScreen(el, type, id, options) {
     return screen;
 }
 
-/* ------------------------------------------------------- PLAYER ---------------------------------------------------- */
 function parseTime(text) {
     return text.trim().split(/\s/)[0].split(':').reduce((total, part) => total * 60 + parseFloat(part), 0);
 }
@@ -1301,7 +1255,6 @@ function parseVtt(text) {
         if (timing < 0)
             return null;
         const times = lines[timing].split('-->');
-        // Tags and ASS styles are removed, then the entities are decoded (a textarea never runs its content)
         area.innerHTML = lines.slice(timing + 1).join('\n').replace(/<[^>]*>|\{\\[^}]*\}/g, '');
         return {start: parseTime(times[0]), end: parseTime(times[1]), text: area.value};
     }).filter((cue) => cue && cue.text);
@@ -1324,7 +1277,6 @@ function Player(options) {
     let ticker;
     let lastSent = 0;
     let finished = false;
-    // The minutes really played: the API decides with them whether the video is watched
     let tracked = null;
     const secondsPlayed = {};
     const minutesPlayed = {};
@@ -1348,7 +1300,6 @@ function Player(options) {
     const bar = h('div.bar.f', {onclick(event) {
         if (!event.detail)
             return toggle();
-        // Click of the pointer of the Magic Remote
         const box = bar.getBoundingClientRect();
         return seekTo((event.clientX - box.left) / box.width * total());
     }}, h('div', null, loadedBar, playedBar));
@@ -1374,7 +1325,6 @@ function Player(options) {
     const total = () => Math.max(duration, available);
     const visible = () => el.classList.contains('show');
 
-    /* ------------------------------------------------ STREAM ------------------------------------------------ */
     function init(startAt) {
         ready = false;
         el.classList.add('wait');
@@ -1387,7 +1337,6 @@ function Player(options) {
             onended: () => ended && options.onEnded(),
         });
         fill(holder, video);
-        // Small buffers: the memory of a TV is limited
         const instance = hls = new window.Hls({startPosition: 0, maxBufferLength: 40, maxMaxBufferLength: 60, maxBufferSize: 40000000, backBufferLength: 20});
         hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
             trackInfo.then((info) => {
@@ -1413,7 +1362,6 @@ function Player(options) {
                 if (startAt > 0 && startAt < available)
                     video.currentTime = startAt;
             }
-            // The playlist grows while the server transcodes
             if (!data.details.live) {
                 ended = true;
                 duration = available;
@@ -1473,7 +1421,6 @@ function Player(options) {
         });
     }
 
-    /* ----------------------------------------------- SUBTITLES ---------------------------------------------- */
     function loadCues() {
         const track = subtitles[subtitleIndex];
         cuesAt = Date.now();
@@ -1504,7 +1451,6 @@ function Player(options) {
         }})), showControls);
     }
 
-    /* ----------------------------------------------- CONTROLS ----------------------------------------------- */
     function drawPlay() {
         fill(playButton, icon(video && !video.paused ? 'pause' : 'play', 68));
         showControls();
@@ -1533,7 +1479,6 @@ function Player(options) {
         }, 4000);
     }
 
-    // The position is only changed once the key is released for a moment: a TV seeks slowly
     function seekTo(seconds) {
         if (!video || !available)
             return;
@@ -1559,9 +1504,7 @@ function Player(options) {
         seekTo((seekTarget === null ? position : seekTarget) + seconds);
     }
 
-    /* ----------------------------------------------- PROGRESS ----------------------------------------------- */
     function report() {
-        // More than 3 seconds between two ticks is a move in the video
         const step = tracked === null ? 0 : position - tracked;
         if (step > 0 && step <= 3) {
             for (let second = Math.floor(tracked); second < Math.floor(position); second++) {
@@ -1578,7 +1521,6 @@ function Player(options) {
         if (!options.onProgress || finished || !ready || !(duration > 0) || seconds <= 300 || Math.abs(seconds - lastSent) < 15)
             return;
         const minutes = Object.keys(minutesPlayed).filter((minute) => minutesPlayed[minute] >= 30).map(Number);
-        // A few seconds after a move in the video are not a playback
         if (!minutes.length)
             return;
         lastSent = seconds;
@@ -1590,7 +1532,6 @@ function Player(options) {
     function tick() {
         if (!video)
             return;
-        // Until the resume position is reached, the video is at 0
         if (ready && !video.seeking && video.readyState > 1)
             position = video.currentTime;
         const shown = seekTarget === null ? position : seekTarget;
@@ -1672,7 +1613,6 @@ function Player(options) {
                 return false;
             return true;
         },
-        // The TV takes the decoder back when the app goes to the background
         sleep: release,
         wake() {
             if (!error && !destroyed && !video)
@@ -1692,7 +1632,6 @@ function Player(options) {
     };
 }
 
-/* -------------------------------------------------------- KEYS ----------------------------------------------------- */
 let pressed = null;
 let holdTimer;
 
@@ -1712,7 +1651,6 @@ document.addEventListener('keydown', (event) => {
     }
     if (key === KEY.OK) {
         if (typing) {
-            // The keyboard closes, the focus goes to the results
             if (active.value) {
                 active.blur();
                 focus(active);
@@ -1741,7 +1679,6 @@ document.addEventListener('keydown', (event) => {
     move(key);
 });
 
-// The click is on the release: a long press opens the menu instead
 document.addEventListener('keyup', (event) => {
     if (event.keyCode !== KEY.OK)
         return;
@@ -1752,7 +1689,6 @@ document.addEventListener('keyup', (event) => {
         target.click();
 });
 
-// Pointer of the Magic Remote: what is under it has the focus, without scrolling
 document.addEventListener('mouseover', (event) => {
     const el = closest(event.target, 'f');
     if (!el || el.tagName === 'INPUT' || el === document.activeElement || !scope().contains(el))
@@ -1770,7 +1706,6 @@ document.addEventListener('wheel', (event) => {
         current().el.scrollTop += event.deltaY;
 });
 
-/* ------------------------------------------------------- LAUNCH ---------------------------------------------------- */
 document.addEventListener('visibilitychange', () => {
     const screen = current();
     if (document.hidden && screen.sleep)
@@ -1779,7 +1714,6 @@ document.addEventListener('visibilitychange', () => {
         screen.wake();
 });
 
-// Medias sent by the website signed in with the same account
 const device = store.get('device') || 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 store.set('device', device);
 function pollCast() {

@@ -4,16 +4,12 @@ from django.db import migrations, models
 
 
 def fill_views_in_progress(apps, schema_editor):
-    """What was played before is not known: everything until the position, for the videos started to be finished normally."""
     for view in apps.get_model('users', 'UserHistory').objects.filter(complete=False, progress__gt=0).iterator():
         view.watched_minutes = list(range(min(view.progress // 60, 1440)))
         view.save(update_fields=['watched_minutes'])
 
 
 def delete_false_rewatches(apps, schema_editor):
-    """The views added by reopening a video near its end, once it was already watched: finished in less than half of the time needed
-    (the players saved nothing during the first 5 minutes, and finished the view 15 minutes before the end, 3 for an episode).
-    The first view is always kept, like the ones without a playback (marked as watched, logged) or linked to Letterboxd."""
     history = apps.get_model('users', 'UserHistory').objects
     duplicates = []
     views = history.filter(complete=True, progress__gt=0, watched_at__isnull=False, letterboxd_date__isnull=True, letterboxd_id='')

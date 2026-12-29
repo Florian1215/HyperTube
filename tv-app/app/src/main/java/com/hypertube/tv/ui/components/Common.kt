@@ -90,7 +90,6 @@ fun Logo(modifier: Modifier = Modifier, height: Dp = 20.dp, color: Color = HtCol
     )
 }
 
-// The six color stripes of the website
 @Composable
 fun ColorsBar(modifier: Modifier = Modifier, height: Dp = 12.dp) {
     Row(modifier.fillMaxWidth().height(height)) {
@@ -107,7 +106,6 @@ fun NetworkImage(url: String?, modifier: Modifier = Modifier, contentDescription
     }
 }
 
-// Grain of the website (.custom-noise): noise.png repeated, overlay blend, opacity 40%, contrast 150% and brightness 125%
 private val NoiseFilter = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
     1.875f, 0f, 0f, 0f, -79.7f,
     0f, 1.875f, 0f, 0f, -79.7f,
@@ -120,7 +118,6 @@ fun Modifier.noise(alpha: Float = 0.4f): Modifier {
     val texture = ImageBitmap.imageResource(R.drawable.noise)
     val brush = remember(texture) { ShaderBrush(ImageShader(texture, TileMode.Repeated, TileMode.Repeated)) }
 
-    // Offscreen so the overlay only blends with the image, not with what is behind
     return graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
         drawRect(brush, alpha = alpha, colorFilter = NoiseFilter, blendMode = BlendMode.Overlay)
@@ -130,7 +127,6 @@ fun Modifier.noise(alpha: Float = 0.4f): Modifier {
 @Composable
 fun ProfilePicture(user: User, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(
-        // Grain at 30% like the website (custom-noise opacity-30), over the picture or the initials
         modifier = modifier.size(size).clip(CircleShape).background(HtColors.named(user.color)).noise(alpha = 0.3f).border(1.dp, HtColors.Black, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -140,7 +136,6 @@ fun ProfilePicture(user: User, modifier: Modifier = Modifier, size: Dp = 40.dp) 
         else
             Text(
                 user.username.take(2).uppercase(Locale.getDefault()),
-                // Heading of the website: condensed, uppercase and tracking-wide
                 style = TextStyle(fontFamily = HtFonts.Condensed, fontSize = (size.value * 0.45f).sp, lineHeight = (size.value * 0.45f).sp, letterSpacing = 0.025.em),
                 color = HtColors.Black,
             )
@@ -187,8 +182,6 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, onClick: (() -> U
         }
 }
 
-// Title of the website: condensed, with the year or a count in hairline at its top right.
-// A long title is cut, not its exponent
 @Composable
 fun BigTitle(
     title: String,
@@ -213,13 +206,10 @@ fun ProgressLine(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-// bg-gradient of the website: only the bottom of the image is darkened
 val BottomGradient = Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Transparent, 1f to HtColors.Black.copy(alpha = 0.95f))
 
-// custom-complete-media of the website
 val CompleteColor = HtColors.Black.copy(alpha = 0.6f)
 
-// custom-loading of the website: pulses between two grays, drawn without recomposition
 @Composable
 fun Placeholder(modifier: Modifier = Modifier, shape: Shape = HtShapes.Image) {
     val dark = LocalDarkMode.current
@@ -231,7 +221,6 @@ fun Placeholder(modifier: Modifier = Modifier, shape: Shape = HtShapes.Image) {
     Box(modifier.clip(shape).drawBehind { drawRect(lerp(from, to, pulse.value)) })
 }
 
-// Rating of the website: star in the accent color
 @Composable
 fun Rating(rating: Double, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -240,7 +229,6 @@ fun Rating(rating: Double, modifier: Modifier = Modifier) {
     }
 }
 
-// TagButton of the website, in glass
 @Composable
 fun GenreTag(name: String, modifier: Modifier = Modifier) {
     Box(

@@ -79,7 +79,6 @@ def read_head(reader: BinaryIO, size: int) -> bytes:
 
 
 def probe_streams(source: Union[bytes, Path]) -> List[FFProbeStream]:
-    """Probe either the first bytes of the stream or a complete file on disk."""
     is_file = isinstance(source, Path)
     process = subprocess.run([
         'ffprobe',
@@ -162,7 +161,6 @@ H264_ARGS = [
     '7M',
     '-bufsize',
     '10M',
-    # a keyframe at each segment start: players can start decoding anywhere (resume, seek)
     '-force_key_frames',
     'expr:gte(t,n_forced*5)',
     '-bsf:v',
@@ -171,7 +169,6 @@ H264_ARGS = [
 
 
 def input_args(video_codec: str) -> List[str]:
-    # HEVC is decoded on the GPU, so the frames stay there for scale_vt
     if video_codec == 'hevc':
         return ['-hwaccel', 'videotoolbox', '-hwaccel_output_format', 'videotoolbox_vld']
     return []
@@ -181,9 +178,6 @@ def video_args(video_codec: str) -> List[str]:
     if video_codec == 'h264':
         return ['-c:v', 'copy', '-bsf:v', 'h264_mp4toannexb']
     if video_codec == 'hevc':
-        # HEVC is not copied: browsers without HEVC support cannot play it, and x265 open GOPs
-        # (segments starting on CRA frames) cannot be decoded after a seek by Firefox.
-        # Re-encoded to H.264, at most 1080p, HDR tone-mapped to SDR.
         return [
             '-vf',
             "scale_vt=w='min(1920,iw)':h=-2:color_matrix=bt709:color_primaries=bt709:color_transfer=bt709",
@@ -289,8 +283,6 @@ def publish_subtitles(output_dir: Path, tracks: dict, process: subprocess.Popen)
 
 
 def needs_seekable_input(head: bytes) -> bool:
-    """MP4/MOV whose index (moov) comes after the media data (mdat): ffmpeg has to seek back
-    to the start of the file once it has read the index, which a pipe cannot do."""
     if head[4:8] != b'ftyp':
         return False
     pos = 0
@@ -314,7 +306,6 @@ def copy_upload(reader: BinaryIO, writer: BinaryIO) -> None:
     try:
         shutil.copyfileobj(reader, writer, 1024 * 1024)
     except OSError as exc:
-        # werkzeug raises 'Invalid chunk header' when the chunked upload ends without its final chunk
         if isinstance(exc, ClientDisconnected) or 'chunk' in str(exc).lower():
             raise ClientDisconnected() from exc
         raise
@@ -335,7 +326,6 @@ def probe_tracks(source: Union[bytes, Path], preferred_lang: str) -> Optional[tu
 
 
 def run_ffmpeg(input_path: str, output_dir: Path, probed: Optional[tuple], feed=None) -> dict:
-    """Transcode input_path to HLS; when feed is given, it writes the source into ffmpeg's stdin."""
     tracks = {'audio': [], 'subtitles': []}
     if probed:
         video_codec, tracks = probed
@@ -383,8 +373,6 @@ def convert_pipe_hls(reader: BinaryIO, output_dir: Path, preferred_lang: str = '
 
         return run_ffmpeg('pipe:0', output_dir, probed, feed)
 
-    # The start of the stream is not enough to decode it (e.g. MP4 with its index at the end):
-    # store the whole upload on disk, then transcode the file, where ffmpeg can seek.
     logging.warning('source cannot be streamed, buffering the whole upload to disk before transcoding')
     with tempfile.NamedTemporaryFile(dir=output_dir, prefix='.source-', suffix='.tmp') as source:
         source.write(head)

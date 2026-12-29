@@ -21,7 +21,6 @@ import okhttp3.ResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
 
-// Special search queries, same values as the website (medias.service.ts)
 const val SEARCH_UPCOMING = "upcoming"
 const val SEARCH_CONTINUE = "continue to watch"
 const val SEARCH_FRIENDS = "friends activity"
@@ -31,23 +30,19 @@ const val SEARCH_TOP_RATED = "top-rated"
 const val SEARCH_POPULAR = "popular"
 val SPECIAL_SEARCHES = setOf(SEARCH_UPCOMING, SEARCH_CONTINUE, SEARCH_FRIENDS, SEARCH_DIRECTSTREAM, SEARCH_FEATURED, SEARCH_TOP_RATED, SEARCH_POPULAR)
 
-// The download or the transcode failed (StreamError of the website)
 class StreamException(message: String, val code: String?) : Exception(message) {
-    // The transcode server is down: not the fault of the torrent
     val transcodeDown get() = code == "transcode_unreachable"
 }
 
 class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, private val json: Json) {
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    // Emits when something the lists depend on changed (progress, watchlist, login...)
     val changes: SharedFlow<Unit> = _changes.asSharedFlow()
 
     fun notifyChanged() {
         _changes.tryEmit(Unit)
     }
 
-    /* ----------------------------------------------- MEDIAS ----------------------------------------------- */
     suspend fun medias(type: String, query: String?, page: Int = 1): Page<Media> = when (query) {
         SEARCH_DIRECTSTREAM -> api.mediaList(type, "directstream", page)
         SEARCH_FEATURED -> api.mediaList(type, "featured", page)
@@ -71,8 +66,6 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
 
     suspend fun followingActivity() = api.followingActivity().results
 
-    /* ---------------------------------------------- PROGRESS ---------------------------------------------- */
-    // Without an episode, a series (or one of its seasons) is marked as watched entirely
     suspend fun updateProgress(
         type: String,
         id: String,
@@ -98,7 +91,6 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         return api.updateProgress(type, id, body).decode()
     }
 
-    // The API decides whether the video is watched, with the minutes played (WatchedMinutes). duration: in seconds
     suspend fun savePlayback(
         type: String,
         id: String,
@@ -145,8 +137,6 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         }).decode<JsonObject>()
     }
 
-    /* ---------------------------------------------- TORRENTS ---------------------------------------------- */
-    // excluded: the torrents that failed to start, not selected by the API while another one is left
     suspend fun torrents(media: MediaDetails, season: Int, episode: Int, excluded: Set<String> = emptySet()): List<Torrent> {
         val exclude = excluded.joinToString(",").ifEmpty { null }
         return api.torrents(media.type, media.id, season.takeIf { media.isSeries }, episode.takeIf { media.isSeries }, exclude).results
@@ -163,19 +153,15 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         return api.cancelTorrentRequest(media.type, media.id, seasonNumber).decode() ?: TorrentRequestState(false)
     }
 
-    // An episode needs its season too: a torrent can hold the whole series
     private fun episodeBody(season: Int?, episode: Int?) = buildJsonObject {
         season?.let { put("season_number", it) }
         episode?.let { put("episode_number", it) }
     }
 
-    // Starts the download and waits until the video can be played, returns the full URL of its HLS playlist.
-    // The API ends by itself the downloads that don't advance anymore, with an error
     suspend fun startStream(torrentId: String, season: Int?, episode: Int?): String {
         var stream = api.startTorrent(torrentId, episodeBody(season, episode))
 
         while (!stream.ready) {
-            // not-downloaded: it was deleted meanwhile
             if (stream.status == "error" || stream.status == "not-downloaded")
                 throw StreamException(stream.error.orEmpty(), stream.errorCode)
             delay(2000)
@@ -184,7 +170,6 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         return ServerConfig.API_URL + stream.stream
     }
 
-    // Fire and forget: prepares the next episode while the current one is playing
     suspend fun preloadStream(torrentId: String, season: Int, episode: Int) {
         runCatching { api.startTorrent(torrentId, episodeBody(season, episode)) }
     }
@@ -197,7 +182,6 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         }.getOrNull()
     }
 
-    /* ------------------------------------------- PEOPLE & USERS ------------------------------------------- */
     suspend fun people(search: String, page: Int) = api.people(search, page)
 
     suspend fun person(id: String) = api.person(id)
@@ -216,20 +200,16 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
 
     suspend fun setFollow(userId: Int, follow: Boolean) = if (follow) api.follow(userId) else api.unfollow(userId)
 
-    /* -------------------------------------------- TV SIGN-IN ---------------------------------------------- */
     suspend fun startTvLogin() = api.startTvLogin()
 
     suspend fun tvLoginStatus(code: String) = api.tvLoginStatus(code)
 
-    // Closes the session on the server: its tokens would still work otherwise
     suspend fun logout(refresh: String) {
         runCatching { api.logout(buildJsonObject { put("refresh", refresh) }) }
     }
 
     suspend fun tvPoll(device: String) = api.tvPoll(device)
 
-    /* ----------------------------------------------- ERRORS ----------------------------------------------- */
-    // Message of an API error ({"detail": ...}, {"message": ...} or {"field": ["..."]}), null when unknown
     fun errorMessage(error: Throwable): String? {
         val body = (error as? HttpException)?.response()?.errorBody()?.string() ?: return null
         val content = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null

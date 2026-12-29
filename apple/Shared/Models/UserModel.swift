@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Tabs of the profile on the website, without the comments
 enum UserTab: CaseIterable {
     case movies, series, watchlist
 
@@ -58,7 +57,6 @@ final class UserModel {
         }
     }
 
-    /// The first page of each tab gives the counts shown next to the tab names
     func loadTabs() async {
         guard let user else { return }
         do {

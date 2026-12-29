@@ -4,8 +4,6 @@ import {menuExit} from "@/utils/exitAnimation";
 
 const MENU_WIDTH = 256;
 
-/** Looks like a FilterSelect. A click on a name chooses this option only. Its circle, or Ctrl with the click, adds or removes it: there is
- * always at least one. */
 export default function MultiSelect<T extends string>({label, text, options, values, onChange}: {label: string, text: string, options: {value: T, label: string, disabled?: boolean}[], values: T[], onChange: (values: T[]) => void}) {
     const [isOpen, setIsOpen] = useState(false);
     const [alignRight, setAlignRight] = useState(false);
@@ -35,7 +33,6 @@ export default function MultiSelect<T extends string>({label, text, options, val
             onChange(newValues);
     };
 
-    // up and down between the options, left and right between the circle and the name
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "Escape")
             return close();
@@ -85,11 +82,9 @@ export default function MultiSelect<T extends string>({label, text, options, val
     </div>);
 }
 
-/** A button with another action when Ctrl is pressed. */
 function OptionButton({toggleAction, clickAction, ...props}: {toggleAction: () => void, clickAction: () => void, "data-column": string, "data-checked"?: boolean} & React.ComponentProps<"button">) {
     return (<button {...props} type="button"
         onPointerDown={(e) => {
-            // on a Mac, a click with Ctrl is a right click: there is no click event after it
             if (e.ctrlKey && (e.button === 0 || e.button === 2))
                 toggleAction();
         }}
@@ -101,7 +96,6 @@ function OptionButton({toggleAction, clickAction, ...props}: {toggleAction: () =
                 toggleAction();
         }}
         onClick={(e) => {
-            // already done when the key or the button was pressed
             if (!e.ctrlKey)
                 clickAction();
         }}/>);

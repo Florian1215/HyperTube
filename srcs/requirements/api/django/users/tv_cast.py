@@ -9,7 +9,6 @@ from rest_framework.views import APIView
 from config.errors import TV_DEVICE_REQUIRED, TV_OFFLINE, TV_CAST_INVALID
 from users.models import TvDevice
 
-# The TV polls every few seconds, it is offline once it stopped for longer
 ONLINE_TIMEOUT = timedelta(seconds=15)
 MEDIA_TYPES = ('movies', 'series')
 
@@ -27,7 +26,6 @@ def positive_int(value):
 
 
 class TvStatusView(APIView):
-    """GET tv/: whether a TV app is signed in with the user and open, the website then shows the cast button"""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -35,7 +33,6 @@ class TvStatusView(APIView):
 
 
 class TvCastView(APIView):
-    """POST tv/cast/: opens a media on the TVs of the user, the episode of a series is optional"""
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -51,21 +48,18 @@ class TvCastView(APIView):
             if season is not None:
                 cast.update(season=season, episode=episode)
 
-        # update() keeps polled_at, so a cast does not make an offline TV look online
         if not online_devices(request.user).update(cast=cast):
             raise NotFound(TV_OFFLINE)
         return Response({'status': 'sent'})
 
 
 class TvPollView(APIView):
-    """GET tv/poll/?device=<id>: polled by the TV app, keeps it online and gives the media cast since the last poll"""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         device = request.query_params.get('device', '').strip()
         if not device or len(device) > 64:
             raise ValidationError(TV_DEVICE_REQUIRED)
-        # A device belongs to the account in use on the TV, switching account moves it
         tv, created = TvDevice.objects.get_or_create(device=device, defaults={'user': request.user})
         if created:
             return Response({'cast': None})

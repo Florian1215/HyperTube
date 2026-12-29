@@ -1,5 +1,3 @@
-"""The season of an episode in a pack of the whole series, for the TV apps installed before they sent it.
-They ask for the torrents of an episode (with its season) right before they start one of them (without it)."""
 from django.core.cache import cache
 from redis.exceptions import RedisError
 
@@ -20,7 +18,6 @@ def remember_season(request, torrents, season_number, episode_number):
     try:
         cache.set_many(dict.fromkeys(keys, season_number), LIFETIME)
     except RedisError:
-        # only the old apps need it
         pass
 
 

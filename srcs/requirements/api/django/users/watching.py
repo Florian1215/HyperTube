@@ -15,10 +15,8 @@ from users.models import PausedSerie, UserHistory
 
 
 def get_next_released_episode(request, serie, views):
-    """The rule of the page of the series (medias/next_episode.py), once its seasons are up to date."""
     try:
         serie = get_or_fetch_media(request, serie.tmdb_id, 'series')
-        # the episodes released since are in the season of the last one watched, or in the next one
         last = get_last_dated_view(views) or max(
             (view for view in views if view.complete), default=None,
             key=lambda view: (view.episode.season.season_number, view.episode.episode_number))
@@ -69,12 +67,10 @@ def get_continue_watching(request, user_id):
             continue
         episode = torrent_request.get_next_episode() if torrent_request.season else None
         if torrent_request.season and episode is None:
-            # the user already watched every released episode
             continue
         watching.add(torrent_request.media_id)
         history = UserHistory(user_id=user_id, media=torrent_request.media, episode=episode)
         history.rewatch = False
-        # only the user who asked can hide it
         history.requested = request.user.id == user_id
         items.append((torrent_request.available_at, history))
     items.sort(key=lambda item: item[0], reverse=True)

@@ -1,7 +1,6 @@
 import React from "react";
 import ReactMarkdown, {Components} from "react-markdown";
 
-// the titles keep their top margin even in first position: it is the spacing above the whole text
 const components: Components = {
     h1: ({children}) => <p className="font-condensed uppercase text-[2.125rem] leading-tight tracking-wide mt-10">{children}</p>,
     h2: ({children}) => <p className="font-condensed uppercase text-[1.75rem] leading-tight tracking-wide mt-8">{children}</p>,
@@ -16,7 +15,6 @@ const components: Components = {
     img: ({src, alt}) => <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} loading="lazy" className="block max-w-full h-auto border rounded-media mt-2"/>,
 };
 
-/** Markdown written in the admin: raw HTML is not rendered. */
 export default function Markdown({children, className}: {children: string, className?: string}) {
     return (<div className={className}>
         <ReactMarkdown components={components}>{children}</ReactMarkdown>

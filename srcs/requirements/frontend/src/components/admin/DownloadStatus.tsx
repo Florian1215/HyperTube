@@ -10,7 +10,6 @@ const STATUS_CLASSNAMES: Record<tDownloadStatus, string> = {
     error: "bg-red text-black",
 };
 
-/** The status of a download, with its progress or its error. */
 export default function DownloadStatus({download}: {download: iAdminDownload}) {
     const t = useTranslations("adminPanel");
 

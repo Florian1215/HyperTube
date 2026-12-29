@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The window: the sidebar of glass on the left, the page of the sidebar with the pages opened from it, the toolbar with
-/// the account, and over everything the player, the sheets and the notifications
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
@@ -47,7 +45,6 @@ struct RootView: View {
             dialog
         }
         .onChange(of: app.user?.id) {
-            // The lists of the account are gone with it
             if app.user == nil, navigation.sidebar?.needsAccount == true {
                 navigation.select(.home, app: app)
             }
@@ -84,7 +81,6 @@ struct RootView: View {
         case let .user(id):
             UserView(id: String(id), tab: .movies, own: false)
         case .login:
-            // The Mac signs in with a sheet
             HomeView()
         }
     }
@@ -102,7 +98,6 @@ struct RootView: View {
     }
 }
 
-/* ------------------------------------------------------- SIDEBAR --------------------------------------------------- */
 private struct Sidebar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation
@@ -152,8 +147,6 @@ private struct Sidebar: View {
     }
 }
 
-/* ------------------------------------------------------- ACCOUNT --------------------------------------------------- */
-/// The profiles menu of the navbar in the toolbar: switch account, guest, add an account, profile, mode, log out
 private struct AccountMenu: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigation.self) private var navigation

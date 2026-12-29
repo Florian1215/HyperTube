@@ -20,7 +20,6 @@ interface AuthContextType {
     setCallbackUrl: (callbackUrl?: string) => void;
 }
 
-/** How long (ms) before checking the session again when the API can't be reached. */
 const RESTORE_RETRY_DELAY = 5000;
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -50,15 +49,12 @@ export function AuthProvider({children}: {children: ReactNode}) {
             try {
                 data = await getUser(locale, 'me');
             } catch (error) {
-                // the API can't be reached: the session may still be valid, it's checked again later.
-                // Still loading: the pages that need an account would go back to the home page
                 if (!(error instanceof ApiError && error.status < 500 && error.status !== 429)) {
                     if (!cancelled)
                         timeout = setTimeout(restoreSession, RESTORE_RETRY_DELAY);
                     return;
                 }
             }
-            // in development, the effect runs twice: the first answer is ignored, the loading isn't over
             if (cancelled)
                 return;
             if (data)
@@ -74,8 +70,6 @@ export function AuthProvider({children}: {children: ReactNode}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // the medias hold the progress and the watchlist of the user: they are loaded again when the user changes.
-    // An effect: the queries of the new user are already known, and those of the previous one disabled.
     const loadedFor = useRef<number | "nobody" | undefined>(undefined);
     useEffect(() => {
         if (loading)

@@ -7,17 +7,14 @@ from config.settings import C411_BASE_URL, C411_API_KEY
 
 
 class C411Client:
-    # the maximum C411 accepts
     PAGE_SIZE = 100
     MAX_PAGES = 5
 
     @staticmethod
     def ping():
-        """A real search (The Matrix), limited to one result: a wrong API key fails too."""
         params = {'t': 'movie', 'apikey': C411_API_KEY, 'tmdbid': 603, 'limit': 1}
         response = requests.get(f'{C411_BASE_URL}/torznab', params=params, timeout=20)
         response.raise_for_status()
-        # C411 may answer 200 with an <error> instead of the results
         xmltodict.parse(response.text)['rss']['channel']
 
     @staticmethod
@@ -30,7 +27,6 @@ class C411Client:
         }
         if seasonNumber is not None:
             params['season'] = seasonNumber
-        # C411 gives 25 results by default, in no useful order: every page is needed to get the last episodes
         params['limit'] = C411Client.PAGE_SIZE
         res = []
         for page in range(C411Client.MAX_PAGES):

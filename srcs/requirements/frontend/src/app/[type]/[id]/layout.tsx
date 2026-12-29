@@ -4,7 +4,6 @@ import {getLocale, getTranslations} from "next-intl/server";
 import {iMediaDetails} from "@/types/media";
 import {fetchApi, linkPreview, previewVersion} from "@/utils/linkPreview";
 
-/** The preview of a link to a movie or a series: its title, its summary and its backdrop. */
 export async function generateMetadata({params}: {params: Promise<{type: string, id: string}>}): Promise<Metadata> {
     const {type, id} = await params;
     if ((type !== "movies" && type !== "series") || !/^\d+$/.test(id))

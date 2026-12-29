@@ -86,7 +86,6 @@ function NewComment({user, media}: {user: iUser, media: iMedia}) {
                 data.user = user;
                 const newComment = data as iCommentDetails;
                 addCommentCache(queryClient, newComment, media, newComment.user.id);
-                // the text is kept when it couldn't be sent
                 reset();
             }
         }).finally(() => setSending(false));

@@ -4,8 +4,6 @@ func activityKey(_ activity: Media) -> String {
     "\(activity.type)-\(activity.id)" + (activity.episode.map { "-\($0.id)" } ?? "")
 }
 
-/// Port of groupActivities (src/components/FriendsActivity.tsx): the episodes of a series
-/// watched by exactly the same friends end up in the same stack
 func groupActivities(_ activities: [Media]) -> [[Media]] {
     var episodeOrder: [String] = []
     var episodes: [String: [Media]] = [:]

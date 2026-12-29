@@ -3,7 +3,6 @@ import {iMedia} from "@/types/media";
 import MediaCard from "@/components/MediaCard";
 import {GAP} from "@/utils/spacing";
 
-/** The cards displayed with a limit: 2 in one column, 4 in two, 3 in three. In CSS, to have the right height from the first display. */
 const LIMIT_CLASSES = ["", "", "max-md:hidden", "max-md:hidden xl:hidden"];
 
 export default function MediasGrid({mediaSets, setLimit, className, inHistory=false, showEpisode=false, showProgress=true, getLabel} : {mediaSets?: iMedia[], setLimit?: boolean, className?: string, inHistory?: boolean, showEpisode?: boolean, showProgress?: boolean, getLabel?: (media: iMedia) => string | undefined}) {

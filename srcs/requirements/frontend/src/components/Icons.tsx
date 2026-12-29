@@ -122,17 +122,17 @@ export function HypertubResponsiveLogo({color="dblack", height=20}: {color?: str
                 onPointerEnter={(e) => e.pointerType === "mouse" && setSqueezed(true)}
                 onPointerLeave={() => setSqueezed(false)}
                 onPointerDown={() => setSqueezed(false)}>
-        {/*h*/} <path d="M590.15 30.5918C590.15 41.8558 595.142 48.1279 610.758 48.1279C611.645 48.1279 612.498 48.1057 613.317 48.0654V64.6094C612.48 64.6282 611.626 64.6396 610.758 64.6396C579.014 64.6396 567.75 52.0958 567.75 30.5918V0H590.15V30.5918Z" fill={fullColor}/>
-        {/*y*/} <path d="M22.5283 23.4238H63.7441V0H86.2725V64H63.7441V40.0645H22.5283V64H0V0H22.5283V23.4238Z" fill={fullColor}/>
-        {/*p*/} <path d="M143.669 25.0879L166.325 0H194.613L154.805 39.2959V64H132.277V39.2959L92.4688 0H120.757L143.669 25.0879Z" fill={fullColor}/>
-        {/*e*/} <path fillRule="evenodd" clipRule="evenodd" d="M253.483 0C273.451 7.96847e-05 285.099 6.0165 285.099 20.6084C285.098 35.2001 273.451 41.2158 252.971 41.2158H223.403V64H200.875V0H253.483ZM223.403 25.4717H252.587C258.987 25.4717 262.699 24.4481 262.699 20.6084C262.699 16.7684 258.987 15.8721 252.587 15.8721H223.403V25.4717Z" fill={fullColor}/>
-        {/*r*/} <path d="M374.25 15.8721H316.778V23.9355H371.946V39.8076H316.778V48.1279H374.25V64H294.25V0H374.25V15.8721Z" fill={fullColor}/>
-        {/*t*/} <path fillRule="evenodd" clipRule="evenodd" d="M440.483 0C460.451 5.76439e-05 472.098 4.35202 472.099 18.4316C472.099 28.6716 463.907 32.8956 454.179 34.5596C463.395 35.3276 467.747 38.2719 469.411 46.4639L471.331 55.9355C472.099 59.7752 472.483 61.5677 473.635 62.8477V64H451.363C449.571 61.8241 449.315 59.2642 448.547 56.3203L446.499 48.1279C445.219 42.6241 443.043 40.3204 434.979 40.3203H410.403V64H387.875V0H440.483ZM410.403 26.2402H438.819C445.987 26.2402 449.699 25.216 449.699 20.9922C449.699 16.6403 445.987 15.8721 438.819 15.8721H410.403V26.2402Z" fill={fullColor}/>
-        {/*u 1/2*/} <path d="M558.469 16.6396H530.181V64H507.909V16.6396H479.621V0H558.469V16.6396Z" fill={fullColor}/>
+        <path d="M590.15 30.5918C590.15 41.8558 595.142 48.1279 610.758 48.1279C611.645 48.1279 612.498 48.1057 613.317 48.0654V64.6094C612.48 64.6282 611.626 64.6396 610.758 64.6396C579.014 64.6396 567.75 52.0958 567.75 30.5918V0H590.15V30.5918Z" fill={fullColor}/>
+        <path d="M22.5283 23.4238H63.7441V0H86.2725V64H63.7441V40.0645H22.5283V64H0V0H22.5283V23.4238Z" fill={fullColor}/>
+        <path d="M143.669 25.0879L166.325 0H194.613L154.805 39.2959V64H132.277V39.2959L92.4688 0H120.757L143.669 25.0879Z" fill={fullColor}/>
+        <path fillRule="evenodd" clipRule="evenodd" d="M253.483 0C273.451 7.96847e-05 285.099 6.0165 285.099 20.6084C285.098 35.2001 273.451 41.2158 252.971 41.2158H223.403V64H200.875V0H253.483ZM223.403 25.4717H252.587C258.987 25.4717 262.699 24.4481 262.699 20.6084C262.699 16.7684 258.987 15.8721 252.587 15.8721H223.403V25.4717Z" fill={fullColor}/>
+        <path d="M374.25 15.8721H316.778V23.9355H371.946V39.8076H316.778V48.1279H374.25V64H294.25V0H374.25V15.8721Z" fill={fullColor}/>
+        <path fillRule="evenodd" clipRule="evenodd" d="M440.483 0C460.451 5.76439e-05 472.098 4.35202 472.099 18.4316C472.099 28.6716 463.907 32.8956 454.179 34.5596C463.395 35.3276 467.747 38.2719 469.411 46.4639L471.331 55.9355C472.099 59.7752 472.483 61.5677 473.635 62.8477V64H451.363C449.571 61.8241 449.315 59.2642 448.547 56.3203L446.499 48.1279C445.219 42.6241 443.043 40.3204 434.979 40.3203H410.403V64H387.875V0H440.483ZM410.403 26.2402H438.819C445.987 26.2402 449.699 25.216 449.699 20.9922C449.699 16.6403 445.987 15.8721 438.819 15.8721H410.403V26.2402Z" fill={fullColor}/>
+        <path d="M558.469 16.6396H530.181V64H507.909V16.6396H479.621V0H558.469V16.6396Z" fill={fullColor}/>
         <g style={{transform: `translateX(${-squeeze}px)`, transition: squeezeTransition}}>
-            {/*u 2/2*/} <path d={`M${handleResize(917.01)} 30.5918C${handleResize(917.01)} 52.0958 ${handleResize(905.874)} 64.6396 ${handleResize(874.258)} 64.6396C${handleResize(873.602)} 64.6396 ${handleResize(872.956)} 64.6318 ${handleResize(872.317)} 64.6211V48.0928C872.945 48.1155 ${handleResize(873.592)} 48.1279 ${handleResize(874.258)} 48.1279C${handleResize(889.874)} 48.1279 ${handleResize(894.866)} 41.8558 ${handleResize(894.866)} 30.5918V0H${handleResize(917.01)}V30.5918Z`} fill={fullColor}/>
-            {/*b*/} <path fillRule="evenodd" clipRule="evenodd" d={`M${handleResize(982.98)} 0C${handleResize(1001.54)} 6.95936e-05 ${handleResize(1013.96)} 4.09606 ${handleResize(1013.96)} 16.3838C${handleResize(1013.96)} 23.4238 ${handleResize(1008.71)} 27.2637 ${handleResize(1000.26)} 29.0557C${handleResize(1010.24)} 30.7196 ${handleResize(1016.64)} 34.9439 ${handleResize(1016.64)} 44.9277C${handleResize(1016.64)} 58.6237 ${handleResize(1003.33)} 64 ${handleResize(984.516)} 64H${handleResize(930.5)}V0H${handleResize(982.98)}ZM${handleResize(952.9)} 48.1279H${handleResize(984.26)}C${handleResize(990.532)} 48.1279 ${handleResize(994.244)} 47.3595 ${handleResize(994.244)} 43.5195C${handleResize(994.244)} 39.5519 ${handleResize(990.532)} 38.7842 ${handleResize(984.26)} 38.7842H${handleResize(952.9)}V48.1279ZM${handleResize(952.9)} 24.5762H${handleResize(983.492)}C${handleResize(989.38)} 24.5762 ${handleResize(993.22)} 23.9357 ${handleResize(993.22)} 20.0957C${handleResize(993.22)} 16.512 ${handleResize(989.38)} 15.8721 ${handleResize(983.492)} 15.8721H${handleResize(952.9)}V24.5762Z`} fill={fullColor}/>
-            {/*e*/} <path d={`M${handleResize(1109.12)} 15.8721H${handleResize(1051.65)}V23.9355H${handleResize(1106.82)}V39.8076H${handleResize(1051.65)}V48.1279H${handleResize(1109.12)}V64H${handleResize(1029.12)}V0H${handleResize(1109.12)}V15.8721Z`} fill={fullColor}/>
+            <path d={`M${handleResize(917.01)} 30.5918C${handleResize(917.01)} 52.0958 ${handleResize(905.874)} 64.6396 ${handleResize(874.258)} 64.6396C${handleResize(873.602)} 64.6396 ${handleResize(872.956)} 64.6318 ${handleResize(872.317)} 64.6211V48.0928C872.945 48.1155 ${handleResize(873.592)} 48.1279 ${handleResize(874.258)} 48.1279C${handleResize(889.874)} 48.1279 ${handleResize(894.866)} 41.8558 ${handleResize(894.866)} 30.5918V0H${handleResize(917.01)}V30.5918Z`} fill={fullColor}/>
+            <path fillRule="evenodd" clipRule="evenodd" d={`M${handleResize(982.98)} 0C${handleResize(1001.54)} 6.95936e-05 ${handleResize(1013.96)} 4.09606 ${handleResize(1013.96)} 16.3838C${handleResize(1013.96)} 23.4238 ${handleResize(1008.71)} 27.2637 ${handleResize(1000.26)} 29.0557C${handleResize(1010.24)} 30.7196 ${handleResize(1016.64)} 34.9439 ${handleResize(1016.64)} 44.9277C${handleResize(1016.64)} 58.6237 ${handleResize(1003.33)} 64 ${handleResize(984.516)} 64H${handleResize(930.5)}V0H${handleResize(982.98)}ZM${handleResize(952.9)} 48.1279H${handleResize(984.26)}C${handleResize(990.532)} 48.1279 ${handleResize(994.244)} 47.3595 ${handleResize(994.244)} 43.5195C${handleResize(994.244)} 39.5519 ${handleResize(990.532)} 38.7842 ${handleResize(984.26)} 38.7842H${handleResize(952.9)}V48.1279ZM${handleResize(952.9)} 24.5762H${handleResize(983.492)}C${handleResize(989.38)} 24.5762 ${handleResize(993.22)} 23.9357 ${handleResize(993.22)} 20.0957C${handleResize(993.22)} 16.512 ${handleResize(989.38)} 15.8721 ${handleResize(983.492)} 15.8721H${handleResize(952.9)}V24.5762Z`} fill={fullColor}/>
+            <path d={`M${handleResize(1109.12)} 15.8721H${handleResize(1051.65)}V23.9355H${handleResize(1106.82)}V39.8076H${handleResize(1051.65)}V48.1279H${handleResize(1109.12)}V64H${handleResize(1029.12)}V0H${handleResize(1109.12)}V15.8721Z`} fill={fullColor}/>
         </g>
         <rect x="608.317" y="48" width={recWidth} height="16.5" fill={fullColor}
               style={{transform: `scaleX(${recWidth ? (recWidth - squeeze) / recWidth : 1})`, transformBox: "fill-box", transformOrigin: "left", transition: squeezeTransition}}/>
@@ -214,7 +214,6 @@ export function EditIcon({color="dblack", size=20}) {
     </svg>);
 }
 
-/** emptyColor: the icon is filled with this color, transparent, instead of having an outline when it's not filled. */
 type tFillIcon = {color?: string, size?: number, filled?: boolean, emptyColor?: string};
 
 export function BookmarkIcon(props: tFillIcon) {
@@ -227,7 +226,6 @@ export function HeartIcon(props: tFillIcon) {
 
 function FillIcon({path, color="dblack", size=20, filled=false, emptyColor}: tFillIcon & {path: string}) {
     const fullColor = `var(--color-${color})`;
-    // it only bounces when it gets filled, not when it's displayed already filled
     const [wasFilled, setWasFilled] = useState(filled);
     const [bounces, setBounces] = useState(false);
 
@@ -236,13 +234,11 @@ function FillIcon({path, color="dblack", size=20, filled=false, emptyColor}: tFi
         setBounces(filled);
     }
 
-    // it turns to its color at once, growing from small to its size
     if (emptyColor)
         return (<svg width={size} height={size} className={bounces ? "animate-heart-in" : ""} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
             <path fill="currentColor" stroke="currentColor" strokeWidth={2} d={path} style={{color: filled ? fullColor : `var(--color-${emptyColor})`}} opacity={filled ? 1 : 0.4}/>
         </svg>);
     return (<svg width={size} height={size} className={bounces ? "animate-bookmark-pop" : ""} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-        {/* filled from the bottom to the top */}
         <path fill={fullColor} d={path} className={`transition-[clip-path] ease-out motion-reduce:transition-none ${filled ? "duration-250" : "duration-300"}`} style={{clipPath: filled ? "inset(0)" : "inset(100% 0 0 0)"}}/>
         <path fill="none" stroke={fullColor} strokeWidth={2} d={path}/>
     </svg>);
@@ -340,13 +336,11 @@ export function BlockIcon({color="dblack", size=20}) {
 export function CommentIcon({color="dblack", size=20}: {color?: string, size?: number}) {
     const fullColor = `var(--color-${color})`;
 
-    // overflow-visible: its height isn't a whole number of pixels, the line at the bottom was cut
     return (<svg className="overflow-visible" width={size} height={size * 794 / 870} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 794">
         <path fillRule="evenodd" fill={fullColor} d="M869.012,544.996 L2.764,544.996 C2.212,544.996 1.764,544.548 1.764,543.996 L1.764,455.788 C1.764,455.236 2.212,454.788 2.764,454.788 L869.012,454.788 C869.564,454.788 870.012,455.236 870.012,455.788 L870.012,543.996 C870.012,544.548 869.564,544.996 869.012,544.996 ZM869.012,319.477 L2.764,319.477 C2.212,319.477 1.764,319.029 1.764,318.477 L1.764,230.269 C1.764,229.717 2.212,229.269 2.764,229.269 L869.012,229.269 C869.564,229.269 870.012,229.717 870.012,230.269 L870.012,318.477 C870.012,319.029 869.564,319.477 869.012,319.477 ZM869.012,90.200 L2.764,90.200 C2.212,90.200 1.764,89.752 1.764,89.200 L1.764,0.992 C1.764,0.440 2.212,-0.008 2.764,-0.008 L869.012,-0.008 C869.564,-0.008 870.012,0.440 870.012,0.992 L870.012,89.200 C870.012,89.752 869.564,90.200 869.012,90.200 ZM634.233,703.859 L634.233,792.066 C634.233,792.619 633.785,793.066 633.233,793.066 L1.748,793.066 C1.196,793.066 0.748,792.619 0.748,792.066 L0.748,703.859 C0.748,703.307 1.196,702.859 1.748,702.859 L633.233,702.859 C633.785,702.859 634.233,703.307 634.233,703.859 Z"/>
     </svg>);
 }
 
-/** A list with a selected line: the choice between the torrents */
 export function TorrentListIcon({color="current", size=20, className=""}) {
     const fullColor = `var(--color-${color})`;
 
@@ -375,7 +369,6 @@ export function WarningIcon({color="yellow", size=20}) {
     </svg>);
 }
 
-/** The three dots of Letterboxd, in the colors of the brand */
 export function LetterboxdIcon({size=16, className=""}) {
     return (<svg className={className} width={size * 380 / 140} height={size} viewBox="0 0 380 140" aria-hidden={true} xmlns="http://www.w3.org/2000/svg">
         <circle cx="70" cy="70" r="70" fill="#FF8000"/>

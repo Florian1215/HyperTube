@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// HyperTube for the Mac: one main window like the TV app of Apple (a sidebar, the pages in a stack, the player over the
-/// window), the settings window of every Mac app and the menus of the menu bar with their keyboard shortcuts
 @main
 struct HyperTubeMacApp: App {
     @State private var app = AppModel()

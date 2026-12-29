@@ -11,7 +11,6 @@ from users.library import watched_by
 from users.serializers import UserSerializer
 from users.visibility import history_visible
 
-# how long the button to log a finished movie on Letterboxd stays on its page
 LETTERBOXD_LOG_DELAY = timedelta(days=7)
 
 
@@ -26,7 +25,6 @@ def count_watched_episodes(user, **filters):
 
 
 def count_watched_serie_episodes(serie, user):
-    """Without the specials, that number_of_episodes doesn't count either."""
     return count_watched_episodes(user, media=serie, episode__season__season_number__gte=1)
 
 
@@ -58,7 +56,6 @@ def get_watched_by(viewer, media):
 
 
 def read_opinions(media, users):
-    """A function: whether the user of this id commented and liked the media (the whole series for an episode), whenever it was, and their stars."""
     filters = {'media': media, 'user__in': users}
     commented = set(Comment.objects.filter(**filters).values_list('user_id', flat=True))
     liked = set(UserLike.objects.filter(**filters, **LETTERBOXD_OPINIONS).values_list('user_id', flat=True))
@@ -99,7 +96,6 @@ def get_serie_progress(serie, user):
 
 
 def is_to_log_on_letterboxd(user, media):
-    """The movie was finished these last days, and its view is not on Letterboxd yet."""
     if not user.is_authenticated or media.type != 'movies' or not LetterboxdAccount.objects.filter(user=user).exists():
         return False
     last = UserHistory.objects.filter(user=user, media=media, complete=True, watched_at__isnull=False).order_by('-watched_at').first()
@@ -113,7 +109,6 @@ def remove_watched_from_watchlist(user, media):
 
 
 def get_watch_states(user):
-    """{tmdb_id: 'watching' or 'paused'} of the series the user follows. One entirely watched that won't have other episodes has none."""
     started = Media.objects.filter(type='series', history__user=user).annotate(watched=watched_by(user)).exclude(watched=True, in_production=False)
     states = dict.fromkeys(started.values_list('tmdb_id', flat=True), 'watching')
     states.update(dict.fromkeys(PausedSerie.objects.filter(user=user).values_list('media__tmdb_id', flat=True), 'paused'))
@@ -171,7 +166,6 @@ class MediaProgressMixin(serializers.Serializer):
 class MediaWatchlistMixin(serializers.Serializer):
     in_watchlist = serializers.SerializerMethodField()
     liked = serializers.SerializerMethodField()
-    # 'watching' or 'paused', null for a movie or a series that the user doesn't follow
     watch_state = serializers.SerializerMethodField()
 
     def get_watch_state(self, obj):
@@ -186,7 +180,6 @@ class MediaWatchlistMixin(serializers.Serializer):
         return self.context['watch_states'].get(media['id'] if type(media) is dict else media.tmdb_id)
 
     def is_in_list(self, obj, name, model, **filters):
-        """name: the key of the context where the medias of the user are kept, for the other ones to serialize."""
         request = self.context.get('request')
         if request is None or not request.user.is_authenticated:
             return False

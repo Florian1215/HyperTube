@@ -100,13 +100,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-// Left/right on the video seeks a little, on the progress bar and with the fast forward/rewind keys a lot
 private const val SEEK_STEP_MS = 15_000L
 private const val BAR_SEEK_STEP_MS = 60_000L
 private const val MIN_5 = 5 * 60
-// The seconds of video ready after the position to resume before going there is offered
 private const val RESUME_MARGIN = 5
-// How long the controls stay shown with the button to resume once it's ready
 private const val RESUME_ANNOUNCE_MS = 15_000L
 private const val SUBTITLE_PREFIX = "hypertube-sub-"
 private const val PREFS = "player"
@@ -117,7 +114,6 @@ private data class TrackOption(val group: Tracks.Group, val index: Int, val labe
 
 private enum class PlayerMenu { Audio, Subtitles }
 
-// Port of the website VideoPlayer, driven by the remote: OK plays/pauses, left/right seeks 15 seconds, 1 minute on the progress bar
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayer(
@@ -131,7 +127,6 @@ fun VideoPlayer(
     preferredAudio: String?,
     trackProgress: Boolean,
     hasNext: Boolean,
-    // Returns whether this save finished the video
     onProgress: suspend (progress: Double, pourcent: Double, minutes: List<Int>, duration: Double) -> Boolean,
     onNextShown: () -> Unit,
     onNext: () -> Unit,
@@ -141,7 +136,6 @@ fun VideoPlayer(
 ) {
     val context = LocalContext.current
     val repository = LocalAppContainer.current.repository
-    // Tunneled playback: the device keeps the audio and the video in sync, the clock of the player drifts with some audio outputs (HDMI ARC)
     val player = remember {
         val trackSelector = DefaultTrackSelector(context).apply { setParameters(buildUponParameters().setTunnelingEnabled(true)) }
         ExoPlayer.Builder(context).setTrackSelector(trackSelector).build()
@@ -160,9 +154,7 @@ fun VideoPlayer(
     var controlsVisible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<PlayerMenu?>(null) }
-    // Where the user stopped, while it's not transcoded yet: the video starts from its beginning meanwhile
     var resumeTarget by remember { mutableStateOf<Double?>(null) }
-    // Total of the seeks in the same direction while the indicator is shown (+15s, +30s...)
     var seekFeedback by remember { mutableStateOf<Long?>(null) }
 
     val rootFocus = remember { FocusRequester() }
@@ -170,7 +162,6 @@ fun VideoPlayer(
     val onEndedState by rememberUpdatedState(onEnded)
     val onErrorState by rememberUpdatedState(onError)
 
-    /* ------------------------------------------------ INIT -------------------------------------------------- */
     LaunchedEffect(url) {
         val tracks = withTimeoutOrNull(4000) { repository.streamTracks(streamDir) }
         streamTracks = tracks
@@ -182,7 +173,6 @@ fun VideoPlayer(
                 .setId(SUBTITLE_PREFIX + index)
                 .build()
         }
-        // The stream is a growing HLS playlist while transcoding, it must not be played faster to catch up
         val item = MediaItem.Builder()
             .setUri(url)
             .setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -197,7 +187,6 @@ fun VideoPlayer(
         player.setMediaItem(item, 0)
         player.prepare()
         if (startAt > 0) {
-            // The length is known once the playlist is loaded: the position may not be transcoded yet
             while (player.duration == C.TIME_UNSET)
                 delay(50)
             if (startAt * 1000 < player.duration)
@@ -236,7 +225,6 @@ fun VideoPlayer(
         }
     }
 
-    // Restores the subtitle language chosen last time, like the website
     LaunchedEffect(subtitleOptions) {
         if (subtitleRestored || subtitleOptions.isEmpty())
             return@LaunchedEffect
@@ -248,7 +236,6 @@ fun VideoPlayer(
         (sameLanguage.firstOrNull { !it.forced } ?: sameLanguage.firstOrNull())?.let { select(player, it) }
     }
 
-    /* ---------------------------------------------- PROGRESS ------------------------------------------------ */
     var finished by remember { mutableStateOf(false) }
     val watchedMinutes = remember { WatchedMinutes() }
     var lastSent by remember { mutableDoubleStateOf(0.0) }
@@ -262,7 +249,6 @@ fun VideoPlayer(
                 fullDuration = player.duration / 1000.0
 
             watchedMinutes.track(position)
-            // Reached with the button or by itself, or the whole video is shorter (another version of it)
             resumeTarget?.let { target ->
                 if (position >= target || (!player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET && available < target + RESUME_MARGIN))
                     resumeTarget = null
@@ -271,10 +257,8 @@ fun VideoPlayer(
             val seconds = floor(position)
             if (trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15) {
                 val minutes = watchedMinutes.minutes
-                // A few seconds after a move in the video are not a playback
                 if (minutes.isNotEmpty()) {
                     lastSent = seconds
-                    // The position to resume isn't lost while the video plays before it
                     val saved = max(seconds, floor(resumeTarget ?: 0.0))
                     val pourcent = min(100.0, ceil(max(position, saved) / fullDuration * 100))
                     val duration = fullDuration
@@ -293,7 +277,6 @@ fun VideoPlayer(
 
     val resumePoint = resumeTarget?.takeIf { available >= it + RESUME_MARGIN && !showNext }
 
-    /* ---------------------------------------------- CONTROLS ------------------------------------------------ */
     var resumeAnnounced by remember { mutableStateOf(false) }
     LaunchedEffect(resumePoint != null) {
         resumeAnnounced = resumePoint != null
@@ -342,7 +325,6 @@ fun VideoPlayer(
         runCatching { if (controlsVisible) playFocus.requestFocus() else rootFocus.requestFocus() }
     }
 
-    // Back from the controls goes back to the video (handled with the keys below), back again closes the player
     BackHandler { onClose() }
 
     Box(
@@ -350,7 +332,6 @@ fun VideoPlayer(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
-                // Before Compose uses the back key to clear the focus of the controls, so one press goes back to the video
                 if (event.key == Key.Back && controlsVisible) {
                     if (event.type == KeyEventType.KeyUp) {
                         controlsVisible = false
@@ -380,7 +361,6 @@ fun VideoPlayer(
                     return@onPreviewKeyEvent false
                 }
                 when (event.key) {
-                    // OK only shows the controls, the play/pause button in the middle then has the focus
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> controlsVisible = true
                     Key.DirectionLeft -> seekBy(-SEEK_STEP_MS)
                     Key.DirectionRight -> seekBy(SEEK_STEP_MS)
@@ -417,7 +397,6 @@ fun VideoPlayer(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
         if (buffering)
             Spinner(Modifier.align(Alignment.Center), size = 56.dp)
-        // Vertically centered, on the left for a backward seek and on the right for a forward one
         seekFeedback?.let { total ->
             val forward = total > 0
             Text(
@@ -432,8 +411,6 @@ fun VideoPlayer(
 
         AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.9f))))) {
-                // The title is only shown with the controls, the video stays full screen.
-                // Reached going up from the progress bar, OK goes back to the page of the media: an arrow shows it while focused
                 var titleFocused by remember { mutableStateOf(false) }
                 FocusSurface(
                     onClick = onClose,
@@ -443,7 +420,6 @@ fun VideoPlayer(
                 ) {
                     Row(Modifier.padding(12.dp)) {
                         AnimatedVisibility(visible = titleFocused, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
-                            // Centered on the first line of the title so the arrow extends it
                             Box(Modifier.height(with(LocalDensity.current) { HtText.Title.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
                                 HtIcon(Icons.AutoMirrored.Filled.ArrowBack, size = 28.dp, modifier = Modifier.padding(end = 12.dp))
                             }
@@ -458,7 +434,6 @@ fun VideoPlayer(
                         }
                     }
                 }
-                // Play/pause in the middle of the screen (filled with the accent when focused), hidden behind the spinner while buffering
                 FocusSurface(
                     onClick = ::togglePlay,
                     shape = CircleShape,
@@ -533,7 +508,6 @@ private fun SeekBar(position: Double, available: Double, total: Double, onSeek: 
     val fraction = if (total > 0) (position / total).toFloat().coerceIn(0f, 1f) else 0f
     val availableFraction = if (total > 0) (available / total).toFloat().coerceIn(0f, 1f) else 0f
 
-    // The height is fixed, only the line grows: the time and the buttons under it do not move
     val line by animateDpAsState(if (focused) 10.dp else 5.dp, label = "line")
 
     Box(
@@ -556,11 +530,9 @@ private fun SeekBar(position: Double, available: Double, total: Double, onSeek: 
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.fillMaxWidth().height(line).clip(CircleShape).background(HtColors.White.copy(alpha = 0.25f))) {
-            // Downloaded part, then watched part
             Box(Modifier.fillMaxHeight().fillMaxWidth(availableFraction).background(HtColors.White.copy(alpha = 0.35f)))
             Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
         }
-        // Handle at the current position, only while the bar has the focus
         if (focused)
             Box(Modifier.fillMaxWidth(), contentAlignment = BiasAlignment(fraction * 2 - 1, 0f)) {
                 Box(Modifier.size(22.dp).background(HtColors.White, CircleShape).border(5.dp, accent, CircleShape))
@@ -568,7 +540,6 @@ private fun SeekBar(position: Double, available: Double, total: Double, onSeek: 
     }
 }
 
-// 30s, 1min, 1min 30s...
 private fun seekLabel(totalMs: Long): String {
     val seconds = abs(totalMs) / 1000
     if (seconds < 60)
@@ -586,7 +557,6 @@ private fun select(player: Player, option: TrackOption) {
         .build()
 }
 
-// getTrackLabel of the website: language name, then the details that are not already in it
 private fun trackLabel(context: Context, language: String?, details: List<String>, index: Int): String {
     val name = displayLanguage(language?.takeIf { it.isNotBlank() && it != "und" })
         ?: context.getString(R.string.player_track, index + 1)

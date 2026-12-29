@@ -29,7 +29,6 @@ class PauseTests(TestCase):
             UserHistory.objects.create(user=user, media=self.media, episode=self.episodes[0], complete=True, pourcent=100)
 
     def lists(self, user=None):
-        """The episodes of "Continue watching" and of "Coming soon"."""
         user = user or self.user
         self.client.force_authenticate(user)
         res = [[media['episode']['episode_number'] for media in self.client.get(f'/api/v1/users/{user.id}/{name}/').data['results']]
@@ -88,7 +87,6 @@ class PauseTests(TestCase):
         self.assertEqual(self.client.get(f'/api/v1/users/{self.user.id}/library/history/').data['results'][0]['watch_state'], 'paused')
 
     def test_nothing_to_pause(self):
-        """Entirely watched: only while other episodes can come."""
         for episode in self.episodes[1:]:
             UserHistory.objects.create(user=self.user, media=self.media, episode=episode, complete=True)
         self.assertEqual(self.state(), 'watching')

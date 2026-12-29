@@ -21,11 +21,9 @@ from medias.services.tmdb import TMDBService
 
 logger = logging.getLogger(__name__)
 
-# a released movie with more votes is always listed: with fewer, it needs its images and the length of a feature film
 FEW_VOTES = 10
 MIN_RUNTIME = 60
 RUNTIME_LIFETIME = timedelta(days=30)
-# TMDB doesn't know the runtime yet: it may be added soon
 UNKNOWN_RUNTIME_LIFETIME = timedelta(days=1)
 
 
@@ -197,7 +195,6 @@ def set_custom_backdrops(medias_data, type):
 
 
 def fetch_runtime(movie_id):
-    """The runtime of a movie in minutes, 0 when TMDB doesn't know it, None when TMDB didn't answer."""
     try:
         return TMDBService(None).get_media('movies', movie_id, False).get('runtime') or 0
     except (requests.RequestException, ValueError) as exc:
@@ -206,7 +203,6 @@ def fetch_runtime(movie_id):
 
 
 def get_runtimes(movie_ids):
-    """The TMDB lists don't give the runtimes: they are read from the saved movies, then the cache, then TMDB."""
     runtimes = dict(Media.objects.filter(type='movies', tmdb_id__in=movie_ids, runtime__gt=0).values_list('tmdb_id', 'runtime'))
     keys = {f'runtime:{movie_id}': movie_id for movie_id in movie_ids if movie_id not in runtimes}
     if not keys:
@@ -231,7 +227,6 @@ def get_runtimes(movie_ids):
 
 
 def filter_obscure_movies(medias_data):
-    """Without the shorts, clips and empty entries of TMDB: the small feature films are kept, even with few votes."""
     def has_few_votes(movie):
         return movie['vote_count'] <= FEW_VOTES and is_released(movie.get('release_date'))
 
@@ -242,7 +237,6 @@ def filter_obscure_movies(medias_data):
 
     def is_feature_film(movie):
         runtime = runtimes.get(movie['id'])
-        # TMDB didn't answer: better one short too many than a missing movie
         return has_images(movie) and (runtime is None or runtime >= MIN_RUNTIME)
 
     return [movie for movie in medias_data if not has_few_votes(movie) or is_feature_film(movie)]

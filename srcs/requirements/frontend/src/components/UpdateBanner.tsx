@@ -9,7 +9,6 @@ import {tUserColor} from "@/types/user";
 import {CrossIcon} from "@/components/Icons";
 
 const DISMISSED_KEY = "dismissed-update";
-// each half has to be wider than the screen, or a gap shows before the loop restarts
 const MARQUEE_REPEAT = 20;
 
 const COLORS: Record<tUserColor, string> = {
@@ -29,7 +28,6 @@ function readDismissed() {
     }
 }
 
-/** Announces the update published in the last 7 days, until the visitor reads or closes it. */
 export default function UpdateBanner() {
     const t = useTranslations("updates");
     const {user} = useAuth();
@@ -46,12 +44,10 @@ export default function UpdateBanner() {
         try {
             localStorage.setItem(DISMISSED_KEY, update.version);
         } catch {
-            // private browsing: the banner simply comes back on the next visit
         }
     };
 
     const label = t("banner", {version: update.version});
-    // two identical halves sliding by their own width: the loop never shows a gap
     const half = (hidden: boolean) => (<span aria-hidden={hidden || undefined}
                                              className="flex shrink-0 animate-marquee motion-reduce:animate-none [animation-duration:60s]">
         {Array.from({length: MARQUEE_REPEAT}, (_, i) => <span key={i} className="shrink-0">{label}<span className="px-3">·</span></span>)}

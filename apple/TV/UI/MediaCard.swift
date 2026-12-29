@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// MediaCard of the website: backdrop (or episode poster) framed like glass, title on a frosted plate, progress and watched
-/// state. A long press on the remote opens the right click menu of the website
 struct MediaCard: View {
     let media: Media
     var showEpisode = false
     var showProgress = true
     var label: String? = nil
-    /// Title and episode only while the card has the focus (stacks of the friends activity)
     var textOnFocus = false
-    /// Watched date (and rewatch icon) in the top right corner while focused, like the history of the website
     var inHistory = false
     let action: () -> Void
 
@@ -88,7 +84,6 @@ private struct CardContent: View {
     }
 }
 
-/// Last card of a row of the home page: opens the whole list
 struct SeeAllCard: View {
     let action: () -> Void
 
@@ -107,10 +102,7 @@ struct SeeAllCard: View {
     }
 }
 
-/* -------------------------------------------------------- MENU ----------------------------------------------------- */
 extension View {
-    /// Port of MediaRightClick: watchlist, watched state, featuring and progress, with a long press on the remote.
-    /// Only for an account, the guest has no list
     func mediaMenu(_ target: MenuTarget) -> some View {
         modifier(MediaMenuModifier(target: target))
     }
@@ -146,8 +138,6 @@ private struct MediaMenuModifier: ViewModifier {
     }
 }
 
-/* ------------------------------------------------------- FEATURE --------------------------------------------------- */
-/// SetFeatureModal: feature the media on the home page with one of its backdrops
 struct FeatureDialog: View {
     let media: Media
     var details: MediaDetails?

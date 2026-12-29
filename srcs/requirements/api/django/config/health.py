@@ -1,4 +1,3 @@
-"""Health checks, called every hour by the monitoring container (test-hypertube), which sends the alerts itself."""
 import logging
 
 import redis
@@ -34,7 +33,6 @@ def check_transcode():
 
 
 def get_error(name, check):
-    """None when the check passes. Only the kind of error is returned: its details may hold an API key."""
     try:
         check()
     except requests.HTTPError as exc:
@@ -53,7 +51,6 @@ def get_error(name, check):
 
 
 class HealthApiView(APIView):
-    """The API answers, and reaches its database and Redis."""
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -64,8 +61,6 @@ class HealthApiView(APIView):
 
 
 class ServicesHealthApiView(APIView):
-    """The services the API depends on, and the free disk space. Always 200: each check has its own error.
-    Every call sends a request to C411 and to TMDB: only for who has the HEALTH_TOKEN."""
     permission_classes = [AllowAny]
     authentication_classes = []
 

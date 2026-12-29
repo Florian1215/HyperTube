@@ -63,11 +63,9 @@ fun HtDialog(onDismiss: () -> Unit, title: String?, maxWidth: Dp = 720.dp, conte
 
 data class MenuAction(val label: String, val icon: ImageVector? = null, val onClick: () -> Unit)
 
-// The right-click menu of the website, opened with a long press on the remote
 @Composable
 fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
-    // Opened by a long press on OK: the key is still held, its repeats and its release must not click the first action
     var okPressed by remember { mutableStateOf(false) }
 
     HtDialog(onDismiss = onDismiss, title = title, maxWidth = 480.dp) {

@@ -1,7 +1,6 @@
 import SwiftUI
 import AppKit
 
-/// The menus of the menu bar: every page of the sidebar has its shortcut, like the Mac apps of Apple
 struct AppCommands: Commands {
     let app: AppModel
     let navigation: Navigation
@@ -17,7 +16,6 @@ struct AppCommands: Commands {
 
         CommandGroup(after: .textEditing) {
             Button(L("mac_find")) {
-                // The search field is in the toolbar of the search pages and of the lists
                 switch navigation.sidebar {
                 case .search, .list: app.home()
                 default: navigation.select(.search(MOVIES), app: app)

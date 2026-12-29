@@ -1,4 +1,3 @@
-"""last_login is only set by the Django admin login: every way to sign in to the website sets it too."""
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework_simplejwt.settings import api_settings
@@ -15,8 +14,6 @@ def set_last_login(user_id):
 class LastLoginTokenRefreshView(TokenRefreshView):
     serializer_class = SessionRefreshSerializer
 
-    """A session stays open 30 days with its refresh token: each refresh counts as a login,
-    otherwise a user who never signs out would stay 'never logged in'."""
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
         if response.status_code == 200 and 'access' in response.data:
