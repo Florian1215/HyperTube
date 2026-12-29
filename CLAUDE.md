@@ -5,10 +5,13 @@ One API, one website and native TV and desktop apps. The production is used by r
 
 ## Hard rules
 
-- **No comments in the code.** Do not write any: no `#`, `//`, `/* */`, JSX comments or docstrings, in any language.
-  Use clear names and small functions instead. Explain the reasoning in your reply, not in the file.
-  Only functional directives (`eslint-disable`, `noqa`, `@Suppress`, shebang) are allowed, when unavoidable. The existing
-  code is heavily commented: do not imitate it, and leave existing comments alone unless you rewrite the code they describe.
+- **Never add a comment to the code.** No `#`, `//`, `/* */`, JSX comments or docstrings, in any language.
+  - This holds even where comments still exist: they are being removed, so never imitate them, and never add a new one.
+  - Use clear names and small functions instead. Explain the reasoning in your reply, not in the file.
+  - Before finishing, check your diff: no added line may contain a comment.
+  - Only exceptions: functional directives (`eslint-disable`, `noinspection`, `noqa`, `@Suppress`, shebang) when unavoidable, and the comments already in the `Makefile`,
+    which can stay.
+  - Generated files (`next-env.d.ts`, `gradlew`, `project.pbxproj`) keep theirs.
 - **Commit format: `action(where): message`**, on a single line, nothing else.
   - No body, no footer, no `Co-Authored-By`, no mention of Claude or AI, in commits or pull requests.
     Older commits have them and no `(where)`: do not imitate them.
@@ -19,8 +22,8 @@ One API, one website and native TV and desktop apps. The production is used by r
   - One short message. If it needs several clauses, make several commits.
 - **Commit or push only when asked.**
 - **`MODE` defaults to `prod`** in this Makefile. Always pass `MODE=dev` when working locally.
-- **Never run `make fclean`, `make vre` or `make prune` without asking.** `fclean` and `vre` delete the database **and the
-  whole `medias/` folder**. Dev and prod share the same database volume (`api-db-volume`) on a same machine.
+- **Never run `make fclean`, `make vre` or `make prune` without asking.** `fclean` and `vre` delete the database, but
+  keep the videos in `medias/`. Dev and prod share the same database volume (`api-db-volume`) on a same machine.
 - Never print or commit `srcs/.env`, `keystore.properties` or a signing key.
 
 ## Parts
