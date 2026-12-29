@@ -32,6 +32,7 @@ export interface iAdminDownload {
     seen_at: string | null
     launch: "launched" | "waiting" | "left" | null
     left_after: number | null
+    is_watching: boolean
 }
 
 export interface iAdminView {
@@ -43,6 +44,7 @@ export interface iAdminView {
     episode_number: number | null
     watched_pourcent: number
     seen_at: string
+    is_watching: boolean
 }
 
 export interface iAdminSubtitle {

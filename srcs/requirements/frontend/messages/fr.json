@@ -522,6 +522,7 @@
     "sourceImport": "Import",
     "status": "Statut",
     "lastWatched": "Vu pour la dernière fois le {date}",
+    "watchingNow": "En train de regarder",
     "user": "Utilisateur",
     "joined": "Inscription",
     "watched": "Vus",

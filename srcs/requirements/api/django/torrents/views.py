@@ -21,6 +21,7 @@ from torrents.native_hls import MASTER_PLAYLIST, NATIVE_PLAYLIST, get_native_fil
 from torrents.pack_seasons import recall_season
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
+from torrents.viewing import mark_as_viewed
 
 SUBTITLE_FILE_RE = re.compile(r'(?:sub|added)_\w+\.vtt')
 
@@ -176,8 +177,10 @@ class TorrentHLSApiView(APIView):
         generated = get_generated_file(file_path.parent, file_path.name, raw='raw' in request.query_params)
         if generated is None and not file_path.is_file():
             raise Http404()
+        stream_id = file_path.parent.relative_to(settings.STREAM_DIR).as_posix()
+        if file_path.suffix.lower() == '.ts' and 'preview' not in request.query_params:
+            mark_as_viewed(stream_id)
         if file_path.suffix.lower() == '.m3u8':
-            stream_id = file_path.parent.relative_to(settings.STREAM_DIR).as_posix()
             now = timezone.now()
             DownloadMedia.objects.filter(id=stream_id).update(last_watched_at=now)
             if file_path.name in (MASTER_PLAYLIST, NATIVE_PLAYLIST) and 'preview' not in request.query_params:

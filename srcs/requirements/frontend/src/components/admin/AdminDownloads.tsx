@@ -77,6 +77,15 @@ export default function AdminDownloads() {
     </Pagination>);
 }
 
+function WatchingNow() {
+    const t = useTranslations("adminPanel");
+
+    return (<p className="flex items-center gap-1.5 text-xs font-semibold">
+        <span className="size-2 rounded-full bg-green motion-safe:animate-pulse"/>
+        {t("watchingNow")}
+    </p>);
+}
+
 function ViewRow({view}: {view: iAdminView}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
@@ -87,7 +96,10 @@ function ViewRow({view}: {view: iAdminView}) {
         <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={view.watched_pourcent}/></AdminCell>
         <AdminCell className="max-w-80"><MediaTitle title={media.title} episode={episodeCode(view.season_number, view.episode_number)} href={href}/></AdminCell>
         <AdminCell><UserCell user={view.user}/></AdminCell>
-        <AdminCell className="whitespace-nowrap">{formatMonthDate(view.seen_at, locale, true)}</AdminCell>
+        <AdminCell className="whitespace-nowrap">
+            <p>{formatMonthDate(view.seen_at, locale, true)}</p>
+            {view.is_watching && <WatchingNow/>}
+        </AdminCell>
         <AdminCell>—</AdminCell>
         <AdminCell className="max-w-64">
             <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap">{t("view")}</span>
@@ -132,7 +144,9 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         <AdminCell><UserCell user={download.requested_by}/></AdminCell>
         <AdminCell className="whitespace-nowrap">
             <p>{formatMonthDate(download.created_at, locale, true)}</p>
-            {seenAt && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(seenAt, locale, true)})}</p>}
+            {download.is_watching ?
+                <WatchingNow/> :
+                seenAt && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(seenAt, locale, true)})}</p>}
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">

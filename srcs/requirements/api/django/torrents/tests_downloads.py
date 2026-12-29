@@ -9,6 +9,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
+from redis.exceptions import RedisError
 from rest_framework.test import APIClient
 
 from config.exceptions import InsufficientStorage, external_service
@@ -207,6 +208,65 @@ class ViewsInDownloadsTests(TestCase):
         DownloadMedia.objects.create(id='t0/s2e3', torrent=self.torrents[0], requested_by=self.user, status='completed', size=1)
         DownloadMedia.objects.update(created_at=self.now - timedelta(hours=1))
         self.assertEqual([(row['kind'], row['season_number'], row['episode_number']) for row in self.get()['results']], [('view', 2, 3), ('download', 2, 3)])
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'viewing'}, 'local': LOCAL})
+class ViewingInProgressTests(TestCase):
+    def setUp(self):
+        caches['default'].clear()
+        self.torrent = create_torrents(1)[0]
+        self.user, self.other = User.objects.create_user('user'), User.objects.create_user('other')
+        self.admin = User.objects.create_superuser('admin', password='x')
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        (Path(directory.name) / 't0').mkdir()
+        for name in ('stream.m3u8', 'data_0.ts'):
+            (Path(directory.name) / 't0' / name).write_text('x')
+        patcher = patch('torrents.views.settings.STREAM_DIR', Path(directory.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        DownloadMedia.objects.create(id='t0', torrent=self.torrent, requested_by=self.user, status='completed', size=1)
+
+    def load(self, filename):
+        response = self.client.get(f'/api/v1/stream/t0/{filename}')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b''.join(response.streaming_content), b'x')
+
+    def save_progress(self, user, seconds_ago=0):
+        view, _ = UserHistory.objects.get_or_create(user=user, media=self.torrent.media, defaults={'progress': 400, 'pourcent': 6})
+        UserHistory.objects.filter(id=view.id).update(updated_at=timezone.now() - timedelta(seconds=seconds_ago))
+
+    def get_watching(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        rows = client.get('/api/v1/admin-panel/downloads/').data['results']
+        return {(row['requested_by'] if row['kind'] == 'download' else row['user'])['username']: row['is_watching'] for row in rows}
+
+    def test_video_being_loaded(self):
+        self.load('stream.m3u8')
+        self.load('data_0.ts?preview=1')
+        self.assertEqual(self.get_watching(), {'user': False})
+        self.load('data_0.ts')
+        self.assertEqual(self.get_watching(), {'user': True})
+
+    def test_progress_of_the_requester(self):
+        self.save_progress(self.user)
+        self.assertEqual(self.get_watching(), {'user': True})
+        self.save_progress(self.user, 120)
+        self.assertEqual(self.get_watching(), {'user': False})
+
+    def test_someone_else_is_watching(self):
+        self.load('data_0.ts')
+        self.save_progress(self.other)
+        self.assertEqual(self.get_watching(), {'user': False, 'other': True})
+        self.save_progress(self.user)
+        self.assertEqual(self.get_watching(), {'user': True, 'other': True})
+
+    def test_redis_down(self):
+        with patch('torrents.viewing.cache') as cache:
+            cache.set.side_effect = cache.get_many.side_effect = RedisError
+            self.load('data_0.ts')
+            self.assertEqual(self.get_watching(), {'user': False})
 
 
 @override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'launch'}, 'local': LOCAL})

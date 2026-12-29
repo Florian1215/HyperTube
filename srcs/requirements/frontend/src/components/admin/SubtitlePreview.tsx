@@ -9,7 +9,12 @@ import formatTime from "@/utils/formatTime";
 const RETRY_DELAY = 5000;
 const SUBTITLE_STEP = 0.5;
 
-/** A small player to synchronize the subtitles with its two arrows: nothing is saved in the history of the admin. */
+function withPreview(url: string) {
+    const previewUrl = new URL(url, window.location.href);
+    previewUrl.searchParams.set("preview", "1");
+    return previewUrl.href;
+}
+
 export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}: {src: string, subs: iSub[], offset: number, moveSubtitleAction?: (delay: number) => void}) {
     const t = useTranslations("adminPanel");
     const containerRef = useRef<HTMLDivElement>(null);
@@ -31,7 +36,7 @@ export default function SubtitlePreview({src, subs, offset, moveSubtitleAction}:
                 video.load();
             };
         }
-        const hls = new Hls({startPosition: 0});
+        const hls = new Hls({startPosition: 0, xhrSetup: (xhr, url) => xhr.open("GET", withPreview(url), true)});
         let retry: ReturnType<typeof setTimeout> | undefined;
         hls.on(Hls.Events.ERROR, (_, data) => {
             if (!data.fatal)

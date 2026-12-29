@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 from django.utils.translation import get_language_from_request
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -22,6 +23,7 @@ from medias.services.tmdb import TMDBService
 from torrents.imports import import_torrent
 from torrents.models import STREAM_EPISODE_RE, DownloadMedia, FileDeletionError, StreamSubtitle, TorrentRequest
 from torrents.subtitles import convert_to_vtt, get_subtitles
+from torrents.viewing import VIEWING_TIMEOUT, get_viewed_streams
 from users.models import User, UserFollow, UserHistory, UserWatchlist
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
@@ -69,6 +71,21 @@ def get_requester_views(downloads):
     return requester_views
 
 
+def is_view_in_progress(view):
+    return view.updated_at >= timezone.now() - VIEWING_TIMEOUT
+
+
+def get_downloads_being_watched(downloads):
+    downloads = list(downloads)
+    viewers = {}
+    recent_views = get_played_views().filter(media__in={d.torrent.media_id for d in downloads}, updated_at__gte=timezone.now() - VIEWING_TIMEOUT)
+    for user_id, *video in recent_views.values_list('user_id', 'media_id', 'episode__season__season_number', 'episode__episode_number'):
+        viewers.setdefault(tuple(video), set()).add(user_id)
+    viewed_streams = get_viewed_streams([d.id for d in downloads])
+    return {d.id for d in downloads if d.requested_by_id in viewers.get(get_video(d), ())
+            or (d.id in viewed_streams and get_video(d) not in viewers)}
+
+
 class AdminDownloadSerializer(serializers.ModelSerializer):
     kind = serializers.ReadOnlyField(default='download')
     media = AdminMediaSerializer(source='torrent.media')
@@ -83,12 +100,16 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     watched_pourcent = serializers.SerializerMethodField()
     seen_at = serializers.SerializerMethodField()
     left_after = serializers.IntegerField()
+    is_watching = serializers.SerializerMethodField()
 
     class Meta:
         model = DownloadMedia
         fields = ['kind', 'id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
                   'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'seen_at',
-                  'launch', 'left_after']
+                  'launch', 'left_after', 'is_watching']
+
+    def get_is_watching(self, obj):
+        return obj.id in self.context['watching']
 
     def get_watched_pourcent(self, obj):
         return self.context['watched'][obj.id][0]
@@ -133,14 +154,19 @@ class AdminViewSerializer(serializers.ModelSerializer):
     episode_number = serializers.IntegerField(source='episode.episode_number', default=None)
     watched_pourcent = serializers.SerializerMethodField()
     seen_at = serializers.DateTimeField()
+    is_watching = serializers.SerializerMethodField()
 
     class Meta:
         model = UserHistory
-        fields = ['kind', 'id', 'media', 'user', 'season_number', 'episode_number', 'watched_pourcent', 'seen_at']
+        fields = ['kind', 'id', 'media', 'user', 'season_number', 'episode_number', 'watched_pourcent', 'seen_at', 'is_watching']
 
     @staticmethod
     def get_id(obj):
         return f'view-{obj.id}'
+
+    @staticmethod
+    def get_is_watching(obj):
+        return is_view_in_progress(obj)
 
     @staticmethod
     def get_watched_pourcent(obj):
@@ -185,7 +211,8 @@ class AdminDownloadsApiView(generics.ListAPIView):
 
     def get_serializer(self, *args, **kwargs):
         if args:
-            kwargs['context'] = {**self.get_serializer_context(), 'watched': get_requester_views(args[0])}
+            kwargs['context'] = {**self.get_serializer_context(), 'watched': get_requester_views(args[0]),
+                                 'watching': get_downloads_being_watched(args[0])}
         return super().get_serializer(*args, **kwargs)
 
     def list(self, request, *args, **kwargs):
@@ -361,7 +388,7 @@ class AdminRequestImportApiView(APIView):
         download.refresh_from_db()
         download.is_imported = True
         context = {'request': request, 'lang': get_language_from_request(request)[:2],
-                   'watched': get_requester_views([download])}
+                   'watched': get_requester_views([download]), 'watching': get_downloads_being_watched([download])}
         return Response(AdminDownloadSerializer(download, context=context).data, status=status.HTTP_201_CREATED)
 
 
