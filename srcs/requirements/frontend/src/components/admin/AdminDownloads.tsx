@@ -128,7 +128,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         setDeleting(false);
     };
     const neverLaunched = download.launch ? download.launch !== "launched" : Date.parse(download.last_watched_at) - Date.parse(download.created_at) < 1000;
-    const showPlayback = download.launch === "launched" && download.watched_pourcent === 0 && !download.is_watching;
+    const showPlayback = download.launch === "launched" && download.watched_pourcent === 0 && download.played_seconds !== 0 && !download.is_watching;
     const seenAt = download.seen_at ?? (neverLaunched ? null : download.last_watched_at);
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = getMediaHref(media, download.season_number, download.episode_number);
