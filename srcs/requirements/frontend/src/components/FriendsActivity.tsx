@@ -12,7 +12,7 @@ import HoverEffect from "@/components/ui/HoverEffect";
 import ProfilePicture from "@/components/ProfilePicture";
 import {UserContextMenu} from "@/components/UserRightClick";
 import EpisodeLabel from "@/components/EpisodeLabel";
-import Stars, {useRatingLabel} from "@/components/Stars";
+import Stars from "@/components/Stars";
 import {TitleMedia} from "@/components/Title";
 import {iMediaActivity} from "@/types/media";
 import {CommentIcon, EyeIcon, HeartIcon, RewatchIcon} from "@/components/Icons";
@@ -131,14 +131,13 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
 
     const episodes = media.episode ? [...new Map(activities.map((activity) => [getActivityKey(activity), activity])).values()] : [];
     const stack = episodes.slice(0, MAX_STACK);
-    const users = activities.filter((activity, index) => activities.findIndex((other) => other.user.id === activity.user.id) === index);
+    // the last view of each user, the most recent first
+    const users = [...activities].sort((a, b) => (b.watched_at ?? "").localeCompare(a.watched_at ?? ""))
+        .filter((activity, index, sorted) => sorted.findIndex((other) => other.user.id === activity.user.id) === index);
     const hiddenUsers = users.length - MAX_AVATARS;
-    const raters = users.filter((activity) => activity.stars);
-    const averageStars = raters.reduce((sum, activity) => sum + activity.stars!, 0) / raters.length;
-    const getRatingLabel = useRatingLabel();
-    const ratersLabel = raters.map((activity) => `${activity.user.username} · ${getRatingLabel(activity.stars!)}`).join("\n");
-    const likers = users.filter((activity) => activity.has_like).map((activity) => activity.user.username);
-    const commenters = users.filter((activity) => activity.has_comment).map((activity) => activity.user.username);
+    // the label is about the last user who watched it, or the one under the cursor
+    const [hoveredUser, setHoveredUser] = useState<number>();
+    const shown = users.find((activity) => activity.user.id === hoveredUser) ?? users[0];
 
     const href = formatURL(media, media.episode);
     const [open, setOpen] = useState(false);
@@ -196,20 +195,13 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
                             <TitleMedia media={media} tag="h3" clickable={true} white={true} className="pl-[8%] justify-center text-3xl! sm:text-4xl!" expClassName="text-base sm:text-lg"/>
                         </div>
                     </div>
-                    {media.watched_at && <span title={media.rewatch ? tMedia("rewatch") : undefined}
+                    {shown.watched_at && <span title={shown.rewatch ? tMedia("rewatch") : undefined}
                                                className="absolute -top-px -left-px z-10 flex items-center gap-1 px-2 py-1 border-dblack border-b border-r rounded-b-media rounded-tr-media bg-white text-black text-xs font-bold leading-4 opacity-0 group-hover:opacity-100 group-data-open:opacity-100 transition-opacity duration-200">
-                        {media.rewatch ? <RewatchIcon size={11} color="black"/> : <EyeIcon size={13} color="black"/>}
-                        {formatRelativeDate(media.watched_at, locale)}
-                        {/* the average when several friends rated it, the exact one and the rating of each friend are in the title */}
-                        {raters.length > 0 && <span className="ml-1">
-                            <Stars rating={averageStars} size={12} color="black" title={raters.length > 1 ? `${getRatingLabel(averageStars)}\n${ratersLabel}` : ratersLabel}/>
-                        </span>}
-                        {likers.length > 0 && <span title={`${tMedia("liked")} · ${likers.join(", ")}`} className="flex items-center ml-1">
-                            <HeartIcon size={13} color="red" filled={true}/>
-                        </span>}
-                        {commenters.length > 0 && <span title={`${tMedia("commented")} · ${commenters.join(", ")}`} className="flex items-center ml-1">
-                            <CommentIcon size={13} color="black"/>
-                        </span>}
+                        {shown.rewatch ? <RewatchIcon size={11} color="black"/> : <EyeIcon size={13} color="black"/>}
+                        {formatRelativeDate(shown.watched_at, locale)}
+                        {!!shown.stars && <span className="ml-1"><Stars rating={shown.stars} size={12} color="black"/></span>}
+                        {shown.has_like && <span title={tMedia("liked")} className="flex items-center ml-1"><HeartIcon size={13} color="red" filled={true}/></span>}
+                        {shown.has_comment && <span title={tMedia("commented")} className="flex items-center ml-1"><CommentIcon size={13} color="black"/></span>}
                     </span>}
                 </HoverEffect>
             </Link>
@@ -217,6 +209,7 @@ export function FriendActivityCard({activities}: {activities: iMediaActivity[]})
             <div className="absolute top-1.5 right-1.5 z-10 flex items-center">
                 {users.slice(0, MAX_AVATARS).map((activity, index) => <UserContextMenu key={activity.user.id} user={activity.user}>
                     <Link href={`/users/${activity.user.id}`} className={`shrink-0 hover:z-10 ${index > 0 ? "-ml-2" : ""}`}
+                          onMouseEnter={() => setHoveredUser(activity.user.id)} onMouseLeave={() => setHoveredUser(undefined)}
                           title={activity.user.username + (activity.watched_at ? ` · ${formatRelativeDate(activity.watched_at, locale)}` : "")}>
                         <ProfilePicture size={3} user={activity.user}/>
                     </Link>
