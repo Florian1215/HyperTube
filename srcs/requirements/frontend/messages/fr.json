@@ -54,15 +54,10 @@
     "nextEpisode": "Épisode suivant",
     "goToPosition": "Aller à {time}",
     "resumeChoice": {
-      "title": "Reprendre la lecture ?",
-      "question": "Voulez-vous reprendre le visionnage depuis le début, ou attendre quelques minutes supplémentaires pour arriver là où vous en étiez ?",
-      "explanation": "Vous en étiez à {time}, et ce passage n'est pas encore téléchargé. Dès qu'il le sera, {type, select, series {l'épisode} other {le film}} repartira directement de là où vous en étiez.",
-      "wait": "Continuer la lecture",
       "start": "Regarder depuis le début",
       "resumeAt": "Reprise à {time}",
       "waiting": "Veuillez patienter quelques minutes, le temps que ce passage soit téléchargé. {type, select, series {L'épisode} other {Le film}} repartira ensuite directement de là où vous en étiez.",
-      "notReady": "Veuillez attendre quelques instants, le temps que ce passage soit téléchargé.",
-      "ready": "Ce passage est prêt : cliquez pour reprendre là où vous en étiez."
+      "notReady": "Veuillez attendre quelques instants, le temps que ce passage soit téléchargé."
     },
     "release": "Sortie",
     "status": "Statut",

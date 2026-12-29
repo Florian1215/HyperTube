@@ -33,6 +33,3 @@ export interface iWatchEpisode {
     episode: number
     season: number
 }
-
-/** The position to resume isn't downloaded yet: wait for it, or watch from the start meanwhile. */
-export type tResumeChoice = "wait" | "start";
