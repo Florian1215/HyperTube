@@ -35,7 +35,9 @@ export default function SearchModal() {
     const scrolled = window.scrollY > 0;
     const isBackground = (e: React.MouseEvent) => e.target === e.currentTarget || (e.target as HTMLElement).dataset.searchBackground !== undefined;
 
-    return (<div ref={searchExit} className="fixed inset-0 z-40 overflow-hidden bg-black/70 animate-backdrop-in">
+    return (<div ref={searchExit} className="fixed inset-0 z-40 overflow-hidden">
+        {/* its own layer: only its opacity changes, nothing is painted again during the animation */}
+        <div className="absolute inset-0 bg-black/70 animate-fade-in"/>
         <div className="custom-noise-bg animate-fade-in"/>
         {/* a column: the navbar and the search bar stay in place, only the results of Search scroll */}
         <div className="absolute inset-0 flex flex-col"

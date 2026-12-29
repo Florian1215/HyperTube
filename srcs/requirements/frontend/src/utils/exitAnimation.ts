@@ -58,5 +58,5 @@ export default function exitAnimation({keyframes, duration}: iExitOptions) {
 
 export const fadeExit = exitAnimation({keyframes: [{opacity: 1}, {opacity: 0}], duration: 180});
 export const menuExit = exitAnimation({keyframes: [{opacity: 1}, {opacity: 0, transform: "scale(0.95)"}], duration: 90});
-/** Only the background: the bar and the results have their own animations in globals.css. */
-export const searchExit = exitAnimation({keyframes: [{}, {backgroundColor: "transparent"}], duration: 220});
+/** Only the time for the background, the bar and the results to leave: they have their own animations in globals.css. */
+export const searchExit = exitAnimation({keyframes: [], duration: 220});

@@ -138,9 +138,9 @@
         .animate-fade-in { animation: fade-in 0.2s ease-out backwards; }
         .animate-modal-in { animation: modal-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
         .animate-menu-in { animation: menu-in 0.12s ease-out backwards; }
-        /* the search comes down from under the navbar */
-        .animate-search-down { animation: search-down 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-        .animate-search-results-in { animation: search-results-in 0.35s ease-out backwards; }
+        /* the search comes down from under the navbar: fast at first, then slowly to its place */
+        .animate-search-down { animation: search-down 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+        .animate-search-results-in { animation: search-results-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
         .animate-row-in { animation: row-in 0.3s ease-out backwards; }
         .animate-bookmark-pop { animation: bookmark-pop 0.35s ease-out; }
         .animate-heart-in { animation: heart-in 0.2s ease-out; }

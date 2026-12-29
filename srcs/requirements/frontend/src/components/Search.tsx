@@ -134,7 +134,8 @@ export default function Search({modal = false}: {modal?: boolean}) {
     useEffect(() => {
         const el = inputRef.current;
         if (!el) return;
-        el.focus();
+        // without any scroll to it: it is still above the screen when the animation starts
+        el.focus({preventScroll: true});
         el.setSelectionRange(el.value.length, el.value.length);
     }, []);
 
