@@ -70,7 +70,6 @@ clean		:
 PHONY: fclean
 fclean		: dusting
 			$(COMPOSE) $(FLAGS) down -v --rmi all --remove-orphans
-			rm -rf $(DATA_DIR)
 
 .PHONY: dusting
 dusting		:
