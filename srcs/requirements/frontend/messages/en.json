@@ -482,7 +482,6 @@
       "error": "Error"
     },
     "launch": {
-      "launched": "All good: the video started",
       "waiting": "Waiting for the video to start",
       "left": "Left before the video started",
       "leftAfter": "Left before the video started, after waiting {duration}"

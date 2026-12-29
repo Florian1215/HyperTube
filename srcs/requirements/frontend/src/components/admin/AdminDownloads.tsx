@@ -137,7 +137,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
             <DownloadStatus download={download}/>
-            {download.launch && <p className={`text-xs mt-1 whitespace-normal ${download.launch === "left" ? "text-red" : "text-gray"}`}>
+            {download.launch && download.launch !== "launched" && <p className={`text-xs mt-1 whitespace-normal ${download.launch === "left" ? "text-red" : "text-gray"}`}>
                 {download.launch === "left" && download.left_after !== null ? t("launch.leftAfter", {duration: formatDuration(download.left_after)}) : t(`launch.${download.launch}`)}
             </p>}
             {download.watched_pourcent > 0 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}

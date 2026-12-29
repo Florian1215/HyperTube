@@ -482,7 +482,6 @@
       "error": "Erreur"
     },
     "launch": {
-      "launched": "Tout est bon : la vidéo s'est lancée",
       "waiting": "En attente du lancement de la vidéo",
       "left": "A quitté avant le lancement de la vidéo",
       "leftAfter": "A quitté avant le lancement, après {duration}"
