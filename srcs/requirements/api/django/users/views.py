@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Subquery, Value
+from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery, Value
 from django.utils import timezone
 from django.utils.translation import get_language_from_request
 from rest_framework import viewsets, generics
@@ -249,8 +249,12 @@ class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def filter_queryset(self, queryset):
+        viewer = self.request.user
         filters = {'complete': True, 'watched_at__gte': timezone.now() - timedelta(days=7)}
-        queryset = queryset.filter(history_visible(self.request.user, 'user'), user__followers__follower=self.request.user, **filters)
+        watchers = Q(Exists(UserFollow.objects.filter(follower=viewer, followed=OuterRef('user'))))
+        if viewer.show_own_activity:
+            watchers |= Q(user=viewer)
+        queryset = queryset.filter(watchers, history_visible(viewer, 'user'), **filters)
         if 'type' in self.kwargs:
             queryset = queryset.filter(media__type=self.kwargs['type'])
         return queryset.order_by('-watched_at')

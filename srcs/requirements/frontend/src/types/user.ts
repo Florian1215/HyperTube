@@ -29,5 +29,6 @@ export interface iUser {
     can_see_history?: boolean
     is_blocked?: boolean
     history_visibility?: tHistoryVisibility
+    show_own_activity?: boolean
     preferred_language?: tPreferredLanguage
 }

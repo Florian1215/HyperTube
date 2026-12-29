@@ -205,6 +205,7 @@
     "avatar": "Avatar",
     "password": "Passwort",
     "account": "Konto",
+    "showOwnActivity": "Meinen Verlauf in der Aktivität der Freunde anzeigen",
     "historyVisibility": "Sichtbarkeit des Verlaufs",
     "visibility": {
       "public": "Öffentlich",

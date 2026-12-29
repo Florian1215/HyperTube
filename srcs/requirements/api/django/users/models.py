@@ -47,6 +47,8 @@ class User(AbstractUser):
     profile_picture = models.URLField(null=True, blank=True)
     preferred_language = models.CharField(max_length=2, choices=PREFERRED_LANGUAGE_CHOICES, default='vo')
     history_visibility = models.CharField(max_length=10, choices=HISTORY_VISIBILITY_CHOICES, default=HISTORY_PUBLIC)
+    # their own views are also displayed in the activity of their friends, only for them
+    show_own_activity = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     # the last time every session was closed (users/authentication.py)
     sessions_closed_at = models.DateTimeField(null=True, blank=True)

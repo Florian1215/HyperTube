@@ -53,7 +53,7 @@ class UserSettingsSerializer(UserSerializer):
     username = UsernameField(required=False)
 
     class Meta(UserSerializer.Meta):
-        fields = UserSerializer.Meta.fields + ['preferred_language', 'history_visibility']
+        fields = UserSerializer.Meta.fields + ['preferred_language', 'history_visibility', 'show_own_activity']
 
     def validate_username(self, value):
         return check_username_free(value, self.instance)
@@ -83,6 +83,7 @@ class UserMeSerializer(serializers.ModelSerializer):
             'perm',
             'preferred_language',
             'history_visibility',
+            'show_own_activity',
             'created_at'
         ]
 

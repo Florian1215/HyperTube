@@ -103,7 +103,7 @@ export default function HomePage() {
                 void refetchMovies();
                 void refetchSeries();
             }}/>}
-            {(activities.length > 0 || activityLoading && !!user?.following_count) && <Section title={t("friendsActivity")} href={`/search?type=${activities[0]?.type ?? "movies"}&q=${encodeURIComponent(SEARCH_FRIENDS)}`}>
+            {(activities.length > 0 || activityLoading && (!!user?.following_count || !!user?.show_own_activity)) && <Section title={t("friendsActivity")} href={`/search?type=${activities[0]?.type ?? "movies"}&q=${encodeURIComponent(SEARCH_FRIENDS)}`}>
                 <div className={`flex ${GAP} overflow-x-auto scrollbar-hide p-3 -m-3`}>
                     {activityLoading && [...Array(4)].map((_, i) => <div key={i} className="shrink-0 w-[78vw] sm:w-80 xl:w-96 aspect-3/2 overflow-hidden border rounded-media"><div className="custom-loading"/></div>)}
                     {groupActivities(activities).map((group) => <FriendActivityCard key={getActivityKey(group[0])} activities={group}/>)}

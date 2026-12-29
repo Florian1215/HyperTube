@@ -7,7 +7,7 @@ import {HISTORY_VISIBILITIES, iToken, iUser, tHistoryVisibility} from "@/types/u
 import useNotification from "@/contexts/NotificationContext";
 import {useLocale, useTranslations} from "next-intl";
 import Form from "@/components/ui/Form";
-import {closeOtherSessions, deleteUser, patchUser, PICTURE_MAX_SIZE_MB, PICTURE_TYPES, postNewPassword, uploadProfilePicture} from "@/services/users.service";
+import {closeOtherSessions, deleteUser, patchUser, PICTURE_MAX_SIZE_MB, PICTURE_TYPES, postNewPassword, updateOwnActivity, uploadProfilePicture} from "@/services/users.service";
 import useModal from "@/contexts/ModalContext";
 import useApiMutation from "@/hooks/useApiMutation";
 import ProfilePicture from "@/components/ProfilePicture";
@@ -15,6 +15,11 @@ import TextButton from "@/components/ui/Button/TextButton";
 import PageMeta from "@/components/PageMeta";
 import RadioButton from "@/components/ui/Button/RadioButton";
 import SmallText from "@/components/ui/SmallText";
+import IconToggle from "@/components/ui/IconToggle";
+import {EyeIcon} from "@/components/Icons";
+import {useQueryClient} from "@tanstack/react-query";
+import {MEDIA_TYPES} from "@/types/utils";
+import {SEARCH_FRIENDS} from "@/services/medias.service";
 import LetterboxdSection from "@/app/settings/LetterboxdSection";
 
 export default function Page() {
@@ -69,6 +74,7 @@ function ProfileSection({user, updateUser}: {user: iUser, updateUser?: (patch: P
 function HistoryVisibilitySection({user, updateUser}: {user: iUser, updateUser?: (patch: Partial<iUser>) => void}) {
     const t = useTranslations("settings");
     const {execute} = useApiMutation();
+    const queryClient = useQueryClient();
     const current = user.history_visibility ?? "public";
 
     const changeVisibility = async (visibility: tHistoryVisibility) => {
@@ -77,6 +83,15 @@ function HistoryVisibilitySection({user, updateUser}: {user: iUser, updateUser?:
         const data = await execute((locale) => patchUser(locale, ["history_visibility", visibility], user.id));
         if (data && updateUser)
             updateUser({history_visibility: visibility});
+    };
+
+    const changeOwnActivity = async (show: boolean) => {
+        const data = await execute((locale) => updateOwnActivity(locale, user.id, show));
+        if (!data)
+            return;
+        updateUser?.({show_own_activity: show});
+        void queryClient.invalidateQueries({queryKey: ["user-media-history", "following"]});
+        MEDIA_TYPES.forEach((type) => void queryClient.invalidateQueries({queryKey: ["medias", type, SEARCH_FRIENDS]}));
     };
 
     return (<div className="flex flex-col gap-3 items-center w-full">
@@ -88,6 +103,10 @@ function HistoryVisibilitySection({user, updateUser}: {user: iUser, updateUser?:
                 </RadioButton>)}
         </div>
         <SmallText className="text-[0.6875rem]! sm:text-xs!">{t(`visibilityDescription.${current}`)}</SmallText>
+        <IconToggle val={!!user.show_own_activity} setter={(show) => void changeOwnActivity(show)} icon={<EyeIcon size={18} color="current"/>} className="mt-1 text-xs! sm:text-sm!">
+            {/* raised by 1px: the lowercase letters are lower than the middle of the capitals, that would be centered with the eye */}
+            <span className="custom-caps-trim -translate-y-px">{t("showOwnActivity")}</span>
+        </IconToggle>
     </div>);
 }
 

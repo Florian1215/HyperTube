@@ -1081,6 +1081,35 @@ class LibraryTests(TestCase):
         User.objects.filter(id=self.user.id).update(history_visibility='private')
         self.assertEqual(library(other), ([], False, False))
 
+    def test_own_activity(self):
+        friend, other = (User.objects.create_user(name, password='x') for name in ('friend', 'other'))
+        UserFollow.objects.create(follower=self.user, followed=friend)
+        # several followers: a view is still displayed once
+        UserFollow.objects.create(follower=friend, followed=self.user)
+        UserFollow.objects.create(follower=other, followed=self.user)
+        movie = Media.objects.get(tmdb_id=1)
+        for user in (friend, other, self.user):
+            UserHistory.objects.create(user=user, media=movie, complete=True, watched_at=timezone.now())
+        self.user.history_visibility = 'private'
+        self.user.save()
+
+        def watchers():
+            urls = ('/api/v1/users/following/activity/', '/api/v1/movies/friends-activity/')
+            first, second = ([view['user']['username'] for view in self.client.get(url).data['results']] for url in urls)
+            self.assertEqual(first, second)
+            return first
+
+        self.assertFalse(self.client.get('/api/v1/users/me/').data['show_own_activity'])
+        self.assertEqual(watchers(), ['friend'])
+        for value, expected in ((True, ['user', 'friend']), (False, ['friend'])):
+            response = self.client.patch(f'/api/v1/users/{self.user.id}/', {'show_own_activity': value}, format='json')
+            self.assertEqual((response.status_code, response.data['show_own_activity']), (200, value))
+            # read again at each request on the site, but not with force_authenticate
+            self.user.refresh_from_db()
+            self.assertEqual(watchers(), expected)
+        # nobody else sees the choice
+        self.assertNotIn('show_own_activity', self.client.get(f'/api/v1/users/{friend.id}/').data)
+
     def test_opinions_of_the_friends(self):
         friend = User.objects.create_user('friend', password='x')
         UserFollow.objects.create(follower=self.user, followed=friend)

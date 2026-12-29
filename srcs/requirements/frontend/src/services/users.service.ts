@@ -144,6 +144,10 @@ export function useFollowingActivity(userId?: number) {
     );
 }
 
+export function updateOwnActivity(locale: string, userId: number, show: boolean) {
+    return apiClient<iUser>(`users/${userId}/`, locale, {method: "PATCH", body: JSON.stringify({show_own_activity: show})});
+}
+
 export function patchUser(locale: string, data: string[], userId?: number | string) {
     const updateData: Record<string, string> = {};
 

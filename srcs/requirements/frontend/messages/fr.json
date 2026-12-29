@@ -205,6 +205,7 @@
     "avatar": "Avatar",
     "password": "Mot de passe",
     "account": "Compte",
+    "showOwnActivity": "Voir mon historique dans l'activité des amis",
     "historyVisibility": "Visibilité de l'historique",
     "visibility": {
       "public": "Public",
