@@ -32,6 +32,7 @@ export interface iAdminDownload {
     seen_at: string | null
     launch: "launched" | "waiting" | "left" | null
     left_after: number | null
+    played_seconds: number | null
     is_watching: boolean
 }
 

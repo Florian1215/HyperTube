@@ -484,7 +484,9 @@
     "launch": {
       "waiting": "Wartet auf den Start des Videos",
       "left": "Vor dem Start des Videos verlassen",
-      "leftAfter": "Vor dem Start verlassen, nach {duration}"
+      "leftAfter": "Vor dem Start verlassen, nach {duration}",
+      "played": "Nach dem Start verlassen, {duration} abgespielt",
+      "unconfirmed": "Video geladen, Wiedergabe aber nicht bestätigt"
     },
     "watchedPourcent": "Zu {pourcent} % angesehen",
     "deleteDownload": "Download löschen",

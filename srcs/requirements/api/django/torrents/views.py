@@ -2,7 +2,8 @@ import json
 import re
 
 import requests
-from django.db.models.functions import Coalesce
+from django.db.models import Value
+from django.db.models.functions import Coalesce, Greatest
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils.http import content_disposition_header
 from django.utils import timezone
@@ -119,7 +120,13 @@ class TorrentsApiView(APIView):
 
 
 class DownloadProgressSerializer(serializers.Serializer):
-    pourcent = serializers.IntegerField(min_value=0, max_value=100)
+    pourcent = serializers.IntegerField(min_value=0, max_value=100, required=False)
+    played_seconds = serializers.IntegerField(min_value=1, max_value=86400, required=False)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError('pourcent or played_seconds is required.')
+        return attrs
 
 
 class DownloadProgressApiView(APIView):
@@ -128,8 +135,16 @@ class DownloadProgressApiView(APIView):
     def patch(request, stream_id):
         serializer = DownloadProgressSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if not request.user.is_authenticated:
-            DownloadMedia.objects.filter(id=stream_id, requested_by__isnull=True).update(visitor_pourcent=serializer.validated_data['pourcent'])
+        user = request.user if request.user.is_authenticated else None
+        downloads = DownloadMedia.objects.filter(id=stream_id, requested_by=user)
+        data = serializer.validated_data
+        if user is None and 'pourcent' in data:
+            downloads.update(visitor_pourcent=data['pourcent'])
+        if 'played_seconds' in data:
+            updated = downloads.update(launched_at=Coalesce('launched_at', timezone.now()),
+                                       played_seconds=Greatest(Coalesce('played_seconds', 0), Value(data['played_seconds'])))
+            if updated:
+                mark_as_viewed(stream_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -184,7 +199,8 @@ class TorrentHLSApiView(APIView):
             now = timezone.now()
             DownloadMedia.objects.filter(id=stream_id).update(last_watched_at=now)
             if file_path.name in (MASTER_PLAYLIST, NATIVE_PLAYLIST) and 'preview' not in request.query_params:
-                DownloadMedia.objects.filter(id=stream_id, launched_at__isnull=True).update(launched_at=now)
+                field = 'waited_at' if 'reports_playback' in request.query_params else 'launched_at'
+                DownloadMedia.objects.filter(id=stream_id, launched_at__isnull=True).update(**{field: now})
         content_types = {
             '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t',
             '.vtt': 'text/vtt; charset=utf-8', '.json': 'application/json',

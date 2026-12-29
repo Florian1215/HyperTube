@@ -484,7 +484,9 @@
     "launch": {
       "waiting": "Waiting for the video to start",
       "left": "Left before the video started",
-      "leftAfter": "Left before the video started, after waiting {duration}"
+      "leftAfter": "Left before the video started, after waiting {duration}",
+      "played": "Left after the video started, {duration} played",
+      "unconfirmed": "Video loaded, but playback not confirmed"
     },
     "watchedPourcent": "{pourcent}% watched",
     "deleteDownload": "Delete the download",

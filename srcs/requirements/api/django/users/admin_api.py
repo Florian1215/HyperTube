@@ -106,7 +106,7 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
         model = DownloadMedia
         fields = ['kind', 'id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
                   'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'seen_at',
-                  'launch', 'left_after', 'is_watching']
+                  'launch', 'left_after', 'played_seconds', 'is_watching']
 
     def get_is_watching(self, obj):
         return obj.id in self.context['watching']

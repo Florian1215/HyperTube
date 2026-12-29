@@ -20,6 +20,10 @@ export default class WatchedMinutes {
         this.position = position;
     }
 
+    get playedSeconds() {
+        return this.seconds.size;
+    }
+
     get minutes() {
         return [...this.counts].filter(([, count]) => count >= MINUTE_WATCHED).map(([minute]) => minute);
     }

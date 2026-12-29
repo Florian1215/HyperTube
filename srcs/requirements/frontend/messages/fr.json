@@ -484,7 +484,9 @@
     "launch": {
       "waiting": "En attente du lancement de la vidéo",
       "left": "A quitté avant le lancement de la vidéo",
-      "leftAfter": "A quitté avant le lancement, après {duration}"
+      "leftAfter": "A quitté avant le lancement, après {duration}",
+      "played": "A quitté après le lancement, au bout de {duration} de lecture",
+      "unconfirmed": "Vidéo chargée, mais lecture non confirmée"
     },
     "watchedPourcent": "Visionné à {pourcent} %",
     "deleteDownload": "Supprimer le téléchargement",

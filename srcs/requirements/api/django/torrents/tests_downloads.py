@@ -255,6 +255,13 @@ class ViewingInProgressTests(TestCase):
         self.save_progress(self.user, 120)
         self.assertEqual(self.get_watching(), {'user': False})
 
+    def test_playback_reported(self):
+        client = APIClient()
+        for user, watching in ((self.other, False), (self.user, True)):
+            client.force_authenticate(user)
+            self.assertEqual(client.patch('/api/v1/downloads/t0/progress/', {'played_seconds': 1}, format='json').status_code, 204)
+            self.assertEqual(self.get_watching(), {'user': watching})
+
     def test_someone_else_is_watching(self):
         self.load('data_0.ts')
         self.save_progress(self.other)
@@ -322,6 +329,30 @@ class LaunchTests(TestCase):
         self.assertEqual(self.get_launch(), 'left')
         self.wait()
         self.assertEqual(self.get_launch(), 'waiting')
+
+    def play(self, seconds, user=None):
+        client = APIClient()
+        client.force_authenticate(user)
+        return client.patch('/api/v1/downloads/t0/progress/', {'played_seconds': seconds}, format='json').status_code
+
+    def test_player_reporting_the_playback(self):
+        self.wait()
+        self.load('stream.m3u8?reports_playback=1')
+        self.assertEqual(self.get_launch(), 'waiting')
+        self.wait(3600)
+        self.assertEqual(self.get_launch(), 'left')
+        self.assertEqual(self.play(1, self.admin), 204)
+        self.assertEqual(self.get_launch(), 'left')
+        self.assertEqual([self.play(1), self.play(16), self.play(2)], [204] * 3)
+        self.assertEqual(self.get_launch(), 'launched')
+        self.assertEqual(DownloadMedia.objects.get(id='t0').played_seconds, 16)
+        self.assertEqual([self.play(0), self.play(None)], [400] * 2)
+
+    def test_player_not_reporting_the_playback(self):
+        self.wait()
+        self.load('stream.m3u8')
+        self.assertEqual(self.get_launch(), 'launched')
+        self.assertIsNone(DownloadMedia.objects.get(id='t0').played_seconds)
 
     def test_left_before_the_torrent_is_replaced(self):
         self.wait(3600)

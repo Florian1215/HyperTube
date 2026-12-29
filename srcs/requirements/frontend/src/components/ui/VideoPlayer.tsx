@@ -9,7 +9,7 @@ import {getNativeAudio, getNativeSubtitle, iNativeVideo, setNativeAudio, setNati
 import {useLocale} from "next-intl";
 import useAuth from "@/contexts/AuthContext";
 import {patchUser} from "@/services/users.service";
-import {savePlayback, syncMediaProgress, updateVisitorProgress} from "@/services/medias.service";
+import {reportPlayedSeconds, savePlayback, syncMediaProgress, updateVisitorProgress} from "@/services/medias.service";
 import {openLetterboxd, useLetterboxd} from "@/services/letterboxd.service";
 import {iMediaDetails} from "@/types/media";
 import IconButton from "@/components/ui/Button/IconButton";
@@ -44,6 +44,9 @@ const SUBTITLE_OFF = "off";
 const SUBTITLE_RELOAD_DELAY = 15000;
 const NATIVE_SETTLE_DELAY = 1500;
 const RESUME_MARGIN = 5;
+const PLAYED_REPORT_INTERVAL = 15;
+const PLAYED_REPORT_END = 5 * 60 + PLAYED_REPORT_INTERVAL;
+const REPORTS_PLAYBACK = "?reports_playback=1";
 const RESUME_ANNOUNCE_DELAY = 15000;
 
 function getSaved(key: string) {
@@ -102,6 +105,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     const [pictureRect, setPictureRect] = useState<{top: number, left: number, width: number, height: number}>();
     const playStateBeforeSeeking = useRef(false);
     const lastSent = useRef(0);
+    const nextPlayedReport = useRef(1);
     const setComplete = useRef(false);
     const [watchedMinutes] = useState(() => new WatchedMinutes());
     const min15 = 15 * 60;
@@ -266,7 +270,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         video.audioTracks?.addEventListener("change", () => onNativeAudioChange(video, Date.now() > settledAt), {signal});
         video.textTracks.addEventListener("change", () => onNativeSubtitleChange(video, Date.now() > settledAt), {signal});
         video.addEventListener("error", () => setErrorAction(video.error?.message || "Playback error"), {signal});
-        video.src = `${streamDir}native.m3u8`;
+        video.src = `${streamDir}native.m3u8${REPORTS_PLAYBACK}`;
         return () => {
             controller.abort();
             video.removeAttribute("src");
@@ -284,7 +288,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             const hls = new Hls({startPosition: 0});
             const controller = new AbortController();
             hlsRef.current = hls;
-            hls.loadSource(src);
+            hls.loadSource(`${src}${REPORTS_PLAYBACK}`);
             hls.attachMedia(video);
             const streamTracks: Promise<iStreamTracks | undefined> = fetch(`${streamDir}tracks.json`, {signal: controller.signal})
                 .then((res) => res.ok ? res.json() : undefined).catch(() => undefined);
@@ -436,6 +440,14 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         }, 300);
     };
 
+    const reportPlayback = () => {
+        const {playedSeconds} = watchedMinutes;
+        if (playedSeconds < nextPlayedReport.current || playedSeconds > PLAYED_REPORT_END)
+            return;
+        nextPlayedReport.current = playedSeconds + PLAYED_REPORT_INTERVAL;
+        reportPlayedSeconds(streamId, playedSeconds).catch(() => {});
+    };
+
     const handleTimeUpdate = () => {
         const video = videoRef.current;
         if (!video)
@@ -445,6 +457,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
             setSeekTime(video.currentTime);
 
         watchedMinutes.track(video.currentTime);
+        reportPlayback();
         if (resumeTarget !== undefined && video.currentTime >= resumeTarget)
             setResumeTarget(undefined);
 

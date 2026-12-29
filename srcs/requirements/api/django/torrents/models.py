@@ -106,6 +106,7 @@ class DownloadMedia(models.Model):
     waiting_since = models.DateTimeField(null=True, blank=True)
     waited_at = models.DateTimeField(null=True, blank=True)
     launched_at = models.DateTimeField(null=True, blank=True)
+    played_seconds = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
         return self.torrent.title

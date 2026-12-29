@@ -128,6 +128,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         setDeleting(false);
     };
     const neverLaunched = download.launch ? download.launch !== "launched" : Date.parse(download.last_watched_at) - Date.parse(download.created_at) < 1000;
+    const showPlayback = download.launch === "launched" && download.watched_pourcent === 0 && !download.is_watching;
     const seenAt = download.seen_at ?? (neverLaunched ? null : download.last_watched_at);
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = getMediaHref(media, download.season_number, download.episode_number);
@@ -153,6 +154,9 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
             <DownloadStatus download={download}/>
             {download.launch && download.launch !== "launched" && <p className={`text-xs mt-1 whitespace-normal ${download.launch === "left" ? "text-red" : "text-gray"}`}>
                 {download.launch === "left" && download.left_after !== null ? t("launch.leftAfter", {duration: formatDuration(download.left_after)}) : t(`launch.${download.launch}`)}
+            </p>}
+            {showPlayback && <p className="text-xs mt-1 whitespace-normal text-gray">
+                {download.played_seconds ? t("launch.played", {duration: formatDuration(download.played_seconds)}) : t("launch.unconfirmed")}
             </p>}
             {download.watched_pourcent > 0 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
         </AdminCell>
