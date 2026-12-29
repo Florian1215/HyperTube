@@ -9,7 +9,7 @@ import {useDebounce} from "use-debounce";
 import useGenres from "@/hooks/useGenres";
 import {tLocale} from "@/i18n/routing";
 import {SEARCH_CONTINUE, SEARCH_DIRECTSTREAM, SEARCH_FRIENDS, SEARCH_UPCOMING, useInfiniteItems} from "@/services/medias.service";
-import {FriendsActivityList} from "@/components/FriendsActivity";
+import {FriendsActivityList, getViewKey} from "@/components/FriendsActivity";
 import formatReleaseDate from "@/utils/formatReleaseDate";
 import CloseButton from "@/components/ui/Button/CloseButton";
 import MediasGrid from "@/components/MediasGrid";
@@ -74,7 +74,8 @@ export default function Search({modal = false}: {modal?: boolean}) {
             return undefined;
         const ids = new Set<string>();
         return mediasPages.pages.flatMap((p) => p.results).filter((m) => {
-            const id = `${m.type}-${m.id}`;
+            // the activity of the friends has a line for each view, not for each media
+            const id = "user" in m ? getViewKey(m as iMediaActivity) : `${m.type}-${m.id}`;
             return !ids.has(id) && !!ids.add(id);
         });
     }, [mediasPages]);

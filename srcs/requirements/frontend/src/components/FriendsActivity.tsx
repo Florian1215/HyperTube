@@ -20,7 +20,7 @@ import {useMediaRightClick} from "@/components/MediaRightClick";
 
 export function FriendsActivityList({activities}: {activities?: iMediaActivity[]}) {
     return (<div className="divide-gray divide-y lg:grid lg:grid-cols-[auto_auto_1fr_repeat(5,auto)]">
-        {activities?.map((activity, index) => <FriendActivityRow key={index} activity={activity}/>)}
+        {activities?.map((activity) => <FriendActivityRow key={getViewKey(activity)} activity={activity}/>)}
     </div>);
 }
 
@@ -76,6 +76,11 @@ function FriendActivityRow({activity}: {activity: iMediaActivity}) {
 
 export function getActivityKey(activity: iMediaActivity) {
     return `${activity.type}-${activity.id}` + (activity.episode ? `-${activity.episode.id}` : "");
+}
+
+/** One view: the same episode can be watched by several friends, or several times. */
+export function getViewKey(activity: iMediaActivity) {
+    return `${getActivityKey(activity)}/${activity.user.id}/${activity.watched_at}`;
 }
 
 export function getMediaKey(activity: iMediaActivity) {

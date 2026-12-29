@@ -1110,6 +1110,23 @@ class LibraryTests(TestCase):
         # nobody else sees the choice
         self.assertNotIn('show_own_activity', self.client.get(f'/api/v1/users/{friend.id}/').data)
 
+    def test_activity_has_every_episode(self):
+        friend = User.objects.create_user('friend', password='x')
+        UserFollow.objects.create(follower=self.user, followed=friend)
+        serie = Media.objects.get(tmdb_id=2)
+        season = Season.objects.create(serie=serie, season_number=1, rating=8)
+        now = timezone.now()
+        views = []
+        for number in range(1, 46):
+            episode = Episode.objects.create(serie=serie, season=season, episode_number=number, runtime=50, rating=8, release_date='2020-01-01')
+            views.append(UserHistory.objects.create(user=friend, media=serie, episode=episode, complete=True, watched_at=now))
+        found, page = [], 1
+        while page:
+            data = self.client.get('/api/v1/series/friends-activity/', {'page': page}).data
+            found += [view['episode']['episode_number'] for view in data['results']]
+            page = page + 1 if len(found) < data['count'] and data['results'] else None
+        self.assertEqual(found, list(range(45, 0, -1)))
+
     def test_opinions_of_the_friends(self):
         friend = User.objects.create_user('friend', password='x')
         UserFollow.objects.create(follower=self.user, followed=friend)

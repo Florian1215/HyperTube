@@ -257,4 +257,5 @@ class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):
         queryset = queryset.filter(watchers, history_visible(viewer, 'user'), **filters)
         if 'type' in self.kwargs:
             queryset = queryset.filter(media__type=self.kwargs['type'])
-        return queryset.order_by('-watched_at')
+        # by id too: the episodes marked as watched together have the same date, their order must not change from one page to the other
+        return queryset.order_by('-watched_at', '-id')
