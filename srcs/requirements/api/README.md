@@ -1424,7 +1424,10 @@ Downloads the first 5% in advance while a page is open (`torrents/preview.py`): 
 `POST /torrents/{id}/` unlocks the rest. Without any viewer left, the download and its files are deleted.
 
 **Response:** `200 OK`, `{"status": "downloading", "is_preview": true}`. `not-downloaded` when the server is too busy or too full,
-when 2 other downloads are in progress, or when `automatic_download` is off in the Django admin (Download settings).
+when 4 other downloads are in progress, or when `automatic_download` is off in the Django admin (Download settings).
+
+Only with an account: a guest always gets `not-downloaded`. A user has one preview at a time, a new `viewer` cancels the previous one.
+After 3 different movies or series in the day (Paris time), the others get `not-downloaded` until the next day.
 
 ### DELETE /torrents/{id}/preview/
 

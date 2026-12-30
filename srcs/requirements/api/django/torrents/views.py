@@ -20,7 +20,8 @@ from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
 from torrents.native_hls import MASTER_PLAYLIST, NATIVE_PLAYLIST, get_native_file
 from torrents.pack_seasons import recall_season
-from torrents.preview import has_free_worker, is_automatic_download_allowed, join_preview, leave_preview
+from torrents.preview import count_preview, has_free_worker, has_preview_left, is_automatic_download_allowed, join_preview, leave_preview, \
+    remove_viewer, replace_viewer
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
 from torrents.viewing import mark_as_viewed
@@ -132,16 +133,8 @@ class PreviewApiView(TorrentsApiView):
         serializer.is_valid(raise_exception=True)
         return serializer.validated_data['viewer']
 
-    def is_allowed(self):
-        if self.request.user.is_authenticated:
-            return True
-        slot, _ = ANONYMOUS_DOWNLOADS.take(get_visitor(self.request))
-        if slot is not None:
-            ANONYMOUS_DOWNLOADS.release(slot)
-        return slot is not None
-
     def start(self, torrent, viewer, episode_number, season_number):
-        if not is_automatic_download_allowed() or not has_free_worker() or not self.is_allowed():
+        if not is_automatic_download_allowed() or not has_free_worker():
             return None
         lang = get_download_language(self.request.user, torrent.media)
         try:
@@ -149,13 +142,26 @@ class PreviewApiView(TorrentsApiView):
         except APIException:
             return None
 
+    def get_download(self, torrent, viewer, episode_number, season_number):
+        user, stream_id = self.request.user, torrent.get_stream_id(episode_number, season_number)
+        if not has_preview_left(user, torrent.media):
+            return DownloadMedia.objects.filter(id=stream_id, is_preview=False).first()
+        download = join_preview(stream_id, viewer) or self.start(torrent, viewer, episode_number, season_number)
+        if download is not None and download.is_preview:
+            count_preview(user, torrent.media)
+        return download
+
     def post(self, request, *args, **kwargs):
         viewer = self.get_viewer()
         expire_inactive_downloads()
         torrent, season_number, episode_number = self.get_target(request.data)
-        download = join_preview(torrent.get_stream_id(episode_number, season_number), viewer)
-        if download is None:
-            download = self.start(torrent, viewer, episode_number, season_number)
+        download = None
+        if request.user.is_authenticated:
+            is_current, previous = replace_viewer(request.user, viewer)
+            if is_current:
+                download = self.get_download(torrent, viewer, episode_number, season_number)
+            if previous is not None:
+                remove_viewer(previous)
         return Response({
             'status': download.status if download else 'not-downloaded',
             'is_preview': bool(download and download.is_preview),

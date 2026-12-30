@@ -1,17 +1,21 @@
-import os
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.utils import timezone
 
+from config.limits import Limit
+from config.settings import CELERY_TIMEZONE, CELERY_WORKER_CONCURRENCY
 from torrents.models import IN_PROGRESS, DownloadMedia, DownloadSettings, PreviewViewer
 
 PREVIEW_SHARE = 0.05
 VIEWER_TIMEOUT = timedelta(seconds=150)
 LEAVE_DELAY = timedelta(seconds=10)
 SWEEP_DELAY = timedelta(minutes=1)
-MAX_OTHER_DOWNLOADS = 1
-MAX_BUSY_WORKERS = (os.cpu_count() or 1) // 2
+MAX_OTHER_DOWNLOADS = 3
+MAX_BUSY_WORKERS = CELERY_WORKER_CONCURRENCY - 2
+MAX_MEDIAS_PER_DAY = 3
+DAY = 24 * 60 * 60
 
 
 def has_free_worker():
@@ -24,6 +28,40 @@ def is_automatic_download_allowed():
     return DownloadMedia.objects.filter(status__in=IN_PROGRESS, is_preview=False).count() <= MAX_OTHER_DOWNLOADS
 
 
+def replace_viewer(user, viewer):
+    key = f'preview:viewer:{user.id}'
+
+    def replace(cache):
+        if cache.get(f'preview:replaced:{viewer}'):
+            return False, None
+        previous = cache.get(key)
+        cache.set(key, viewer, DAY)
+        if previous in (None, viewer):
+            return True, None
+        cache.set(f'preview:replaced:{previous}', True, DAY)
+        return True, previous
+
+    return Limit.run(replace)
+
+
+def get_medias_key(user):
+    return f'preview:medias:{user.id}:{timezone.localdate(timezone=ZoneInfo(CELERY_TIMEZONE))}'
+
+
+def has_preview_left(user, media):
+    medias = Limit.run(lambda cache: cache.get(get_medias_key(user), []))
+    return media.id in medias or len(medias) < MAX_MEDIAS_PER_DAY
+
+
+def count_preview(user, media):
+    def add(cache):
+        medias = cache.get(get_medias_key(user), [])
+        if media.id not in medias:
+            cache.set(get_medias_key(user), [*medias, media.id], DAY)
+
+    Limit.run(add)
+
+
 def is_preview(stream_id):
     return DownloadMedia.objects.filter(id=stream_id, is_preview=True).exists()
 
@@ -34,10 +72,14 @@ def add_viewer(download, viewer):
 
 def join_preview(stream_id, viewer):
     with transaction.atomic():
-        download = DownloadMedia.objects.select_for_update().filter(id=stream_id).first()
+        download = DownloadMedia.objects.select_for_update().filter(id=stream_id).exclude(is_preview=True, status='error', error=None).first()
         if download is not None and download.is_preview:
             add_viewer(download, viewer)
     return download
+
+
+def remove_viewer(viewer):
+    PreviewViewer.objects.filter(id=viewer).delete()
 
 
 def leave_preview(viewer):

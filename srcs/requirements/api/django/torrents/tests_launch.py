@@ -19,8 +19,8 @@ LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
 SETTINGS = {'NTFY_TOPIC': '', 'CACHES': {'default': {**LOCAL, 'LOCATION': 'launch'}, 'local': LOCAL}}
 
 
-def create_media(type='movies'):
-    media = Media.objects.create(type=type, tmdb_id=1, original_title='Title', year='2020', release_date='2020-01-01', rating=8, vote_count=8,
+def create_media(type='movies', tmdb_id=1):
+    media = Media.objects.create(type=type, tmdb_id=tmdb_id, original_title='Title', year='2020', release_date='2020-01-01', rating=8, vote_count=8,
                                 status='Released', original_language='en', runtime=110, number_of_seasons=2, fetched_at=timezone.now())
     media.languages.create(lang='en', title='Title', summary='')
     return media

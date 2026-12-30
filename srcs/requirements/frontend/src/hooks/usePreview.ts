@@ -12,7 +12,7 @@ export default function usePreview(torrentId?: string, episode?: number, season?
     useEffect(() => {
         if (!torrentId)
             return;
-        const viewer = createViewer();
+        let viewer = createViewer();
         let timer: ReturnType<typeof setTimeout> | undefined;
         let pending: Promise<void> | undefined;
         let joined = false;
@@ -30,6 +30,10 @@ export default function usePreview(torrentId?: string, episode?: number, season?
             clearTimeout(timer);
             if (stopped || pending)
                 return;
+            if (!joined && document.hidden) {
+                timer = setTimeout(beat, START_DELAY);
+                return;
+            }
             pending = join();
             await pending;
             pending = undefined;
@@ -41,8 +45,10 @@ export default function usePreview(torrentId?: string, episode?: number, season?
                 leavePreview(torrentId, viewer).catch(() => {});
         };
         const resume = (event: PageTransitionEvent) => {
-            if (event.persisted)
-                void beat();
+            if (!event.persisted)
+                return;
+            viewer = createViewer();
+            void beat();
         };
 
         timer = setTimeout(beat, START_DELAY);
