@@ -27,10 +27,6 @@ def old_release_cutoff():
     return (date.today() - timedelta(days=OLD_DAYS)).isoformat()
 
 
-def is_old(release_date):
-    return bool(release_date) and release_date < old_release_cutoff()
-
-
 def is_recent(release_date):
     return bool(release_date) and release_date >= (date.today() - timedelta(days=RECENT_DAYS)).isoformat()
 

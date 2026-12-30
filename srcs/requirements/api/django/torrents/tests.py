@@ -109,6 +109,32 @@ class AdminRequestsTests(TestCase):
         self.assertEqual(self.give(torrent_request, self.user, self.admin).status_code, 404)
         self.assertEqual(TorrentRequest.objects.get().user, self.user)
 
+    def test_old_release_is_still_searched(self):
+        torrent_request = self.ask(self.user)
+
+        def find(media, season_number=None):
+            Torrent.objects.create(id='found', media=media, season_number=season_number, title='Vienna Blood S04', size=1, url='https://example.com',
+                                   seeders=1, peers=0, quality='', language='', published_at=timezone.now())
+
+        with patch('torrents.fetch.fetch_torrents', side_effect=NotFound) as fetch:
+            check_requested_torrents()
+        self.assertTrue(fetch.called)
+        self.assertEqual(len(self.client.get('/api/v1/admin-panel/requests/').data['results']), 1)
+        with patch('torrents.fetch.fetch_torrents', side_effect=find):
+            check_requested_torrents()
+        torrent_request.refresh_from_db()
+        self.assertIsNotNone(torrent_request.available_at)
+        self.assertEqual(self.client.get('/api/v1/admin-panel/requests/').data['results'], [])
+
+    def test_searched_after_a_failed_import(self):
+        self.ask(self.user)
+        Torrent.objects.create(id='failed', media=self.media, season_number=4, title='Vienna Blood S04', size=1, file=b'x', status='error',
+                               seeders=0, peers=0, quality='', language='', published_at=timezone.now())
+        with patch('torrents.tasks.fetch_torrents', side_effect=NotFound) as fetch:
+            check_requested_torrents()
+        fetch.assert_called_once_with(self.media, 4)
+        self.assertIsNone(TorrentRequest.objects.get().available_at)
+
     def test_only_for_the_admins(self):
         torrent_request = self.ask(self.admin)
         self.client.force_authenticate(self.user)

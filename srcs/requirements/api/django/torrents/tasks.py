@@ -14,7 +14,7 @@ from kombu.exceptions import OperationalError
 import libtorrent as lt
 from rest_framework.exceptions import APIException, NotFound
 
-from config.cache import is_old, is_released
+from config.cache import is_released
 from config.errors import DOWNLOAD_FAILED, DOWNLOAD_INACTIVE, DOWNLOAD_NOT_STARTED, DOWNLOAD_STALLED, INVALID_TORRENT_FILE, TORRENT_FILE_UNAVAILABLE, TORRENT_NOT_FOUND, \
     TRANSCODE_FAILED, TRANSCODE_SERVER_UNREACHABLE, VIDEO_FILE_NOT_FOUND
 from config.exceptions import ServiceUnavailable
@@ -476,11 +476,19 @@ def is_usable(torrent):
     return not (torrent.is_imported and torrent.status == 'error')
 
 
-def is_request_available(media, season):
+def get_requested_torrents(media, season_number):
     try:
-        torrents = get_or_fetch_torrent(HttpRequest(), media.tmdb_id, media.type, season.season_number if season else None)
+        torrents = get_or_fetch_torrent(HttpRequest(), media.tmdb_id, media.type, season_number)
+        if not torrents or any(is_usable(t) for t in torrents):
+            return torrents
+        fetch_torrents(media, season_number)
+        return get_or_fetch_torrent(HttpRequest(), media.tmdb_id, media.type, season_number)
     except NotFound:
-        torrents = []
+        return []
+
+
+def is_request_available(media, season):
+    torrents = get_requested_torrents(media, season.season_number if season else None)
     if any(is_usable(t) for t in torrents):
         return True
     if season is None:
@@ -495,8 +503,6 @@ def check_requested_torrents():
     pending = TorrentRequest.objects.filter(available_at__isnull=True)
     targets = {(r.media, r.season) for r in pending.select_related('media', 'season__serie')}
     for media, season in targets:
-        if is_old((season or media).release_date):
-            continue
         try:
             available = is_request_available(media, season)
         except APIException as exc:
