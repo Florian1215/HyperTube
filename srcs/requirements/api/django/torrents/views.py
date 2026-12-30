@@ -20,7 +20,7 @@ from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
 from torrents.native_hls import MASTER_PLAYLIST, NATIVE_PLAYLIST, get_native_file
 from torrents.pack_seasons import recall_season
-from torrents.preview import has_free_worker, join_preview, leave_preview
+from torrents.preview import has_free_worker, is_automatic_download_allowed, join_preview, leave_preview
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
 from torrents.viewing import mark_as_viewed
@@ -134,14 +134,14 @@ class PreviewApiView(TorrentsApiView):
 
     def is_allowed(self):
         if self.request.user.is_authenticated:
-            return self.request.user.preload_videos
+            return True
         slot, _ = ANONYMOUS_DOWNLOADS.take(get_visitor(self.request))
         if slot is not None:
             ANONYMOUS_DOWNLOADS.release(slot)
         return slot is not None
 
     def start(self, torrent, viewer, episode_number, season_number):
-        if not has_free_worker() or not self.is_allowed():
+        if not is_automatic_download_allowed() or not has_free_worker() or not self.is_allowed():
             return None
         lang = get_download_language(self.request.user, torrent.media)
         try:

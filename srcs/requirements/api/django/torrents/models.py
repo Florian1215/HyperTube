@@ -140,6 +140,17 @@ class DownloadMedia(models.Model):
         return sum(f.stat().st_size for f in stream_dir.rglob('*') if f.is_file())
 
 
+class DownloadSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    automatic_download = models.BooleanField(default=True, help_text='Download the start of a video when its page is opened.')
+
+    class Meta:
+        verbose_name = verbose_name_plural = 'download settings'
+
+    def __str__(self):
+        return 'Download settings'
+
+
 class PreviewViewer(models.Model):
     id = models.CharField(primary_key=True, max_length=64)
     download = models.ForeignKey(DownloadMedia, on_delete=models.CASCADE, related_name='viewers')

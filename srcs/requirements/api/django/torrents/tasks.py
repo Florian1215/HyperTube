@@ -23,7 +23,7 @@ from config.settings import DOWNLOAD_RETENTION, STREAM_DIR, TORRENT_DIR, TRANSCO
 from series.models import Episode
 from torrents.fetch import fetch_torrents, get_or_fetch_torrent
 from torrents.models import IN_PROGRESS, DownloadMedia, FileDeletionError, Torrent, TorrentReplacement, TorrentRequest
-from torrents.preview import PREVIEW_SHARE, add_viewer, get_stopped_previews, is_preview, stop_abandoned_preview, unlock_preview
+from torrents.preview import PREVIEW_SHARE, add_viewer, get_stopped_previews, is_preview, stop_unwanted_preview, unlock_preview
 from torrents.selection import get_best_torrent
 from torrents.storage import MIN_FREE_SPACE, check_disk_space, ensure_disk_space, get_watched_previous_downloads, make_room, notify_not_enough_space
 from users.models import User
@@ -151,7 +151,8 @@ def read_video(handle, info, video, path, torrent, stream_id, state, job=None):
         if time.monotonic() - last_update > 2:
             last_update = time.monotonic()
             was_previewing, previewing = previewing, is_preview(stream_id)
-            if previewing and stop_abandoned_preview(stream_id, job):
+            paused = previewing and (offset + position) // piece_length > preview_last_piece
+            if previewing and stop_unwanted_preview(stream_id, job, paused):
                 state['error'] = PreviewAbandoned()
                 raise state['error']
             if previewing:
@@ -160,7 +161,6 @@ def read_video(handle, info, video, path, torrent, stream_id, state, job=None):
                 prioritize_pieces(handle, info, first_piece, last_piece)
                 last_progress = last_update
             status = handle.status()
-            paused = previewing and (offset + position) // piece_length > preview_last_piece
             if paused or status.total_wanted_done != last_done:
                 last_done = status.total_wanted_done
                 last_progress = last_update
@@ -321,7 +321,7 @@ def discard_preview(torrent, stream_id, job, video_path=None):
     except FileDeletionError as exc:
         print(f'Preview {stream_id}: {exc}', flush=True)
         return
-    print(f'Preview {stream_id}: not watched, deleted', flush=True)
+    print(f'Preview {stream_id}: stopped, deleted', flush=True)
 
 
 @shared_task
@@ -331,7 +331,7 @@ def download_and_transcode(torrent_id, lang, episode_number=None, season_number=
     if job is not None and not DownloadMedia.objects.filter(id=stream_id, job=job, status__in=IN_PROGRESS).exists():
         print(f'Torrent {torrent.id}: not wanted anymore', flush=True)
         return
-    if stop_abandoned_preview(stream_id, job):
+    if stop_unwanted_preview(stream_id, job):
         discard_preview(torrent, stream_id, job)
         return
     download_dir = TORRENT_DIR / torrent.id

@@ -4,17 +4,24 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from torrents.models import IN_PROGRESS, DownloadMedia, PreviewViewer
+from torrents.models import IN_PROGRESS, DownloadMedia, DownloadSettings, PreviewViewer
 
 PREVIEW_SHARE = 0.05
 VIEWER_TIMEOUT = timedelta(seconds=150)
 LEAVE_DELAY = timedelta(seconds=10)
 SWEEP_DELAY = timedelta(minutes=1)
+MAX_OTHER_DOWNLOADS = 1
 MAX_BUSY_WORKERS = (os.cpu_count() or 1) // 2
 
 
 def has_free_worker():
     return DownloadMedia.objects.filter(status__in=IN_PROGRESS).count() < MAX_BUSY_WORKERS
+
+
+def is_automatic_download_allowed():
+    if DownloadSettings.objects.filter(automatic_download=False).exists():
+        return False
+    return DownloadMedia.objects.filter(status__in=IN_PROGRESS, is_preview=False).count() <= MAX_OTHER_DOWNLOADS
 
 
 def is_preview(stream_id):
@@ -49,8 +56,10 @@ def get_abandoned_previews():
     return DownloadMedia.objects.filter(is_preview=True).exclude(viewers__seen_at__gte=timezone.now() - VIEWER_TIMEOUT)
 
 
-def stop_abandoned_preview(stream_id, job):
-    return get_abandoned_previews().filter(id=stream_id, job=job, status__in=IN_PROGRESS).update(
+def stop_unwanted_preview(stream_id, job, downloaded=False):
+    is_kept = downloaded or is_automatic_download_allowed()
+    previews = get_abandoned_previews() if is_kept else DownloadMedia.objects.filter(is_preview=True)
+    return previews.filter(id=stream_id, job=job, status__in=IN_PROGRESS).update(
         status='error', error=None, active_at=timezone.now()) == 1
 
 

@@ -1423,7 +1423,8 @@ Downloads the first 5% in advance while a page is open (`torrents/preview.py`): 
 `viewer` being a random id of the page. To send again every 30 seconds: without news for 150 seconds, the viewer has left.
 `POST /torrents/{id}/` unlocks the rest. Without any viewer left, the download and its files are deleted.
 
-**Response:** `200 OK`, `{"status": "downloading", "is_preview": true}`. `not-downloaded` when the server is too busy or too full.
+**Response:** `200 OK`, `{"status": "downloading", "is_preview": true}`. `not-downloaded` when the server is too busy or too full,
+when 2 other downloads are in progress, or when `automatic_download` is off in the Django admin (Download settings).
 
 ### DELETE /torrents/{id}/preview/
 

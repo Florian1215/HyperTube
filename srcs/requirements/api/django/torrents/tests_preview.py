@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from config.exceptions import InsufficientStorage
 from torrents import tasks
-from torrents.models import DownloadMedia, PreviewViewer, Torrent
+from torrents.models import DownloadMedia, DownloadSettings, PreviewViewer, Torrent
 from torrents.selection import get_best_torrent
 from torrents.tests_launch import SETTINGS, create_media, create_torrent
 from users.models import User
@@ -130,7 +130,7 @@ class PreviewTests(TestCase):
         self.assertEqual((download.is_preview, download.requested_by, download.viewers.count()), (False, self.user, 0))
         self.assertEqual(self.open(), {'status': 'downloading', 'is_preview': False})
         self.leave()
-        self.assertFalse(tasks.stop_abandoned_preview('t', download.job))
+        self.assertFalse(tasks.stop_unwanted_preview('t', download.job))
 
     def test_blocked_then_watched(self):
         self.open()
@@ -186,7 +186,7 @@ class PreviewTests(TestCase):
         self.open()
         job = self.get_download().job
         self.leave()
-        self.assertTrue(tasks.stop_abandoned_preview('t', job))
+        self.assertTrue(tasks.stop_unwanted_preview('t', job))
         self.assertEqual(self.watch().status_code, 201)
         tasks.discard_preview(self.torrent, 't', job)
         self.assertEqual((self.get_download().status, self.get_download().is_preview), ('downloading', False))
@@ -195,7 +195,7 @@ class PreviewTests(TestCase):
     def test_reloaded_page(self):
         self.open()
         self.client.delete('/api/v1/torrents/t/preview/', {'viewer': 'a'}, format='json')
-        self.assertFalse(tasks.stop_abandoned_preview('t', self.get_download().job))
+        self.assertFalse(tasks.stop_unwanted_preview('t', self.get_download().job))
 
     def test_closed_without_a_word(self):
         self.open()
@@ -224,13 +224,46 @@ class PreviewTests(TestCase):
         self.assertEqual(self.open(), {'status': 'downloading', 'is_preview': False})
         self.assertFalse(PreviewViewer.objects.exists())
 
-    def test_disabled_in_the_settings(self):
-        self.assertTrue(self.client.get('/api/v1/users/me/').json()['preload_videos'])
-        response = self.client.patch(f'/api/v1/users/{self.user.id}/', {'preload_videos': False}, format='json')
-        self.assertEqual((response.status_code, response.json()['preload_videos']), (200, False))
-        self.user.refresh_from_db()
+    def add_downloads(self, count):
+        for number in range(count):
+            DownloadMedia.objects.create(id=f'real-{number}', torrent=create_torrent(self.media, f'real-{number}'))
+
+    def test_disabled_in_the_admin(self):
+        admin = User.objects.create_superuser('admin')
+        self.client.force_login(admin)
+        url = '/admin/torrents/downloadsettings/'
+        self.assertContains(self.client.get(url), 'Download settings')
+        self.assertEqual(self.client.get(f'{url}add/').status_code, 403)
+        self.assertEqual(self.client.post(f'{url}1/change/', {}).status_code, 302)
+        self.assertFalse(DownloadSettings.objects.get().automatic_download)
         self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
         self.assertEqual(self.watch().status_code, 201)
+
+    def test_other_downloads(self):
+        self.enter(patch('torrents.preview.MAX_BUSY_WORKERS', 9))
+        self.add_downloads(2)
+        self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
+        DownloadMedia.objects.filter(id='real-0').update(status='completed')
+        self.assertTrue(self.open()['is_preview'])
+
+    def test_stopped_by_other_downloads(self):
+        self.open()
+        self.add_downloads(2)
+        with self.assertRaises(tasks.PreviewAbandoned):
+            self.read(lambda count: None)
+        self.assertEqual(self.received, b'')
+
+    def test_kept_once_downloaded(self):
+        self.open()
+
+        def on_sleep(count):
+            if count == 5:
+                self.add_downloads(2)
+            elif count == 50:
+                self.assertEqual(len(self.received), 5 * PIECE)
+                self.watch()
+
+        self.assertEqual(self.read(on_sleep), self.received)
 
     def test_guest_limit(self):
         for id in ('u', 'v', 'w'):

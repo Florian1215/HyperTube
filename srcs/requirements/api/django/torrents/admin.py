@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from torrents.admin_mixins import FileDeletionAdminMixin
-from torrents.models import DownloadMedia, Torrent, TorrentRequest
+from torrents.models import DownloadMedia, DownloadSettings, Torrent, TorrentRequest
 
 
 @admin.register(Torrent)
@@ -56,6 +56,17 @@ class DownloadMediaAdmin(FileDeletionAdminMixin, admin.ModelAdmin):
             if obj.status == 'completed':
                 DownloadMedia.objects.filter(id=obj.id).update(size=size)
         return f'{size / 1024 ** 3:.2f}'
+
+
+@admin.register(DownloadSettings)
+class DownloadSettingsAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'automatic_download')
+
+    def has_add_permission(self, request):
+        return super().has_add_permission(request) and not DownloadSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TorrentRequest)
