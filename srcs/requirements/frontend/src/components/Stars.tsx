@@ -15,16 +15,20 @@ export function useRatingLabel() {
     return (rating: number) => t("rated", {rating: rating.toLocaleString(locale, {maximumFractionDigits: 2})});
 }
 
-const QUARTER_WIDTH = 0.35;
+const MAX_STARS = 5;
+
+function Star({fill, size, color}: {fill: number, size: number, color: string}) {
+    return (<span className="relative shrink-0">
+        {fill < 1 && <span className="block opacity-35"><StarIcon size={size} color="gray"/></span>}
+        {fill > 0 && <span className={`block overflow-hidden ${fill < 1 ? "absolute inset-y-0 left-0" : ""}`} style={{width: size * fill}}><StarIcon size={size} color={color}/></span>}
+    </span>);
+}
 
 export default function Stars({rating, size = 14, color = "accent", title, className = "gap-0.5"}: {rating: number, size?: number, color?: string, title?: string, className?: string}) {
     const getLabel = useRatingLabel();
-    const stars = Math.round(rating * 4) / 4;
-    const lastStar = stars % 1;
     const label = title ?? getLabel(rating);
 
     return (<span role="img" title={label} aria-label={label} className={`flex items-center shrink-0 ${className}`}>
-        {Array.from({length: Math.floor(stars)}, (_, i) => <StarIcon key={i} size={size} color={color}/>)}
-        {lastStar > 0 && <span className="overflow-hidden" style={{width: Math.round(size * (lastStar === 0.25 ? QUARTER_WIDTH : lastStar))}}><StarIcon size={size} color={color}/></span>}
+        {Array.from({length: MAX_STARS}, (_, i) => <Star key={i} fill={Math.min(Math.max(rating - i, 0), 1)} size={size} color={color}/>)}
     </span>);
 }
