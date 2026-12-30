@@ -883,7 +883,7 @@ function LoginScreen(el) {
     };
 }
 
-const selectedTorrent = (torrents) => (torrents || []).filter((torrent) => torrent.is_selected)[0] || null;
+const selectedTorrent = (torrents) => (torrents || []).filter((torrent) => torrent.is_selected)[0] || (torrents || [])[0] || null;
 
 function MediaScreen(el, type, id, options) {
     const base = type + '/' + id + '/';
