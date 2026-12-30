@@ -16,7 +16,7 @@ struct RootView: View {
             NavigationStack(path: $app.path) {
                 page(navigation.sidebar ?? .home)
                     .navigationDestination(for: Route.self) { route in
-                        destination(route)
+                        destination(route).id(route)
                     }
             }
             .id(navigation.sidebar)
@@ -80,6 +80,14 @@ struct RootView: View {
             PersonView(id: id)
         case let .user(id):
             UserView(id: String(id), tab: .movies, own: false)
+        case let .users(list, userId):
+            UsersView(list: list, userId: userId)
+        case let .comments(type, id):
+            CommentsView(type: type, id: id)
+        case let .credits(type, id):
+            CreditsView(type: type, id: id)
+        case .settings:
+            ProfileSettings().navigationTitle(L("settings_title"))
         case .login:
             HomeView()
         }
@@ -92,6 +100,12 @@ struct RootView: View {
             FeatureSheet(media: media, details: details) { app.dialog = nil }
         case let .watchedBy(users):
             WatchedBySheet(users: users) { app.dialog = nil }
+        case let .log(target):
+            LogSheet(target: target) { app.dialog = nil }
+        case let .sources(model):
+            SourcesSheet(model: model) { app.dialog = nil }
+        case let .update(update):
+            UpdateSheet(update: update) { app.dialog = nil }
         case .profiles, nil:
             EmptyView()
         }
@@ -181,6 +195,7 @@ private struct AccountMenu: View {
             if let user = app.user {
                 Section {
                     Button(L("nav_my_profile"), systemImage: "person.crop.circle") { app.open(.user(id: user.id)) }
+                    Button(L("settings_title") + "…", systemImage: "slider.horizontal.3") { app.open(.settings) }
                 }
             }
             Section {

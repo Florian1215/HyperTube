@@ -14,6 +14,10 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: 70) {
                 TopBar()
                 Hero(medias: heroes, index: $heroIndex, focus: $heroFocused)
+                if let update = model.update, update.version != app.hiddenUpdate {
+                    GlassButton(title: L("update_new", update.version), icon: "sparkles") { app.dialog = .update(update) }
+                        .focusSection()
+                }
                 if model.error {
                     ErrorMessage { Task { await model.load(app) } }
                 }
@@ -213,13 +217,21 @@ private struct FriendStack: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(episodes.enumerated()), id: \.element.listKey) { index, episode in
                 MediaCard(media: episode, showEpisode: true, showProgress: false, textOnFocus: true) {
-                    app.open(.media(type: episode.type, id: episode.id))
+                    app.open(.media(type: episode.type, id: episode.id, season: episode.episode?.seasonNumber, episode: episode.episode?.episodeNumber))
                 }
                 .frame(width: CARD_WIDTH)
                 .focused($focused, equals: index)
                 .overlay(alignment: .bottomLeading) {
                     if index == 0 {
-                        AvatarStack(users: Array(users.prefix(6)), size: 52)
+                        HStack(spacing: 14) {
+                            AvatarStack(users: Array(users.prefix(6)), size: 52)
+                            if users.count == 1 {
+                                if let stars = episode.stars {
+                                    Stars(value: stars, size: 22)
+                                }
+                                OpinionBadges(liked: episode.hasLike, size: 22).foregroundStyle(.white)
+                            }
+                        }
                             .padding(18)
                             .opacity(focused == nil || focused == 0 ? 1 : 0)
                             .allowsHitTesting(false)

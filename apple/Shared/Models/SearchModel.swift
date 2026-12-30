@@ -5,6 +5,29 @@ let PEOPLE = "people"
 let USERS = "users"
 let SEARCH_TYPES = [MOVIES, SERIES, PEOPLE, USERS]
 
+private let MAX_EMPTY_PAGES = 5
+private let MIN_VOTES = 10
+
+enum SearchSort: CaseIterable {
+    case title, year, rating
+
+    var name: String {
+        switch self {
+        case .title: L("sort_title")
+        case .year: L("sort_year")
+        case .rating: L("filter_rating")
+        }
+    }
+
+    func areInOrder(_ first: Media, _ second: Media) -> Bool {
+        switch self {
+        case .title: first.title.localizedCompare(second.title) == .orderedAscending
+        case .year: (Int(first.year) ?? 0) > (Int(second.year) ?? 0)
+        case .rating: first.rating > second.rating
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class SearchModel {
@@ -18,6 +41,10 @@ final class SearchModel {
     var hasMore = false
     var loading = true
     var error = false
+    private(set) var genres: Set<Int> = []
+    private(set) var sort: SearchSort?
+    private(set) var reversed = false
+    private(set) var emptyPages = 0
 
     @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -30,6 +57,34 @@ final class SearchModel {
     }
 
     var isMedia: Bool { type == MOVIES || type == SERIES }
+
+    var canArrange: Bool { isMedia && special != SEARCH_FRIENDS }
+
+    var shownMedias: [Media] {
+        guard canArrange else { return medias }
+        let filtered = genres.isEmpty ? medias : medias.filter { genres.isSubset(of: $0.genres) }
+        let sorted = sort.map { filtered.sorted(by: $0.areInOrder) } ?? filtered
+        return reversed ? sorted.reversed() : sorted
+    }
+
+    var searchesFurther: Bool { hasMore && !loading && emptyPages < MAX_EMPTY_PAGES }
+
+    func setGenres(_ genres: Set<Int>) {
+        self.genres = genres
+        emptyPages = 0
+    }
+
+    func setSort(_ sort: SearchSort?) {
+        reversed = sort != nil && sort == self.sort && !reversed
+        self.sort = sort
+        emptyPages = 0
+    }
+
+    func updateUser(_ user: User) {
+        if let index = users.firstIndex(where: { $0.id == user.id }) {
+            users[index] = user
+        }
+    }
 
     func setText(_ text: String) {
         guard text != self.text else { return }
@@ -97,8 +152,10 @@ final class SearchModel {
                 let result = try await repository.medias(type, query: search, page: page)
                 guard !Task.isCancelled else { return }
                 let results = special == nil ? result.results.filter(isRelevant) : result.results
+                let shown = shownMedias.count
                 medias = unique((page == 1 ? [] : medias) + results)
                 hasMore = result.next != nil
+                emptyPages = page == 1 || shownMedias.count > shown ? 0 : emptyPages + 1
             }
             self.page = page
             loading = false
@@ -111,23 +168,12 @@ final class SearchModel {
     }
 
     func toggleFollow(_ user: User) {
-        guard let app else { return }
-        Task {
-            do {
-                let updated = try await app.repository.setFollow(user.id, follow: user.isFollowing != true)
-                if let index = users.firstIndex(where: { $0.id == user.id }) {
-                    users[index].isFollowing = updated.isFollowing ?? (user.isFollowing != true)
-                }
-                app.notifyChanged()
-            } catch {
-                app.notify(app.errorText(error))
-            }
-        }
+        app?.setFollow(user, user.isFollowing != true, onChanged: updateUser)
     }
 
     private func isRelevant(_ media: Media) -> Bool {
         media.posterUrl?.isEmpty == false && media.backdropUrl?.isEmpty == false &&
-            (media.voteCount > 50 || media.releaseDate?.isEmpty != false || isFuture(media.releaseDate))
+            (media.type == MOVIES || media.voteCount > MIN_VOTES || media.releaseDate?.isEmpty != false || isFuture(media.releaseDate))
     }
 }
 

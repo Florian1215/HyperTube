@@ -38,13 +38,20 @@ struct MediaView: View {
                         }
                         .help(L(media.inWatchlist == true ? "media_remove_watchlist" : "media_add_watchlist"))
                     }
-                    if app.user?.hasPerm(PERM_RECOMMEND) == true {
-                        Button {
-                            app.dialog = .feature(media.asMedia, media)
+                    Button { app.open(.comments(type: media.type, id: media.id)) } label: {
+                        Label(L("comments_title"), systemImage: "text.bubble")
+                    }
+                    .help(L("comments_title"))
+                    Button { app.open(.credits(type: media.type, id: media.id)) } label: {
+                        Label(L("media_more_info"), systemImage: "info.circle")
+                    }
+                    .help(L("media_more_info"))
+                    if app.user != nil, let target = model.menuTarget {
+                        Menu {
+                            MediaMenuItems(target: target, app: app)
                         } label: {
-                            Label(L("media_set_feature"), systemImage: media.feature ? "star.fill" : "star")
+                            Label(L("media_more_options"), systemImage: "ellipsis")
                         }
-                        .help(L("feature_title"))
                     }
                 }
             }
@@ -59,6 +66,7 @@ struct MediaView: View {
         .task {
             let model = model ?? MediaModel(app: app, type: type, id: id, play: play, playEpisode: playEpisode)
             self.model = model
+            model.show()
             if model.media == nil && !model.notFound && !model.error {
                 await model.load()
             }
@@ -73,6 +81,7 @@ struct MediaView: View {
             if let number { Task { await model?.loadSeason(number) } }
         }
         .onDisappear {
+            model?.hide()
             if navigation.playing?.model !== model {
                 model?.closePlayer(refresh: false)
             }
@@ -91,7 +100,7 @@ struct MediaView: View {
             MediaHero(media: media, model: model)
                 .id("hero")
             HStack(alignment: .top, spacing: 32) {
-                InfoSection(media: media, watchedBy: media.isSeries ? model.episodeDetails?.watchedBy ?? [] : media.watchedBy)
+                InfoSection(media: media, watchedBy: model.watchedBy)
             }
             .frame(maxWidth: CONTENT_WIDTH)
             .padding(.horizontal, PAGE_PADDING)
@@ -186,6 +195,19 @@ private struct MediaHero: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 facts
+                if let error = model.startError {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(error.title).font(.callout.weight(.semibold))
+                        if let advice = error.advice {
+                            Text(advice).font(.callout)
+                        }
+                    }
+                    .foregroundStyle(Color.htBlack)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color.htRed, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityAddTraits(.updatesFrequently)
+                }
                 actions
                     .padding(.top, 6)
             }
@@ -193,7 +215,12 @@ private struct MediaHero: View {
             .padding(.horizontal, PAGE_PADDING)
             .padding(.bottom, 32)
         }
-        .mediaMenu(menuTarget)
+        .mediaMenu(model.menuTarget ?? MenuTarget(media.asMedia))
+    }
+
+    private var startingText: String {
+        guard model.waitingResume else { return L(media.isSeries ? "media_downloading_series" : "media_downloading_movie") }
+        return L("resume_at", formatTime(model.resumeAt)) + "\n" + L(media.isSeries ? "resume_waiting_series" : "resume_waiting_movie")
     }
 
     private var canPlay: Bool { !model.starting && !model.torrentsLoading && model.best != nil }
@@ -205,7 +232,10 @@ private struct MediaHero: View {
     private var facts: some View {
         HStack(spacing: 14) {
             if media.rating > 0 {
-                Label(String(format: "%.1f", media.rating), systemImage: "star.fill")
+                HStack(spacing: 6) {
+                    Text(String(format: "%.1f", media.rating / 2))
+                    Stars(value: media.rating / 2, size: 12)
+                }
             }
             if let runtime = model.runtime, runtime > 0 {
                 Text(formatRuntime(runtime))
@@ -229,9 +259,9 @@ private struct MediaHero: View {
                 if model.starting {
                     HStack(spacing: 12) {
                         ProgressView().controlSize(.small)
-                        Text(L(media.isSeries ? "media_downloading_series" : "media_downloading_movie"))
+                        Text(startingText)
                             .font(.callout)
-                            .lineLimit(2)
+                            .lineLimit(4)
                             .frame(maxWidth: 380, alignment: .leading)
                     }
                     .foregroundStyle(.white)
@@ -240,6 +270,19 @@ private struct MediaHero: View {
                     .glassEffect(.regular.tint(.black.opacity(0.2)), in: Capsule())
                     Button(L("cancel"), systemImage: "xmark") { model.closePlayer() }
                         .buttonStyle(.glass)
+                    if model.waitingResume {
+                        Button(L("resume_start"), systemImage: "backward.end.fill") { model.startFromBeginning() }
+                            .buttonStyle(.glass)
+                    }
+                } else if let failure = model.sourcesFailure, !model.torrentsLoading {
+                    Text(failure.text)
+                        .font(.callout)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .glassEffect(.regular.tint(.black.opacity(0.2)), in: Capsule())
+                    Button(L("retry"), systemImage: "arrow.clockwise") { model.loadEpisodeData() }
+                        .buttonStyle(.glassProminent)
                 } else if model.unavailable {
                     let requested = model.torrentRequest?.requested == true
                     Text(L(requested ? (media.isSeries ? "torrent_requested_series" : "torrent_requested_movie")
@@ -268,6 +311,10 @@ private struct MediaHero: View {
                     .buttonStyle(.glassProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canPlay)
+                    if !model.torrents.isEmpty {
+                        Button(L("source_button"), systemImage: "square.stack.3d.up") { app.dialog = .sources(model) }
+                            .buttonStyle(.glass)
+                    }
                     if model.torrentsLoading {
                         ProgressView().controlSize(.small).tint(.white)
                     }
@@ -284,14 +331,6 @@ private struct MediaHero: View {
         } else if media.isSeries, let episode = model.episodeDetails, !episode.complete, episode.pourcent > 0 {
             ProgressLine(fraction: episode.pourcent / 100, height: 5)
         }
-    }
-
-    private var menuTarget: MenuTarget {
-        model.isSeries
-            ? MenuTarget(media.asMedia, season: model.watched.season, episode: model.watched.episode,
-                         complete: model.episodeDetails?.complete ?? false, pourcent: model.episodeDetails?.pourcent ?? 0,
-                         progress: model.episodeDetails?.progress ?? 0)
-            : MenuTarget(media.asMedia)
     }
 }
 
@@ -438,8 +477,7 @@ private struct SeasonsSection: View {
                             onSelect: { onEpisode(watch, false) },
                             onPlay: { onEpisode(watch, true) }
                         )
-                        .mediaMenu(MenuTarget(serie.asMedia, season: season.seasonNumber, episode: episode.episodeNumber,
-                                              complete: episode.complete, pourcent: episode.pourcent, progress: episode.progress))
+                        .mediaMenu(MenuTarget(serie.asMedia, season: season.seasonNumber, episode: episode.episodeNumber, details: episode))
                     }
                 }
             } else {

@@ -41,7 +41,7 @@ struct UserView: View {
             }
         }
         .onChange(of: app.changes) {
-            Task { await model?.loadTabs() }
+            Task { await model?.refresh() }
         }
     }
 
@@ -51,23 +51,39 @@ struct UserView: View {
             ContentUnavailableView(L("error_not_found_user"), systemImage: "person.crop.circle.badge.questionmark")
                 .frame(maxWidth: .infinity)
                 .padding(.top, 100)
-        } else if model.error {
+        } else if model.error && model.user == nil {
             ErrorView { model.load() }
                 .frame(maxWidth: .infinity)
         } else if let user = model.user {
             if !own {
                 header(model, user)
             }
-            if model.medias.isEmpty && !model.loading {
-                ContentUnavailableView(L(model.tab == .watchlist ? "profile_no_watchlist" : "profile_no_medias"),
-                                       systemImage: model.tab == .watchlist ? "bookmark" : "film.stack")
+            if !model.isVisible {
+                ContentUnavailableView(model.tab.privateText, systemImage: "lock")
                     .frame(maxWidth: .infinity)
                     .padding(.top, 60)
+            } else if let comments = model.comments {
+                CommentList(comments: comments).frame(maxWidth: 820)
             } else {
-                MediaGrid(medias: model.medias, showEpisode: model.tab == .series, hasMore: model.hasMore, loadMore: model.loadMore)
+                LibraryTools(model: model)
+                library(model)
             }
         } else {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 100)
+        }
+    }
+
+    @ViewBuilder
+    private func library(_ model: UserModel) -> some View {
+        if model.medias.isEmpty && model.error {
+            ErrorView { model.reload() }.frame(maxWidth: .infinity)
+        } else if model.medias.isEmpty && !model.loading {
+            ContentUnavailableView(model.tab.emptyText, systemImage: model.tab == .watchlist ? "bookmark" : "film.stack")
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
+        } else {
+            MediaGrid(medias: model.medias, hasMore: model.hasMore, label: model.tab.label,
+                      stars: { model.isSelf ? $0.userRating : $0.ownerRating }, showsLikes: model.isSelf, loadMore: model.loadMore)
         }
     }
 
@@ -79,12 +95,31 @@ struct UserView: View {
                 if let date = formatDate(user.createdAt) {
                     Text(L("profile_member_since", date)).font(.callout).foregroundStyle(.secondary)
                 }
+                HStack(spacing: 14) {
+                    Button(String.localizedStringWithFormat(L("profile_following_count"), user.followingCount)) { app.open(.users(.following, of: user.id)) }
+                    Button(String.localizedStringWithFormat(L("profile_followers_count"), user.followersCount)) { app.open(.users(.followers, of: user.id)) }
+                }
+                .buttonStyle(.link)
             }
             Spacer()
-            if let me = app.user, me.id != user.id {
-                FollowButton(following: user.isFollowing == true) { model.toggleFollow() }
+            if model.isSelf {
+                Button(L("settings_title"), systemImage: "slider.horizontal.3") { app.open(.settings) }
+                    .buttonStyle(.glass)
                     .controlSize(.large)
-                    .disabled(model.following)
+            } else if app.user != nil {
+                if user.isBlocked != true {
+                    FollowButton(following: user.isFollowing == true) { model.toggleFollow() }
+                        .controlSize(.large)
+                        .disabled(model.following)
+                }
+                Menu {
+                    UserMenuItems(user: user, app: app, onChanged: model.setUser)
+                } label: {
+                    Image(systemName: "ellipsis").accessibilityLabel(L("media_more_options"))
+                }
+                .menuIndicator(.hidden)
+                .filterMenus()
+                .controlSize(.large)
             }
         }
     }
@@ -92,6 +127,33 @@ struct UserView: View {
     private func title(_ model: UserModel, _ tab: UserTab) -> String {
         if let count = model.counts[tab] { return "\(tab.title) \(count)" }
         return tab.title
+    }
+}
+
+private struct LibraryTools: View {
+    let model: UserModel
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                TextField(L("filter_search"), text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 320)
+                if model.page > 0 {
+                    Text(String.localizedStringWithFormat(L("library_count"), model.options.count)).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) { LibraryMenus(model: model) }
+                    .filterMenus()
+                    .padding(.vertical, 4)
+            }
+            .scrollIndicators(.never)
+            .scrollClipDisabled()
+        }
+        .onChange(of: text) { _, text in model.setSearch(text) }
+        .onChange(of: model.tab) { text = "" }
     }
 }
 

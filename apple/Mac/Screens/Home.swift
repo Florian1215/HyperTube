@@ -11,6 +11,12 @@ struct HomeView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 36) {
                 Hero(medias: heroes, index: $heroIndex)
+                if let update = model.update, update.version != app.hiddenUpdate {
+                    Button(L("update_new", update.version), systemImage: "sparkles") { app.dialog = .update(update) }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .padding(.horizontal, PAGE_PADDING)
+                }
                 if model.error {
                     ErrorView { Task { await model.load(app) } }
                 }

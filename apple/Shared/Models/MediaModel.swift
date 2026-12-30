@@ -7,6 +7,40 @@ struct WatchEpisode: Equatable {
     let runtime: Double
 }
 
+enum StartFailure {
+    case transcodeDown, downloadLimit, busy, offline, source
+}
+
+struct StartError: Equatable {
+    let message: String
+    let failure: StartFailure
+
+    var title: String {
+        switch failure {
+        case .transcodeDown: L("media_transcode_down")
+        case .downloadLimit: L("media_download_limit")
+        default: L("media_start_error", message.isEmpty ? L("media_start_error_unknown") : message)
+        }
+    }
+
+    var advice: String? {
+        switch failure {
+        case .transcodeDown, .downloadLimit: nil
+        case .offline: L("media_retry_launch")
+        case .busy: L("retry")
+        case .source: L("media_retry_other")
+        }
+    }
+}
+
+enum SourcesFailure {
+    case c411, unknown
+
+    var text: String { L(self == .c411 ? "media_c411_down" : "media_sources_down") }
+}
+
+private let C411 = "C411"
+
 @MainActor
 @Observable
 final class MediaModel {
@@ -26,6 +60,10 @@ final class MediaModel {
     var streamURL: URL?
     var playerKey = 0
     var playerError: String?
+    private(set) var startError: StartError?
+    private(set) var sourcesFailure: SourcesFailure?
+    private(set) var fromStart = false
+    private var resumeMissing = false
 
     @ObservationIgnored private weak var app: AppModel?
     private var repository: Repository? { app?.repository }
@@ -35,6 +73,9 @@ final class MediaModel {
     @ObservationIgnored private var failed: [String: Set<String>] = [:]
     @ObservationIgnored private var autoPlay: Bool
     @ObservationIgnored private var playEpisode: (Int, Int)?
+    @ObservationIgnored private var visible = false
+    @ObservationIgnored private var previewKey: String?
+    @ObservationIgnored private var previewTask: Task<Void, Never>?
 
     init(app: AppModel, type: String, id: String, play: Bool, playEpisode: (Int, Int)?) {
         self.app = app
@@ -57,7 +98,16 @@ final class MediaModel {
 
     private var episodeKey: String { isSeries ? "\(watched.season)-\(watched.episode)" : "movie" }
 
-    var unavailable: Bool { media != nil && !torrentsLoading && best == nil }
+    var unavailable: Bool { media != nil && !torrentsLoading && best == nil && sourcesFailure == nil }
+
+    var waitingResume: Bool { starting && resumeMissing && !fromStart }
+
+    var watchedBy: [WatchedBy] { isSeries ? episodeDetails?.watchedBy ?? [] : media?.watchedBy ?? [] }
+
+    var menuTarget: MenuTarget? {
+        guard let media else { return nil }
+        return isSeries ? MenuTarget(media.asMedia, season: watched.season, episode: watched.episode, details: episodeDetails) : MenuTarget(media.asMedia)
+    }
 
     var resumeAt: Double {
         if isSeries { return watched.runtime }
@@ -113,10 +163,16 @@ final class MediaModel {
         let watchedSeason = watched.season
         if isSeries, let season = try? await repository.season(id, watchedSeason), watched.season == watchedSeason {
             self.season = season
+            useFreshProgress()
         }
     }
 
-    private func loadEpisodeData() {
+    private func useFreshProgress() {
+        guard let selected, let episode = episodeDetails else { return }
+        self.selected = WatchEpisode(season: selected.season, episode: selected.episode, runtime: episode.complete ? 0 : episode.progress)
+    }
+
+    func loadEpisodeData() {
         guard let media, let repository else { return }
         let watched = watched
         episodeTask?.cancel()
@@ -134,11 +190,20 @@ final class MediaModel {
                 if let season {
                     seasons[watched.season] = season
                 }
+                useFreshProgress()
             }
-            let torrents = (try? await repository.torrents(media, season: watched.season, episode: watched.episode)) ?? []
+            var found: [Torrent] = []
+            var failure: SourcesFailure?
+            do {
+                found = try await repository.torrents(media, season: watched.season, episode: watched.episode, excluded: failed[episodeKey] ?? [])
+            } catch {
+                failure = sourcesFailure(error)
+            }
             guard !Task.isCancelled else { return }
-            self.torrents = torrents
+            torrents = found
+            sourcesFailure = failure
             torrentsLoading = false
+            preview(best)
 
             if autoPlay {
                 autoPlay = false
@@ -150,6 +215,65 @@ final class MediaModel {
                 torrentRequest = request
             }
         }
+    }
+
+    private func sourcesFailure(_ error: Error) -> SourcesFailure? {
+        if error.isNotFound { return nil }
+        if let http = error as? HTTPError, http.status >= 500, http.message?.hasPrefix(C411) == true { return .c411 }
+        return .unknown
+    }
+
+    func show() {
+        visible = true
+        if !torrentsLoading {
+            preview(best)
+        }
+    }
+
+    func hide() {
+        visible = false
+        preview(nil)
+    }
+
+    private func preview(_ torrent: Torrent?) {
+        let wanted = visible && app?.user != nil ? torrent : nil
+        let key = wanted.map { "\($0.id)/\(episodeKey)" }
+        guard key != previewKey else { return }
+        previewKey = key
+        previewTask?.cancel()
+        previewTask = nil
+        guard let wanted, let repository else { return }
+        let season = isSeries ? watched.season : nil, episode = isSeries ? watched.episode : nil
+        previewTask = Task { await joinPreview(repository, wanted.id, season, episode) }
+    }
+
+    private func joinPreview(_ repository: Repository, _ torrentId: String, _ season: Int?, _ episode: Int?) async {
+        let viewer = UUID().uuidString.lowercased()
+        var joined = false
+        var delay = 1
+        while (try? await Task.sleep(for: .seconds(delay))) != nil {
+            delay = 30
+            joined = true
+            let state = try? await repository.joinPreview(torrentId: torrentId, viewer: viewer, season: season, episode: episode)
+            if state?.isDownloading == true {
+                while (try? await Task.sleep(for: .seconds(3600))) != nil {}
+            }
+        }
+        if joined {
+            Task.detached { try? await repository.leavePreview(torrentId: torrentId, viewer: viewer) }
+        }
+    }
+
+    func setDefaultSource(_ torrent: Torrent) {
+        guard let media, let app, let repository else { return }
+        app.attempt {
+            try await repository.setDefaultTorrent(media, torrentId: torrent.isDefault ? nil : torrent.id, season: self.watched.season, episode: self.watched.episode)
+            self.loadEpisodeData()
+        }
+    }
+
+    func startFromBeginning() {
+        fromStart = true
     }
 
     func loadSeason(_ number: Int, force: Bool = false) async {
@@ -180,21 +304,40 @@ final class MediaModel {
         streamTask?.cancel()
         starting = true
         playerError = nil
+        startError = nil
+        resumeMissing = false
+        fromStart = false
+        preview(best?.id == torrentId ? best : nil)
 
         streamTask = Task {
             do {
-                let url = try await repository.startStream(torrentId: torrentId, season: episode?.season, episode: episode?.episode)
+                let url = try await repository.startStream(torrentId: torrentId, season: episode?.season, episode: episode?.episode) {
+                    resumeMissing = resumeAt > 0
+                }
                 streamURL = url
                 starting = false
+                resumeMissing = false
             } catch {
                 guard !error.isCancellation else { return }
-                app.notify(app.errorText(error))
+                let failure = startFailure(error)
+                startError = StartError(message: error is StreamError ? (error as? StreamError)?.message ?? "" : app.errorText(error), failure: failure)
                 starting = false
-                if (error as? StreamError)?.transcodeDown != true && (error as? HTTPError)?.status != 503 {
+                resumeMissing = false
+                if failure == .source {
                     failed[key, default: []].insert(torrentId)
                 }
                 loadEpisodeData()
             }
+        }
+    }
+
+    private func startFailure(_ error: Error) -> StartFailure {
+        if (error as? StreamError)?.transcodeDown == true { return .transcodeDown }
+        if error is URLError { return .offline }
+        return switch (error as? HTTPError)?.status {
+        case 429: .downloadLimit
+        case 503: .busy
+        default: .source
         }
     }
 
@@ -205,6 +348,8 @@ final class MediaModel {
         starting = false
         streamURL = nil
         playerError = nil
+        startError = nil
+        resumeMissing = false
         if refresh && wasPlaying {
             app?.notifyChanged()
         }
@@ -231,6 +376,7 @@ final class MediaModel {
         return PlaybackSession.Config(
             url: url,
             startAt: resumeAt,
+            fromStart: fromStart,
             runtimeMinutes: runtime ?? 0,
             title: media.title,
             subtitle: subtitle,

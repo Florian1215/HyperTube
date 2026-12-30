@@ -11,6 +11,7 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
 
     private let viewController = HTPlayerViewController()
     private let subtitleLabel = SubtitleLabel()
+    private let waitingLabel = WaitingLabel()
     private var closed = false
     private var observing = true
 
@@ -39,6 +40,7 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
         viewController.loadViewIfNeeded()
         if let overlay = viewController.contentOverlayView {
             subtitleLabel.attach(to: overlay)
+            waitingLabel.attach(to: overlay)
         }
         session.subtitles.onText = { [weak self] text in self?.subtitleLabel.text = text }
         session.subtitles.onChange = { [weak self] in self?.updateMenus() }
@@ -66,14 +68,28 @@ final class PlayerController: NSObject, AVPlayerViewControllerDelegate {
             _ = session.hasFollowing
             _ = session.resumePoint
             _ = session.resumeAnnounced
+            _ = session.waitingResume
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.observing else { return }
-                let resume = self.session.resumeAnnounced ? self.resumeAction() : nil
-                self.viewController.contextualActions = self.session.nextVisible ? [self.nextAction()] : [resume].compactMap { $0 }
+                self.updateContextualActions()
                 self.updateMenus()
                 self.observeSession()
             }
+        }
+    }
+
+    private func updateContextualActions() {
+        let waiting = session.waitingResume
+        waitingLabel.text = waiting ? L("resume_at", formatTime(session.config.startAt)) + "\n"
+            + L(session.config.isEpisode ? "resume_waiting_series" : "resume_waiting_movie") : nil
+        let resume = session.resumeAnnounced ? resumeAction() : nil
+        viewController.contextualActions = waiting ? [startAction()] : session.nextVisible ? [nextAction()] : [resume].compactMap { $0 }
+    }
+
+    private func startAction() -> UIAction {
+        UIAction(title: L("resume_start"), image: UIImage(systemName: "backward.end.fill")) { [weak self] _ in
+            self?.session.startFromBeginning()
         }
     }
 

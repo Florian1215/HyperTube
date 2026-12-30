@@ -10,6 +10,12 @@ enum Route: Hashable {
     case media(type: String, id: String, play: Bool = false, season: Int? = nil, episode: Int? = nil)
     case person(id: String)
     case user(id: Int)
+    case users(UserList, of: Int)
+    case comments(type: String, id: String)
+    case credits(type: String, id: String)
+#if os(macOS)
+    case settings
+#endif
     case login
 }
 
@@ -17,6 +23,9 @@ enum AppDialog {
     case profiles
     case feature(Media, MediaDetails?)
     case watchedBy([WatchedBy])
+    case log(MenuTarget)
+    case sources(MediaModel)
+    case update(SiteUpdate)
 }
 
 struct Notice: Equatable, Identifiable {
@@ -41,6 +50,7 @@ final class AppModel {
     var dark: Bool? {
         didSet { UserDefaults.standard.set(dark, forKey: "dark") }
     }
+    private(set) var hiddenUpdate: String? = UserDefaults.standard.string(forKey: "hiddenUpdate")
     var path: [Route] = []
     private(set) var notice: Notice?
     var dialog: AppDialog?
@@ -88,6 +98,39 @@ final class AppModel {
         tokens.add(user)
         publish()
         notifyChanged()
+    }
+
+    func setPreference(_ key: String, _ value: Any) {
+        guard let user else { return }
+        attempt {
+            try await self.repository.updateUser(user.id, key, value)
+            await self.refreshUser()
+            self.notifyChanged()
+        }
+    }
+
+    func closeOtherSessions() {
+        guard let id = user?.id else { return }
+        attempt {
+            self.tokens.replaceTokens(id, try await self.repository.closeSessions())
+            self.notify(L("settings_sessions_closed"), error: false)
+        }
+    }
+
+    func hideUpdate(_ update: SiteUpdate) {
+        hiddenUpdate = update.version
+        UserDefaults.standard.set(update.version, forKey: "hiddenUpdate")
+    }
+
+    func attempt(_ message: String? = nil, _ action: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await action()
+            } catch {
+                let text = errorText(error)
+                notify(message.map { L($0, text) } ?? text)
+            }
+        }
     }
 
     func switchTo(_ id: Int) {

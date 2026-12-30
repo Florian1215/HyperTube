@@ -6,11 +6,14 @@ struct MediaCard: View {
     var showProgress = true
     var width: CGFloat = CARD_WIDTH
     var label: String? = nil
+    var stars: Double? = nil
+    var liked = false
     @Environment(AppModel.self) private var app
 
     var body: some View {
         Button {
-            app.open(.media(type: media.type, id: media.id))
+            let friend = media.user != nil ? media.episode : nil
+            app.open(.media(type: media.type, id: media.id, season: friend?.seasonNumber, episode: friend?.episodeNumber))
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .bottomLeading) {
@@ -23,8 +26,18 @@ struct MediaCard: View {
                             .padding(8)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
-                    if let user = media.user {
-                        ProfilePicture(user: user, size: 26).padding(10)
+                    if media.user != nil || stars != nil || liked {
+                        HStack(spacing: 8) {
+                            if let user = media.user {
+                                ProfilePicture(user: user, size: 26)
+                            }
+                            if let stars = stars ?? media.stars {
+                                Stars(value: stars, size: 11)
+                            }
+                            OpinionBadges(liked: liked || media.hasLike, size: 11).foregroundStyle(.white)
+                        }
+                        .padding(10)
+                        .shadow(color: .black.opacity(0.6), radius: 4)
                     }
                     if showEpisode, let episode = media.episode {
                         Text(L("serie_season_episode", episode.seasonNumber, episode.episodeNumber))
@@ -100,12 +113,15 @@ struct MediaGrid: View {
     let medias: [Media]
     var showEpisode = false
     var hasMore = false
+    var label: (Media) -> String? = { _ in nil }
+    var stars: (Media) -> Double? = { _ in nil }
+    var showsLikes = false
     var loadMore: () -> Void = {}
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 340), spacing: 22, alignment: .top)], spacing: 26) {
             ForEach(medias, id: \.listKey) { media in
-                GridCard(media: media, showEpisode: showEpisode)
+                GridCard(media: media, showEpisode: showEpisode, label: label(media), stars: stars(media), liked: showsLikes && media.liked)
             }
             if hasMore {
                 ProgressView().controlSize(.small).onAppear(perform: loadMore)
@@ -117,10 +133,13 @@ struct MediaGrid: View {
 private struct GridCard: View {
     let media: Media
     let showEpisode: Bool
+    let label: String?
+    let stars: Double?
+    let liked: Bool
 
     var body: some View {
         GeometryReader { geometry in
-            MediaCard(media: media, showEpisode: showEpisode, width: geometry.size.width)
+            MediaCard(media: media, showEpisode: showEpisode, width: geometry.size.width, label: label, stars: stars, liked: liked)
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .padding(.bottom, 28)
@@ -143,24 +162,9 @@ private struct MediaMenuModifier: ViewModifier {
             Button(L("media_watch"), systemImage: "play") {
                 app.open(.media(type: media.type, id: media.id, play: true, season: target.season, episode: target.episode))
             }
-            if let user = app.user {
+            if app.user != nil {
                 Divider()
-                let inWatchlist = media.inWatchlist == true
-                Button(L(inWatchlist ? "media_remove_watchlist" : "media_add_watchlist"), systemImage: inWatchlist ? "bookmark.slash" : "bookmark") {
-                    app.setWatchlist(media, !inWatchlist)
-                }
-                if target.complete {
-                    Button(L("media_set_not_watched"), systemImage: "eye.slash") { app.clearProgress(target) }
-                } else {
-                    Button(L("media_set_watched"), systemImage: "eye") { app.setWatched(target) }
-                }
-                if !target.complete && target.pourcent > 0 && target.pourcent < 100 {
-                    Button(L("media_clear_progress"), systemImage: "arrow.counterclockwise") { app.clearProgress(target) }
-                }
-                if user.hasPerm(PERM_RECOMMEND) {
-                    Divider()
-                    Button(L("media_set_feature") + "…", systemImage: "star") { app.dialog = .feature(media, nil) }
-                }
+                MediaMenuItems(target: target, app: app)
             }
         }
     }
@@ -257,41 +261,5 @@ struct FeatureSheet: View {
             }
             saving = false
         }
-    }
-}
-
-struct WatchedBySheet: View {
-    let users: [WatchedBy]
-    let onDismiss: () -> Void
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(L("media_watched_by")).font(.title2.bold()).padding(20)
-            List(users) { watched in
-                Button {
-                    onDismiss()
-                    app.open(.user(id: watched.id))
-                } label: {
-                    HStack(spacing: 12) {
-                        ProfilePicture(user: watched.user, size: 32)
-                        Text(watched.username).font(.headline)
-                        Spacer()
-                        if watched.watchCount > 1 {
-                            Text("×\(watched.watchCount)").foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            HStack {
-                Spacer()
-                Button(L("cancel"), action: onDismiss).keyboardShortcut(.cancelAction)
-            }
-            .padding(16)
-        }
-        .frame(width: 420, height: 480)
     }
 }

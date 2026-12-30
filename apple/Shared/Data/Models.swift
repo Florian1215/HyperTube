@@ -3,6 +3,8 @@ import Foundation
 let MOVIES = "movies"
 let SERIES = "series"
 let PERM_RECOMMEND = "medias.can_recommend_medias"
+let PERM_DEFAULT_SOURCE = "torrents.can_set_default_torrent"
+let WATCH_PAUSED = "paused"
 
 extension KeyedDecodingContainer {
     func value<T: Decodable>(_ key: Key, _ fallback: T) -> T {
@@ -59,6 +61,12 @@ struct User: Codable, Hashable, Identifiable {
     var perm: String?
     var isFollowing: Bool?
     var preferredLanguage: String?
+    var canSeeHistory: Bool?
+    var isBlocked: Bool?
+    var followingCount = 0
+    var followersCount = 0
+    var historyVisibility: String?
+    var showOwnActivity: Bool?
 
     init(id: Int, username: String = "", color: String = "purple", profilePicture: String? = nil) {
         self.id = id
@@ -77,6 +85,12 @@ struct User: Codable, Hashable, Identifiable {
         perm = c.optional(.perm)
         isFollowing = c.optional(.isFollowing)
         preferredLanguage = c.optional(.preferredLanguage)
+        canSeeHistory = c.optional(.canSeeHistory)
+        isBlocked = c.optional(.isBlocked)
+        followingCount = c.value(.followingCount, 0)
+        followersCount = c.value(.followersCount, 0)
+        historyVisibility = c.optional(.historyVisibility)
+        showOwnActivity = c.optional(.showOwnActivity)
     }
 
     func hasPerm(_ name: String) -> Bool {
@@ -125,6 +139,17 @@ struct Media: Codable, Hashable, Identifiable {
     var summary: String?
     var user: User?
     var roles: [String] = []
+    var requested = false
+    var watchState: String?
+    var hasLike = false
+    var stars: Double?
+    var liked = false
+    var userRating: Double?
+    var ownerRating: Double?
+    var views: [String?] = []
+    var listedAt: String?
+    var watchedEpisodes = 0
+    var numberOfEpisodes: Int?
 
     init(id: String, title: String, type: String) {
         self.id = id
@@ -157,6 +182,17 @@ struct Media: Codable, Hashable, Identifiable {
         summary = c.optional(.summary)
         user = c.optional(.user)
         roles = c.value(.roles, [])
+        requested = c.value(.requested, false)
+        watchState = c.optional(.watchState)
+        hasLike = c.value(.hasLike, false)
+        stars = c.optional(.stars)
+        liked = c.value(.liked, false)
+        userRating = c.optional(.userRating)
+        ownerRating = c.optional(.ownerRating)
+        views = c.value(.views, [])
+        listedAt = c.optional(.listedAt)
+        watchedEpisodes = c.value(.watchedEpisodes, 0)
+        numberOfEpisodes = c.optional(.numberOfEpisodes)
     }
 
     var listKey: String { "\(type)-\(id)-\(episode.map { String($0.id) } ?? "")-\(watchedAt ?? "")-\(user.map { String($0.id) } ?? "")" }
@@ -248,6 +284,10 @@ struct WatchedBy: Codable, Hashable, Identifiable {
     var color = "purple"
     var profilePicture: String?
     var watchCount = 1
+    var views: [String?] = []
+    var hasComment = false
+    var hasLike = false
+    var stars: Double?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -256,6 +296,10 @@ struct WatchedBy: Codable, Hashable, Identifiable {
         color = c.value(.color, "purple")
         profilePicture = c.optional(.profilePicture)
         watchCount = c.value(.watchCount, 1)
+        views = c.value(.views, [])
+        hasComment = c.value(.hasComment, false)
+        hasLike = c.value(.hasLike, false)
+        stars = c.optional(.stars)
     }
 
     var user: User { User(id: id, username: username, color: color, profilePicture: profilePicture) }
@@ -304,6 +348,13 @@ struct MediaDetails: Codable, Hashable {
     var numberOfSeasons: Int?
     var numberOfEpisodes: Int?
     var nextEpisode: NextEpisode?
+    var endDate: String?
+    var productionCountries: [String] = []
+    var productionCompanies: [String] = []
+    var budget: Int?
+    var revenue: Int?
+    var requested = false
+    var watchState: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -336,6 +387,13 @@ struct MediaDetails: Codable, Hashable {
         numberOfSeasons = c.optional(.numberOfSeasons)
         numberOfEpisodes = c.optional(.numberOfEpisodes)
         nextEpisode = c.optional(.nextEpisode)
+        endDate = c.optional(.endDate)
+        productionCountries = c.value(.productionCountries, [])
+        productionCompanies = c.value(.productionCompanies, [])
+        budget = c.optional(.budget)
+        revenue = c.optional(.revenue)
+        requested = c.value(.requested, false)
+        watchState = c.optional(.watchState)
     }
 
     var isSeries: Bool { type == SERIES }
@@ -353,6 +411,8 @@ struct MediaDetails: Codable, Hashable {
         media.progress = progress
         media.watchedAt = watchedAt
         media.inWatchlist = inWatchlist
+        media.requested = requested
+        media.watchState = watchState
         return media
     }
 }
@@ -428,8 +488,9 @@ struct MediaCollection: Decodable {
     enum CodingKeys: String, CodingKey { case name, parts }
 }
 
-struct Torrent: Codable, Hashable {
+struct Torrent: Codable, Hashable, Identifiable {
     var id: String
+    var title = ""
     var status = "not-downloaded"
     var quality: String?
     var size = 0.0
@@ -437,10 +498,12 @@ struct Torrent: Codable, Hashable {
     var seeders = 0
     var isSeasonPack = false
     var isSelected = false
+    var isDefault = false
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.lenient(.id) ?? ""
+        title = c.value(.title, "")
         status = c.value(.status, "not-downloaded")
         quality = c.optional(.quality)
         size = c.value(.size, 0)
@@ -448,6 +511,7 @@ struct Torrent: Codable, Hashable {
         seeders = c.value(.seeders, 0)
         isSeasonPack = c.value(.isSeasonPack, false)
         isSelected = c.value(.isSelected, false)
+        isDefault = c.value(.isDefault, false)
     }
 }
 

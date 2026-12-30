@@ -208,6 +208,12 @@ struct HoverLift: ViewModifier {
 }
 
 extension View {
+    func filterMenus() -> some View {
+        self.menuStyle(.button)
+            .buttonStyle(.glass)
+            .fixedSize()
+    }
+
     func hoverLift(_ scale: CGFloat = 1.03) -> some View {
         modifier(HoverLift(scale: scale))
     }

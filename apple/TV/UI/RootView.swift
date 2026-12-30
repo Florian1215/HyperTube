@@ -9,18 +9,7 @@ struct RootView: View {
         NavigationStack(path: $app.path) {
             HomeView()
                 .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case let .search(type, query):
-                        SearchView(type: type, query: query)
-                    case let .media(type, id, play, season, episode):
-                        MediaView(type: type, id: id, play: play, playEpisode: season.flatMap { s in episode.map { (s, $0) } })
-                    case let .person(id):
-                        PeopleView(id: id)
-                    case let .user(id):
-                        UserView(id: id)
-                    case .login:
-                        LoginView()
-                    }
+                    destination(route).id(route)
                 }
         }
         .dialog(app.dialog) { dialog in
@@ -31,6 +20,12 @@ struct RootView: View {
                 FeatureDialog(media: media, details: details) { app.dialog = nil }
             case let .watchedBy(viewers):
                 WatchedByDialog(viewers: viewers) { app.dialog = nil }
+            case let .log(target):
+                LogDialog(target: target) { app.dialog = nil }
+            case let .sources(model):
+                SourcesDialog(model: model) { app.dialog = nil }
+            case let .update(update):
+                UpdateDialog(update: update) { app.dialog = nil }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -43,6 +38,28 @@ struct RootView: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: app.notice)
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case let .search(type, query):
+            SearchView(type: type, query: query)
+        case let .media(type, id, play, season, episode):
+            MediaView(type: type, id: id, play: play, playEpisode: season.flatMap { s in episode.map { (s, $0) } })
+        case let .person(id):
+            PeopleView(id: id)
+        case let .user(id):
+            UserView(id: id)
+        case let .users(list, userId):
+            UsersView(list: list, userId: userId)
+        case let .comments(type, id):
+            CommentsView(type: type, id: id)
+        case let .credits(type, id):
+            CreditsView(type: type, id: id)
+        case .login:
+            LoginView()
+        }
     }
 }
 
@@ -220,41 +237,5 @@ private struct ProfileCellLabel<Picture: View>: View {
                 .frame(width: 190)
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: focused)
-    }
-}
-
-struct WatchedByDialog: View {
-    let viewers: [WatchedBy]
-    let onDismiss: () -> Void
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        GlassDialog(title: L("media_watched_by"), maxWidth: 1000, onDismiss: onDismiss) {
-            ScrollView {
-                LazyVStack(spacing: 20) {
-                    ForEach(viewers) { viewer in
-                        Button {
-                            onDismiss()
-                            app.open(.user(id: viewer.id))
-                        } label: {
-                            HStack(spacing: 28) {
-                                ProfilePicture(user: viewer.user, size: 72)
-                                Text(viewer.username).font(HTText.bold).foregroundStyle(Color.dBlack)
-                                Spacer()
-                                if viewer.watchCount > 1 {
-                                    Text("×\(viewer.watchCount)").font(HTText.bold).foregroundStyle(Color.htGray)
-                                }
-                            }
-                            .padding(.horizontal, 28)
-                            .padding(.vertical, 16)
-                        }
-                        .buttonStyle(GlassRowStyle())
-                    }
-                }
-                .padding(20)
-            }
-            .frame(maxHeight: 640)
-            .scrollClipDisabled()
-        }
     }
 }

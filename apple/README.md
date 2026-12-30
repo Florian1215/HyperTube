@@ -34,10 +34,10 @@ nothing to add in Xcode.
 | Folder | |
 | --- | --- |
 | `Shared/Data/` | API client (tokens refreshed on a 401 like the website), models, accounts in the keychain (`TokenStore`), `AppModel` (session, mode, navigation, notifications, cast from the website), port of `groupActivities` |
-| `Shared/Models/` | The state of each page (home, search, media, profile, person, sign in) and the actions of the right click menu |
+| `Shared/Models/` | The state of each page (home, search, media, profile, person, sign in), the filters and sorts of the library (`Library`), the lists loaded page by page (`PagedModel`), and the actions of the right click menu |
 | `Shared/Player/` | `PlaybackSession`: resume, progress saved like the website, audio language, next episode, and the subtitles of `tracks.json` (`SubtitleStore`, `WebVTT`) |
-| `Shared/UI/` | Colors and fonts of the website, logo, picture cache |
-| `Shared/Resources/` | FT Calhern, and `Localizable.xcstrings`: English, French and German, generated from the `strings.xml` of the Android TV app (same keys) |
+| `Shared/UI/` | Colors and fonts of the website, logo, picture cache, stars, and the content of the menus of both apps (`Menus`) |
+| `Shared/Resources/` | FT Calhern, and `Localizable.xcstrings`: English, French and German, generated from the `strings.xml` of the Android TV app (same keys, plus the ones only used here) |
 | `TV/` | The views of the Apple TV: glass components and focus styles, one file per page, `AVPlayerViewController` |
 | `Mac/` | The views of the Mac: window, sidebar, menus, settings, one file per page, `AVPlayerView` |
 | `Config/` | The sandbox of the Mac app (network client only) |
@@ -57,10 +57,13 @@ Built with the conventions of the Mac apps of Apple (Human Interface Guidelines,
 - **Search**: the search field of the toolbar (`searchable`), with movies / series scopes on the lists of the home page.
 - **Menus and shortcuts**: Go (⌘1 to ⌘0 for the pages of the sidebar, ⌘[ back), Account (profiles, guest, add an account
   ⇧⌘L, log out), ⌘F search, ⌘R reload, ⌘, settings. Right click on any media for the menu of the website (watch,
-  watchlist, watched, clear progress, feature).
+  watchlist, log a view, pause a series, hide from “Continue watching”, watched, clear progress, feature).
+- **Comments**: read, write, edit and delete, from the toolbar of the media page. The profiles show the comments, the
+  following, the followers and the blocked users.
 - **Sign in**: a sheet with username and password, filled from the passwords of the keychain (AutoFill). Several
   accounts and the guest, like on the TV.
-- **Settings**: appearance (system, light, dark), the accounts, and the server URL.
+- **Settings**: appearance (system, light, dark), the accounts, the server URL, and the preferences of the profile (color, audio version, privacy,
+  other devices).
 - **Player**: `AVPlayerView` with its floating controls (scrubbing, volume, audio tracks, picture in picture) over the
   window; the app adds back (Esc), the subtitles of `tracks.json`, full screen (⌃⌘F) and next episode (⇧⌘N).
 - **Security**: App Sandbox with outgoing connections only, hardened runtime, tokens in the keychain.
@@ -70,22 +73,23 @@ Built with the conventions of the Mac apps of Apple (Human Interface Guidelines,
 
 | Website | Apple TV app |
 | --- | --- |
-| `src/app/page.tsx` | `TV/Screens/Home.swift`: hero of the featured medias (auto slide every 6 s, the whole hero is focusable: select opens the media, left/right change the slide), friends activity (stacks of episodes, the focused one comes to the front), continue watching, featured, popular, top rated, coming soon, direct streaming. Each row ends with a "See all" card |
-| `src/app/search/page.tsx` | `TV/Screens/Search.swift`: movies / series / people / users (3 big cards per line), the "see all" lists of the home page, follow users, infinite scroll |
-| `src/app/[type]/[id]/page.tsx` | `TV/Screens/MediaView.swift`: watch / resume (best source chosen automatically), watchlist, feature, torrent request, information, watched by, seasons and episodes, collection |
-| `src/app/users/[id]/page.tsx` | `TV/Screens/Profiles.swift`: profile, follow, history (movies, series, watchlist) |
+| `src/app/page.tsx` | `TV/Screens/Home.swift`: hero of the featured medias (auto slide every 6 s, the whole hero is focusable: select opens the media, left/right change the slide), friends activity (stacks of episodes, the focused one comes to the front), continue watching, featured, popular, top rated, coming soon, direct streaming. Each row ends with a "See all" card. Notes of the last update |
+| `src/app/search/page.tsx` | `TV/Screens/Search.swift`: movies / series / people / users (3 big cards per line), the "see all" lists of the home page, follow and block users, genre filter, sort, infinite scroll |
+| `src/app/[type]/[id]/page.tsx` | `TV/Screens/MediaView.swift`: watch / resume (best source chosen automatically, or by hand), wait for the part to resume, preview, watchlist, torrent request, information, watched by, seasons and episodes, collection. `Comments.swift` and `Credits.swift` are pages of their own |
+| `src/app/users/[id]/page.tsx` | `TV/Screens/Profiles.swift`: profile, follow, block, history, watchlist and comments with search, filters and sort. `Users.swift`: following, followers |
 | `src/app/people/[id]/page.tsx` | `TV/Screens/Profiles.swift`: biography, medias by role |
 | `src/components/ui/VideoPlayer.tsx` | `TV/Player/`: resume, progress saved like the website, audio tracks of the playlist, subtitles of `tracks.json`, next episode (downloaded as soon as the button shows up, played at the end) |
 | Sign in modal | `TV/Screens/Login.swift`: QR code to sign in with a phone (same backend as the Android TV app, see `../tv-app/README.md`) |
 | Navbar account menu | Profiles dialog: several accounts signed in at once, the guest (watches without an account), add an account, light / dark mode, log out |
 
-The right click menu of the website (watchlist, watched / not watched, clear progress, feature) is the context menu of tvOS:
+The right click menu of the website (watchlist, log a view, pause a series, hide from “Continue watching”, watched / not watched, clear progress, feature) is the context menu of tvOS:
 **press and hold select** on any media card, hero, episode or part of a collection.
 
 The "Watch on TV" button of the website works with the Apple TV too: while the app is in the foreground with an account,
 it polls `GET /api/v1/tv/poll/` like the Android TV app (see `../tv-app/README.md`, "Cast from the website").
 
-Left out, like on Android TV: comments, sorting the search results, the credits modal, the manual source selection.
+Left out on both: the password, the picture, the username, the Letterboxd settings, and the admin pages. The other settings
+of the account, the blocked users and writing a comment are only on the Mac.
 Not ported from Android TV: the Watch Next row of the home screen (on tvOS it would be a Top Shelf extension).
 
 ## Apple TV remote

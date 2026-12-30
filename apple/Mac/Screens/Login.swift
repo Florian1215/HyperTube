@@ -104,9 +104,12 @@ struct SettingsView: View {
             Tab(L("mac_accounts"), systemImage: "person.2") {
                 AccountsSettings()
             }
+            Tab(L("nav_my_profile"), systemImage: "person.crop.circle") {
+                ProfileSettings()
+            }
         }
         .scenePadding()
-        .frame(width: 520, height: 340)
+        .frame(width: 560, height: 460)
     }
 }
 

@@ -7,11 +7,13 @@ struct MediaCard: View {
     var label: String? = nil
     var textOnFocus = false
     var inHistory = false
+    var stars: Double? = nil
+    var liked = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            CardContent(media: media, showEpisode: showEpisode, showProgress: showProgress, label: label, textOnFocus: textOnFocus, inHistory: inHistory)
+            CardContent(media: media, showEpisode: showEpisode, showProgress: showProgress, label: label, textOnFocus: textOnFocus, inHistory: inHistory, stars: stars, liked: liked)
         }
         .buttonStyle(GlassCardStyle())
         .mediaMenu(MenuTarget(media, showEpisode: showEpisode))
@@ -25,6 +27,8 @@ private struct CardContent: View {
     let label: String?
     let textOnFocus: Bool
     let inHistory: Bool
+    let stars: Double?
+    let liked: Bool
     @Environment(\.isFocused) private var focused
 
     var body: some View {
@@ -44,7 +48,7 @@ private struct CardContent: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
             }
-            if inHistory && focused, let watchedAt = formatDate(media.watchedAt) {
+            if inHistory && focused && label == nil, let watchedAt = formatDate(media.watchedAt) {
                 HStack(spacing: 12) {
                     Image(systemName: media.rewatch == true ? "arrow.triangle.2.circlepath" : "eye.fill")
                     Text(watchedAt).font(HTFont.bold(24))
@@ -69,6 +73,15 @@ private struct CardContent: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                    if stars != nil || liked {
+                        HStack(spacing: 14) {
+                            if let stars {
+                                Stars(value: stars, size: 22)
+                            }
+                            OpinionBadges(liked: liked, size: 22)
+                        }
+                        .foregroundStyle(.white)
+                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 12)
@@ -113,25 +126,8 @@ private struct MediaMenuModifier: ViewModifier {
     @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
-        if let user = app.user {
-            content.contextMenu {
-                let media = target.media
-                let inWatchlist = media.inWatchlist == true
-                Button(L(inWatchlist ? "media_remove_watchlist" : "media_add_watchlist"), systemImage: inWatchlist ? "bookmark.fill" : "bookmark") {
-                    app.setWatchlist(media, !inWatchlist)
-                }
-                if target.complete {
-                    Button(L("media_set_not_watched"), systemImage: "eye.slash") { app.clearProgress(target) }
-                } else {
-                    Button(L("media_set_watched"), systemImage: "checkmark") { app.setWatched(target) }
-                }
-                if user.hasPerm(PERM_RECOMMEND) {
-                    Button(L("media_set_feature"), systemImage: "star") { app.dialog = .feature(media, nil) }
-                }
-                if !target.complete && target.pourcent > 0 && target.pourcent < 100 {
-                    Button(L("media_clear_progress"), systemImage: "trash", role: .destructive) { app.clearProgress(target) }
-                }
-            }
+        if app.user != nil {
+            content.contextMenu { MediaMenuItems(target: target, app: app) }
         } else {
             content
         }

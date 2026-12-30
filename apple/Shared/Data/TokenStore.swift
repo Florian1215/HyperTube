@@ -67,6 +67,15 @@ final class TokenStore: @unchecked Sendable {
         }
     }
 
+    func replaceTokens(_ id: Int, _ token: Token) {
+        locked {
+            guard var account = _accounts.first(where: { $0.user.id == id }) else { return }
+            account.access = token.access
+            account.refresh = token.refresh ?? account.refresh
+            replace(account)
+        }
+    }
+
     func select(_ id: Int) {
         locked {
             guard pending == nil, _accounts.contains(where: { $0.user.id == id }) else { return }

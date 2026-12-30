@@ -16,6 +16,13 @@ struct StreamError: Error {
     var transcodeDown: Bool { code == "transcode_unreachable" }
 }
 
+enum UserList: Hashable {
+    case following, followers, blocked
+}
+
+private let NEWEST_COMMENTS = "-updated_at"
+private let STATUS_RETRIES = 4
+
 final class Repository: @unchecked Sendable {
     let api: APIClient
 
@@ -70,6 +77,21 @@ final class Repository: @unchecked Sendable {
         if let season { body["season_number"] = season }
         if let episode { body["episode_number"] = episode }
         try await api.send("PATCH", "\(type)/\(id)/progress/", body: body)
+    }
+
+    func logView(_ type: String, _ id: String, watchedAt: Date, rewatch: Bool, season: Int?, episode: Int?) async throws {
+        var body: [String: Any] = ["progress": 0, "pourcent": 100, "complete": true, "watched_at": watchedAt.ISO8601Format(), "rewatch": rewatch]
+        if let season { body["season_number"] = season }
+        if let episode { body["episode_number"] = episode }
+        try await api.send("PATCH", "\(type)/\(id)/progress/", body: body)
+    }
+
+    func setPaused(_ seriesId: String, paused: Bool) async throws {
+        try await api.send(paused ? "POST" : "DELETE", "series/\(seriesId)/pause/")
+    }
+
+    func hideFromContinue(_ type: String, _ id: String) async throws {
+        try await api.send("DELETE", "\(type)/\(id)/continue-watching/")
     }
 
     func savePlayback(_ type: String, _ id: String, progress: Double, pourcent: Double, minutes: [Int], duration: Double,
@@ -136,8 +158,11 @@ final class Repository: @unchecked Sendable {
         return ["season_number": season, "episode_number": episode]
     }
 
-    func startStream(torrentId: String, season: Int?, episode: Int?) async throws -> URL {
+    func startStream(torrentId: String, season: Int?, episode: Int?, onWaiting: () -> Void = {}) async throws -> URL {
         var stream: TorrentStream = try await api.send("POST", "torrents/\(torrentId)/", body: episodeBody(season, episode))
+        if !stream.ready && stream.status != "error" {
+            onWaiting()
+        }
         while true {
             try Task.checkCancellation()
             if stream.ready, let url = URL(string: ServerConfig.apiURL + stream.stream) {
@@ -147,8 +172,57 @@ final class Repository: @unchecked Sendable {
                 throw StreamError(message: stream.error, code: stream.errorCode)
             }
             try await Task.sleep(for: .seconds(2))
-            stream = try await api.get("torrents/\(torrentId)/", query: ["season_number": season, "episode_number": episode])
+            stream = try await torrentStatus(torrentId, season, episode)
         }
+    }
+
+    private func torrentStatus(_ torrentId: String, _ season: Int?, _ episode: Int?) async throws -> TorrentStream {
+        let query: [String: Any?] = ["season_number": season, "episode_number": episode]
+        for _ in 0..<STATUS_RETRIES {
+            do {
+                return try await api.get("torrents/\(torrentId)/", query: query)
+            } catch let error as URLError where error.code != .cancelled {
+                try await Task.sleep(for: .seconds(2))
+            }
+        }
+        return try await api.get("torrents/\(torrentId)/", query: query)
+    }
+
+    func setDefaultTorrent(_ media: MediaDetails, torrentId: String?, season: Int, episode: Int) async throws {
+        try await api.send(torrentId == nil ? "DELETE" : "PUT", "\(media.type)/\(media.id)/torrents/default/",
+                           query: episodeQuery(media, season, episode), body: torrentId.map { ["torrent_id": $0] })
+    }
+
+    func joinPreview(torrentId: String, viewer: String, season: Int?, episode: Int?) async throws -> PreviewState {
+        try await api.send("POST", "torrents/\(torrentId)/preview/", body: episodeBody(season, episode).merging(["viewer": viewer]) { $1 })
+    }
+
+    func leavePreview(torrentId: String, viewer: String) async throws {
+        try await api.send("DELETE", "torrents/\(torrentId)/preview/", body: ["viewer": viewer])
+    }
+
+    func comments(_ type: String, _ id: String, page: Int) async throws -> Page<Comment> {
+        try await api.get("\(type)/\(id)/comments/", query: ["ordering": NEWEST_COMMENTS, "page": page])
+    }
+
+    func userComments(_ userId: Int, page: Int) async throws -> Page<Comment> {
+        try await api.get("users/\(userId)/comments/", query: ["ordering": NEWEST_COMMENTS, "page": page])
+    }
+
+    func publishComment(_ type: String, _ id: String, content: String) async throws {
+        try await api.send("POST", "\(type)/\(id)/comments/", body: ["content": content])
+    }
+
+    func editComment(_ commentId: Int, content: String) async throws {
+        try await api.send("PATCH", "comments/\(commentId)/", body: ["content": content])
+    }
+
+    func deleteComment(_ commentId: Int) async throws {
+        try await api.send("DELETE", "comments/\(commentId)/")
+    }
+
+    func currentUpdate() async throws -> SiteUpdate? {
+        (try await api.get("updates/current/") as CurrentUpdate).update
     }
 
     func preloadStream(torrentId: String, season: Int, episode: Int) async {
@@ -184,12 +258,28 @@ final class Repository: @unchecked Sendable {
         try await user("me")
     }
 
-    func history(_ userId: Int, type: String, page: Int) async throws -> Page<Media> {
-        try await api.get("users/\(userId)/history/", query: ["type": type, "page": page])
+    func library(_ userId: Int, _ name: String, query: [String: Any?]) async throws -> LibraryPage {
+        try await api.get("users/\(userId)/library/\(name)/", query: query)
     }
 
-    func watchlist(_ userId: Int, page: Int) async throws -> Page<Media> {
-        try await api.get("users/\(userId)/watchlist/", query: ["page": page])
+    func users(_ list: UserList, of userId: Int, page: Int) async throws -> Page<User> {
+        switch list {
+        case .following: try await api.get("users/\(userId)/following/", query: ["page": page])
+        case .followers: try await api.get("users/\(userId)/followers/", query: ["page": page])
+        case .blocked: try await api.get("users/blocked/", query: ["page": page])
+        }
+    }
+
+    func setBlock(_ userId: Int, block: Bool) async throws -> User {
+        try await api.send(block ? "POST" : "DELETE", "users/\(userId)/block/")
+    }
+
+    func updateUser(_ userId: Int, _ key: String, _ value: Any) async throws {
+        try await api.send("PATCH", "users/\(userId)/", body: [key: value])
+    }
+
+    func closeSessions() async throws -> Token {
+        try await api.send("DELETE", "users/me/sessions/")
     }
 
     func setFollow(_ userId: Int, follow: Bool) async throws -> User {

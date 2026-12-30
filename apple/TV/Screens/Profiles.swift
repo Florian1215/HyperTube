@@ -23,7 +23,7 @@ struct UserView: View {
                 model.load()
             }
         }
-        .onChange(of: app.changes) { Task { await model?.loadTabs() } }
+        .onChange(of: app.changes) { Task { await model?.refresh() } }
     }
 
     @ViewBuilder
@@ -33,26 +33,7 @@ struct UserView: View {
         } else if model.error && model.user == nil {
             ErrorMessage { model.load() }
         } else if let user = model.user {
-            let canFollow = app.user != nil && app.user?.id != user.id
-            VStack(spacing: 36) {
-                HStack(spacing: 48) {
-                    ProfilePicture(user: user, size: 220)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(user.username.uppercased()).font(HTText.title)
-                        if let date = formatDate(user.createdAt) {
-                            Text(L("profile_member_since", date).uppercased()).font(HTText.body)
-                        }
-                    }
-                    .foregroundStyle(Color.dBlack)
-                }
-                if canFollow {
-                    GlassButton(title: L(user.isFollowing == true ? "unfollow" : "follow"), variant: user.isFollowing == true ? .secondary : .primary,
-                                enabled: !model.following) { model.toggleFollow() }
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .glassPanel(radius: 56, padding: 56)
-
+            UserHeader(model: model, user: user)
             HStack(spacing: 20) {
                 ForEach(UserTab.allCases, id: \.self) { tab in
                     GlassChip(title: tab.title, count: model.counts[tab], selected: model.tab == tab) { model.setTab(tab) }
@@ -60,18 +41,101 @@ struct UserView: View {
             }
             .focusSection()
 
-            if model.medias.isEmpty && model.loading {
-                MediaGridPlaceholder()
-            } else if model.medias.isEmpty && model.error {
-                ErrorMessage { model.load() }
-            } else if model.medias.isEmpty {
-                CenteredMessage(text: L(model.tab == .watchlist ? "profile_no_watchlist" : "profile_no_medias"))
+            if !model.isVisible {
+                CenteredMessage(text: model.tab.privateText)
+            } else if let comments = model.comments {
+                CommentList(comments: comments)
             } else {
-                MediaGrid(medias: model.medias, inHistory: model.tab != .watchlist, onLast: model.loadMore)
+                LibraryTools(model: model)
+                library(model)
             }
         } else {
             Placeholder(radius: 56).frame(height: 400)
         }
+    }
+
+    @ViewBuilder
+    private func library(_ model: UserModel) -> some View {
+        if model.medias.isEmpty && model.loading {
+            MediaGridPlaceholder()
+        } else if model.medias.isEmpty && model.error {
+            ErrorMessage { model.reload() }
+        } else if model.medias.isEmpty {
+            CenteredMessage(text: model.tab.emptyText)
+        } else {
+            MediaGrid(medias: model.medias, inHistory: model.tab != .watchlist, label: model.tab.label,
+                      stars: { model.isSelf ? $0.userRating : $0.ownerRating }, showsLikes: model.isSelf, onLast: model.loadMore)
+        }
+    }
+}
+
+private struct UserHeader: View {
+    let model: UserModel
+    let user: User
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let blocked = user.isBlocked == true
+
+        VStack(spacing: 36) {
+            HStack(spacing: 48) {
+                ProfilePicture(user: user, size: 220)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(user.username.uppercased()).font(HTText.title)
+                    if let date = formatDate(user.createdAt) {
+                        Text(L("profile_member_since", date).uppercased()).font(HTText.body)
+                    }
+                }
+                .foregroundStyle(Color.dBlack)
+            }
+            HStack(spacing: 24) {
+                if app.user != nil && !model.isSelf && !blocked {
+                    FollowButton(user: user, enabled: !model.following) { model.toggleFollow() }
+                }
+                GlassButton(title: String.localizedStringWithFormat(L("profile_following_count"), user.followingCount)) { app.open(.users(.following, of: user.id)) }
+                GlassButton(title: String.localizedStringWithFormat(L("profile_followers_count"), user.followersCount)) { app.open(.users(.followers, of: user.id)) }
+                if app.user != nil && !model.isSelf {
+                    Menu {
+                        UserMenuItems(user: user, app: app, onChanged: model.setUser)
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 28, weight: .semibold)).padding(.vertical, 4).accessibilityLabel(L("media_more_options"))
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+            .focusSection()
+        }
+        .frame(maxWidth: .infinity)
+        .glassPanel(radius: 56, padding: 56)
+    }
+}
+
+private struct LibraryTools: View {
+    let model: UserModel
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            TextField(L("filter_search"), text: $text)
+                .submitLabel(.search)
+                .focusSection()
+            ScrollView(.horizontal) {
+                HStack(spacing: 18) {
+                    LibraryMenus(model: model)
+                    if model.page > 0 {
+                        SmallText(String.localizedStringWithFormat(L("library_count"), model.options.count)).padding(.leading, 12)
+                    }
+                }
+                .buttonStyle(.glass)
+                .font(HTText.small)
+                .padding(.vertical, 24)
+                .padding(.horizontal, 10)
+            }
+            .scrollClipDisabled()
+            .focusSection()
+        }
+        .onChange(of: text) { _, text in model.setSearch(text) }
+        .onChange(of: model.tab) { text = "" }
     }
 }
 
@@ -204,13 +268,15 @@ struct MediaGrid: View {
     let medias: [Media]
     var inHistory = false
     var label: (Media) -> String? = { _ in nil }
+    var stars: (Media) -> Double? = { _ in nil }
+    var showsLikes = false
     let onLast: () -> Void
     @Environment(AppModel.self) private var app
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 50), count: 3), spacing: 60) {
             ForEach(Array(medias.enumerated()), id: \.element.listKey) { index, media in
-                MediaCard(media: media, label: label(media), inHistory: inHistory) {
+                MediaCard(media: media, label: label(media), inHistory: inHistory, stars: stars(media), liked: showsLikes && media.liked) {
                     app.open(.media(type: media.type, id: media.id))
                 }
                 .onAppear { if index >= medias.count - 6 { onLast() } }

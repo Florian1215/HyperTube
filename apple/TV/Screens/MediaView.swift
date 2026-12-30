@@ -34,10 +34,12 @@ struct MediaView: View {
         .task {
             let model = model ?? MediaModel(app: app, type: type, id: id, play: play, playEpisode: playEpisode)
             self.model = model
+            model.show()
             if model.media == nil && !model.notFound && !model.error {
                 await model.load()
             }
         }
+        .onDisappear { model?.hide() }
         .onChange(of: app.changes) {
             Task { await model?.refresh() }
         }
@@ -66,7 +68,7 @@ struct MediaView: View {
             MediaHero(media: media, model: model, focus: $heroFocused)
                 .id("hero")
             MediaActions(media: media, model: model)
-            InfoSection(media: media, watchedBy: media.isSeries ? model.episodeDetails?.watchedBy ?? [] : media.watchedBy)
+            InfoSection(media: media, watchedBy: model.watchedBy)
             if media.isSeries {
                 SeasonsSection(serie: media, model: model, tab: seasonShown ?? 1, onTab: { seasonTab = $0 }) { episode in
                     model.selectEpisode(episode)
@@ -128,11 +130,7 @@ private struct MediaHero: View {
         }
         .buttonStyle(GlassCardStyle(radius: 48, focusScale: 1.015))
         .focused(focus)
-        .mediaMenu(model.isSeries
-                   ? MenuTarget(media.asMedia, season: model.watched.season, episode: model.watched.episode,
-                                complete: model.episodeDetails?.complete ?? false, pourcent: model.episodeDetails?.pourcent ?? 0,
-                                progress: model.episodeDetails?.progress ?? 0)
-                   : MenuTarget(media.asMedia))
+        .mediaMenu(model.menuTarget ?? MenuTarget(media.asMedia))
     }
 }
 
@@ -164,24 +162,43 @@ private struct HeroLabel: View {
         .clipped()
     }
 
+    private var startingText: String {
+        guard model.waitingResume else { return L(media.isSeries ? "media_downloading_series" : "media_downloading_movie") }
+        return L("resume_at", formatTime(model.resumeAt)) + "\n" + L(media.isSeries ? "resume_waiting_series" : "resume_waiting_movie")
+    }
+
     @ViewBuilder
     private var status: some View {
+        if let error = model.startError {
+            VStack(spacing: 8) {
+                Text(error.title).font(HTText.bold).lineLimit(2)
+                if let advice = error.advice {
+                    Text(advice).font(HTText.small)
+                }
+            }
+            .foregroundStyle(Color.htBlack)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 18)
+            .background(Color.htRed, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .frame(maxWidth: 1100)
+        }
         if model.starting {
             HStack(spacing: 22) {
                 ProgressView().tint(.white)
-                Text(L(media.isSeries ? "media_downloading_series" : "media_downloading_movie"))
+                Text(startingText)
                     .font(HTText.small)
                     .multilineTextAlignment(.leading)
-                    .frame(maxWidth: 700)
+                    .frame(maxWidth: 800)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 32)
             .padding(.vertical, 20)
             .glassCaption(radius: 36)
-        } else if model.unavailable {
+        } else if model.unavailable || model.sourcesFailure != nil && !model.torrentsLoading {
             let requested = model.torrentRequest?.requested == true
-            Text(L(requested ? (media.isSeries ? "torrent_requested_series" : "torrent_requested_movie")
-                             : (media.isSeries ? "torrent_unavailable_series" : "torrent_unavailable_movie")))
+            Text(model.sourcesFailure?.text ?? L(requested ? (media.isSeries ? "torrent_requested_series" : "torrent_requested_movie")
+                                                           : (media.isSeries ? "torrent_unavailable_series" : "torrent_unavailable_movie")))
                 .font(HTText.small)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -217,15 +234,31 @@ private struct MediaActions: View {
                 if model.starting {
                     GlassButton(title: L("cancel"), icon: "xmark") { model.closePlayer() }
                 }
+                if model.waitingResume {
+                    GlassButton(title: L("resume_start"), icon: "backward.end.fill") { model.startFromBeginning() }
+                }
+                if model.sourcesFailure != nil && !model.torrentsLoading {
+                    GlassButton(title: L("retry"), icon: "arrow.clockwise", variant: .primary) { model.loadEpisodeData() }
+                }
+                if !model.starting && !model.torrents.isEmpty {
+                    GlassButton(title: L("source_button"), icon: "square.stack.3d.up") { app.dialog = .sources(model) }
+                }
                 if app.user != nil {
                     GlassButton(title: L("media_watchlist"), icon: media.inWatchlist == true ? "bookmark.fill" : "bookmark") { model.toggleWatchlist() }
-                }
-                if app.user?.hasPerm(PERM_RECOMMEND) == true {
-                    GlassButton(title: L("media_set_feature"), icon: "star") { app.dialog = .feature(media.asMedia, media) }
                 }
                 if model.unavailable, let request = model.torrentRequest {
                     GlassButton(title: L(request.requested ? "torrent_cancel_request" : (media.isSeries ? "torrent_request_series" : "torrent_request")), icon: request.requested ? "xmark.circle" : "arrow.down.circle",
                                 variant: request.requested ? .secondary : .primary) { model.toggleTorrentRequest() }
+                }
+                GlassButton(title: L("media_more_info"), icon: "info.circle") { app.open(.credits(type: media.type, id: media.id)) }
+                GlassButton(title: L("comments_title"), icon: "text.bubble") { app.open(.comments(type: media.type, id: media.id)) }
+                if app.user != nil, let target = model.menuTarget {
+                    Menu {
+                        MediaMenuItems(target: target, app: app)
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 28, weight: .semibold)).padding(.vertical, 4).accessibilityLabel(L("media_more_options"))
+                    }
+                    .buttonStyle(.glass)
                 }
             }
             .focusSection()
@@ -238,7 +271,6 @@ private struct InfoSection: View {
     let media: MediaDetails
     let watchedBy: [WatchedBy]
     @Environment(AppModel.self) private var app
-    @Environment(\.accent) private var accent
 
     var body: some View {
         Button {
@@ -250,9 +282,9 @@ private struct InfoSection: View {
                 }
                 if media.rating > 0 {
                     InfoRow(name: L("media_rating")) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "star.fill").foregroundStyle(accent)
-                            Text(String(format: "%.1f", media.rating)).font(HTText.bold)
+                        HStack(spacing: 16) {
+                            Text(String(format: "%.1f", media.rating / 2)).font(HTText.bold)
+                            Stars(value: media.rating / 2, size: 26)
                         }
                     }
                 }
@@ -382,8 +414,7 @@ private struct SeasonsSection: View {
                         ) {
                             onEpisode(WatchEpisode(season: season.seasonNumber, episode: episode.episodeNumber, runtime: episode.complete ? 0 : episode.progress))
                         }
-                        .mediaMenu(MenuTarget(serie.asMedia, season: season.seasonNumber, episode: episode.episodeNumber,
-                                              complete: episode.complete, pourcent: episode.pourcent, progress: episode.progress))
+                        .mediaMenu(MenuTarget(serie.asMedia, season: season.seasonNumber, episode: episode.episodeNumber, details: episode))
                     }
                 }
             } else {

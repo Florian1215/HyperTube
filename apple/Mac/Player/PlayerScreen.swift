@@ -18,6 +18,7 @@ struct PlayerScreen: View {
                 .opacity(controlsVisible ? 1 : 0)
                 .animation(.easeInOut(duration: 0.25), value: controlsVisible)
             resumeButton
+            waitingPanel
         }
         .ignoresSafeArea()
         .onContinuousHover { phase in
@@ -135,6 +136,23 @@ struct PlayerScreen: View {
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(visible)
             .animation(.easeInOut(duration: 0.25), value: visible)
+        }
+    }
+
+    @ViewBuilder private var waitingPanel: some View {
+        if session.waitingResume {
+            VStack(spacing: 14) {
+                ProgressView().tint(.white)
+                Text(L("resume_at", formatTime(session.config.startAt))).font(.title2.bold())
+                Text(L(session.config.isEpisode ? "resume_waiting_series" : "resume_waiting_movie")).multilineTextAlignment(.center)
+                Button(L("resume_start"), systemImage: "backward.end.fill") { session.startFromBeginning() }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+            }
+            .foregroundStyle(.white)
+            .padding(28)
+            .frame(maxWidth: 480)
+            .glassEffect(.regular.tint(.black.opacity(0.3)), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
     }
 

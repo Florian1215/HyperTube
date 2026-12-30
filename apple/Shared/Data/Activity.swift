@@ -23,7 +23,8 @@ func groupActivities(_ activities: [Media]) -> [[Media]] {
     for key in episodeOrder {
         let episode = episodes[key]!
         let users = episode.compactMap { $0.user?.id }.sorted().map(String.init).joined(separator: ",")
-        let stackKey = "\(episode[0].type)-\(episode[0].id)/\(users)"
+        let season = episode[0].episode.map { String($0.seasonNumber) } ?? ""
+        let stackKey = "\(episode[0].type)-\(episode[0].id)/\(season)/\(users)"
         if stacks[stackKey] == nil {
             stackOrder.append(stackKey)
             stacks[stackKey] = []

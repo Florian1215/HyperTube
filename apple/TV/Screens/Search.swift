@@ -58,6 +58,15 @@ struct SearchView: View {
             }
         }
         .focusSection()
+        if model.canArrange {
+            HStack(spacing: 18) {
+                GenreMenu(selected: model.genres, onChange: model.setGenres)
+                SortMenu(options: [(nil, L("sort_default"))] + SearchSort.allCases.map { ($0, $0.name) }, selected: model.sort, reversed: model.reversed, onSelect: model.setSort)
+            }
+            .buttonStyle(.glass)
+            .font(HTText.small)
+            .focusSection()
+        }
     }
 
     @ViewBuilder
@@ -70,7 +79,9 @@ struct SearchView: View {
             LazyVGrid(columns: columns, spacing: 50) {
                 ForEach(0..<6, id: \.self) { _ in Placeholder().aspectRatio(10 / 7, contentMode: .fit) }
             }
-        } else if !model.loading && model.isMedia && model.medias.isEmpty {
+        } else if model.isMedia && model.shownMedias.isEmpty && model.searchesFurther {
+            ProgressView().frame(maxWidth: .infinity).task(id: model.page) { model.loadMore() }
+        } else if !model.loading && model.isMedia && model.shownMedias.isEmpty {
             CenteredMessage(text: L("search_no_results"))
         } else if !model.loading && model.type == PEOPLE && model.people.isEmpty {
             CenteredMessage(text: L("search_no_people"))
@@ -79,7 +90,9 @@ struct SearchView: View {
         } else if model.isMedia && model.special == SEARCH_FRIENDS {
             LazyVStack(spacing: 28) {
                 ForEach(model.medias, id: \.listKey) { activity in
-                    ActivityRow(activity: activity) { app.open(.media(type: activity.type, id: activity.id)) }
+                    ActivityRow(activity: activity) {
+                        app.open(.media(type: activity.type, id: activity.id, season: activity.episode?.seasonNumber, episode: activity.episode?.episodeNumber))
+                    }
                         .onAppear { if activity.listKey == model.medias.last?.listKey { model.loadMore() } }
                 }
             }
@@ -87,11 +100,11 @@ struct SearchView: View {
             let upcoming = model.special == SEARCH_UPCOMING
             let showEpisode = upcoming || model.special == SEARCH_CONTINUE
             LazyVGrid(columns: columns, spacing: 60) {
-                ForEach(Array(model.medias.enumerated()), id: \.element.listKey) { index, media in
+                ForEach(Array(model.shownMedias.enumerated()), id: \.element.listKey) { index, media in
                     MediaCard(media: media, showEpisode: showEpisode, showProgress: !upcoming, label: upcoming ? formatDate(media.releaseDate) : nil) {
                         app.open(.media(type: media.type, id: media.id))
                     }
-                    .onAppear { if index >= model.medias.count - 6 { model.loadMore() } }
+                    .onAppear { if index >= model.shownMedias.count - 6 && model.searchesFurther { model.loadMore() } }
                 }
             }
         } else if model.type == PEOPLE {
@@ -104,9 +117,7 @@ struct SearchView: View {
         } else {
             LazyVStack(spacing: 28) {
                 ForEach(Array(model.users.enumerated()), id: \.element.id) { index, user in
-                    UserRow(user: user, canFollow: app.user != nil && app.user?.id != user.id, onFollow: { model.toggleFollow(user) }) {
-                        app.open(.user(id: user.id))
-                    }
+                    UserRow(user: user, onChanged: model.updateUser)
                     .onAppear { if index >= model.users.count - 6 { model.loadMore() } }
                 }
             }
@@ -174,6 +185,10 @@ private struct ActivityRow: View {
                         Text(friend.username).font(HTText.bold)
                     }
                 }
+                if let stars = activity.stars {
+                    Stars(value: stars, size: 24)
+                }
+                OpinionBadges(liked: activity.hasLike, size: 26)
                 if activity.rewatch == true {
                     Label(L("media_rewatch"), systemImage: "arrow.triangle.2.circlepath").font(HTText.small)
                 }
@@ -189,8 +204,9 @@ private struct ActivityRow: View {
     }
 }
 
-private struct PersonCard: View {
+struct PersonCard: View {
     let person: People
+    var role: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -202,8 +218,8 @@ private struct PersonCard: View {
                     .overlay { GlassRim(shape: RoundedRectangle(cornerRadius: 24, style: .continuous)) }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(person.name).font(HTFont.bold(36)).lineLimit(2)
-                    if let department = departmentName(person.department) {
-                        SmallText(department)
+                    if let role = role ?? departmentName(person.department) {
+                        SmallText(role)
                     }
                     if !person.knownFor.isEmpty {
                         Text(person.knownFor.map(\.title).joined(separator: ", "))
@@ -219,31 +235,5 @@ private struct PersonCard: View {
             .padding(20)
         }
         .buttonStyle(GlassRowStyle(radius: 36, focusScale: 1.04))
-    }
-}
-
-private struct UserRow: View {
-    let user: User
-    let canFollow: Bool
-    let onFollow: () -> Void
-    let action: () -> Void
-
-    var body: some View {
-        HStack(spacing: 32) {
-            Button(action: action) {
-                HStack(spacing: 32) {
-                    ProfilePicture(user: user, size: 100)
-                    Text(user.username).font(HTFont.bold(38))
-                    Spacer()
-                }
-                .foregroundStyle(Color.dBlack)
-                .padding(20)
-            }
-            .buttonStyle(GlassRowStyle(radius: 70))
-            if canFollow {
-                GlassButton(title: L(user.isFollowing == true ? "unfollow" : "follow"), variant: user.isFollowing == true ? .secondary : .primary, action: onFollow)
-            }
-        }
-        .focusSection()
     }
 }

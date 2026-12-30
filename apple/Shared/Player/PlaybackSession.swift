@@ -1,7 +1,8 @@
 import AVFoundation
 import Observation
 
-private let MIN_5 = 5.0 * 60
+private let maxPlaybackThreshold = 5.0 * 60
+private let playbackThresholdShare = 0.2
 private let RESUME_MARGIN = 5.0
 private let RESUME_ANNOUNCE_SECONDS = 15.0
 
@@ -11,6 +12,7 @@ final class PlaybackSession {
     struct Config {
         let url: URL
         let startAt: Double
+        let fromStart: Bool
         let runtimeMinutes: Int
         let title: String
         let subtitle: String?
@@ -27,6 +29,7 @@ final class PlaybackSession {
     private(set) var hasFollowing = false
     private(set) var resumePoint: Double?
     private(set) var resumeAnnounced = false
+    private(set) var waitingResume = false
 
     @ObservationIgnored var hasNext: () -> Bool = { false }
     @ObservationIgnored var onProgress: (Double, Double, [Int], Double) async -> Bool = { _, _, _, _ in false }
@@ -115,14 +118,38 @@ final class PlaybackSession {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard !stopped else { return }
-            if let available, available <= config.startAt {
-                waitForResume(config.startAt)
-                begin(at: 0)
+            guard let available, available <= config.startAt else { return begin(at: config.startAt) }
+            if config.fromStart {
+                startFromBeginning()
             } else {
-                begin(at: config.startAt)
+                hold(until: config.startAt)
             }
         }
     }
+
+    func startFromBeginning() {
+        resumeTask?.cancel()
+        waitingResume = false
+        waitForResume(config.startAt)
+        begin(at: 0)
+    }
+
+    private func hold(until target: Double) {
+        waitingResume = true
+        resumeTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, !self.stopped else { return }
+                if self.player.rate > 0 { return self.startFromBeginning() }
+                if let available = self.available, available >= target + RESUME_MARGIN || self.isComplete {
+                    self.waitingResume = false
+                    return self.begin(at: available > target ? target : 0)
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private var isComplete: Bool { player.currentItem?.duration.seconds.isFinite == true }
 
     private func begin(at position: Double) {
         let time = CMTime(seconds: position, preferredTimescale: 600)
@@ -150,7 +177,7 @@ final class PlaybackSession {
                 guard let self, self.resumeTarget != nil else { return }
                 if let available = self.available {
                     if available >= target + RESUME_MARGIN { break }
-                    if self.player.currentItem?.duration.seconds.isFinite == true { return self.clearResume() }
+                    if self.isComplete { return self.clearResume() }
                 }
                 try? await Task.sleep(for: .seconds(2))
             }
@@ -174,6 +201,7 @@ final class PlaybackSession {
         resumeTask?.cancel()
         resumeTask = nil
         resumeTarget = nil
+        if waitingResume { waitingResume = false }
         if resumePoint != nil { resumePoint = nil }
         if resumeAnnounced { resumeAnnounced = false }
     }
@@ -192,6 +220,10 @@ final class PlaybackSession {
         }
     }
 
+    private var playbackThreshold: Double {
+        min(maxPlaybackThreshold, fullDuration * playbackThresholdShare)
+    }
+
     private func tick(_ position: Double) {
         guard !stopped, position.isFinite else { return }
         subtitles.update(position)
@@ -204,7 +236,7 @@ final class PlaybackSession {
             clearResume()
         }
         let seconds = position.rounded(.down)
-        if config.trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15 {
+        if config.trackProgress && !finished && fullDuration > 0 && seconds > playbackThreshold && abs(seconds - lastSent) >= 15 {
             let minutes = watchedMinutes.minutes
             if !minutes.isEmpty {
                 lastSent = seconds
@@ -222,7 +254,7 @@ final class PlaybackSession {
         if next != hasFollowing {
             hasFollowing = next
         }
-        let showNext = next && fullDuration > 0 && position + MIN_5 > fullDuration
+        let showNext = next && fullDuration > 0 && position + playbackThreshold > fullDuration
         if showNext != nextVisible {
             nextVisible = showNext
             if showNext {

@@ -32,7 +32,26 @@ func formatRuntime(_ minutes: Int) -> String {
     String(format: "%dh%02d", minutes / 60, minutes % 60)
 }
 
+func displayCountry(_ code: String) -> String {
+    Locale.current.localizedString(forRegionCode: code) ?? code
+}
+
+func formatMoney(_ value: Int?) -> String? {
+    guard let value, value > 0 else { return nil }
+    return value.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+}
+
+func starText(_ value: Double) -> String {
+    String(repeating: "★", count: Int(value)) + (value.truncatingRemainder(dividingBy: 1) == 0 ? "" : "½")
+}
+
+private let TMDB_CANTONESE = "cn"
+private let CANTONESE = "yue"
+
 func displayLanguage(_ code: String?) -> String? {
-    guard let code, !code.isEmpty, code != "und" else { return nil }
+    guard var code, !code.isEmpty, code != "und" else { return nil }
+    if code == TMDB_CANTONESE {
+        code = CANTONESE
+    }
     return Locale.current.localizedString(forLanguageCode: code)?.capitalized(with: Locale.current) ?? code
 }

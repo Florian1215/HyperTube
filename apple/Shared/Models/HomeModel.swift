@@ -11,6 +11,7 @@ final class HomeModel {
     var comingSoon: [Media] = []
     var directStream: [Media] = []
     var friends: [[Media]] = []
+    var update: SiteUpdate?
     var error = false
     @ObservationIgnored private var seed = UInt64.random(in: 1...UInt64.max)
 
@@ -31,10 +32,12 @@ final class HomeModel {
         async let streamSeries = list(SERIES, SEARCH_DIRECTSTREAM)
         async let continueWatching = user != nil ? ((try? await repository.continueWatching(user!.id)) ?? []) : []
         async let comingSoon = user != nil ? ((try? await repository.comingSoon(user!.id)) ?? []) : []
+        async let update = try? await repository.currentUpdate()
         async let friends = user != nil ? ((try? await repository.followingActivity()) ?? []) : []
 
         let (fm, fs, mv, sr, tr, sm, ss) = await (featuredMovies, featuredSeries, movies, series, topRated, streamMovies, streamSeries)
         let (cw, cs, fr) = await (continueWatching, comingSoon, friends)
+        let news = await update
         guard !Task.isCancelled else { return }
 
         var random = SeededRandom(seed: seed)
@@ -43,6 +46,7 @@ final class HomeModel {
         mostRated = notWatched(tr).shuffled(using: &random)
         self.continueWatching = cw
         self.comingSoon = cs
+        self.update = news ?? nil
         directStream = (notWatched(sm) + notWatched(ss)).sorted { ($0.lastWatchedAt ?? "") > ($1.lastWatchedAt ?? "") }
         self.friends = groupActivities(fr.filter { $0.backdropUrl?.isEmpty == false })
         error = fm == nil && mv == nil
