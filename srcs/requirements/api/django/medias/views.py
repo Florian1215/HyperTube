@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from config.errors import MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, TORRENT_NOT_FOUND
+from config.pagination import TorrentPagination
 from medias.context import LangHistoryContext
 from medias.fetch import get_media_collection, get_or_fetch_media, fetch_search, filter_obscure_movies, \
     set_custom_backdrops
@@ -168,6 +169,7 @@ def get_default_target(media, params):
 
 class MediaTorrentsApiView(generics.ListAPIView):
     serializer_class = MediaTorrentSerializer
+    pagination_class = TorrentPagination
     filter_backends = []
 
     selected = None

@@ -55,6 +55,13 @@ class SelectedTorrentTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(self.get_torrents(ordering='size')), 1)
 
+    def test_selected_among_more_than_a_page(self):
+        for number in range(30):
+            create_torrent(self.media, f'big-{number}', 30)
+        create_torrent(self.media, 'ideal')
+        self.assertEqual(len(self.get_torrents()), 31)
+        self.assertEqual(self.get_selected(), ['ideal'])
+
     def test_nothing_the_installed_apps_read_is_removed(self):
         create_torrent(self.media, 'a')
         self.assertLessEqual({'id', 'title', 'status', 'quality', 'size', 'language', 'seeders', 'peers', 'is_season_pack', 'is_complete_pack', 'is_default'},

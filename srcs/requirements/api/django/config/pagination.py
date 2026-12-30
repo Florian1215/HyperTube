@@ -17,3 +17,7 @@ class CustomPagination(PageNumberPagination):
             'previous': self.get_previous_link(),
             'results': data,
         })
+
+
+class TorrentPagination(CustomPagination):
+    page_size = 1000
