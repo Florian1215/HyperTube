@@ -492,6 +492,8 @@
     "deleteDownload": "Delete the download",
     "deleteAll": "Delete all",
     "deleteAllTitle": "Delete the downloads of this page",
+    "automatic": "Automatic",
+    "automaticTitle": "Start of the video downloaded in advance while its page is open",
     "noDownloads": "No download or viewing.",
     "view": "Viewing",
     "date": "Date",

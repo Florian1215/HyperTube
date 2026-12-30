@@ -300,13 +300,25 @@ class PreviewTests(TestCase):
         download = DownloadMedia.objects.get(id='other')
         self.assertEqual((download.is_preview, download.requested_by), (False, self.user))
 
-    def test_hidden_from_the_admin(self):
+    def test_shown_to_the_admin(self):
         self.open()
         self.client.force_authenticate(User.objects.create_superuser('admin'))
-        get_ids = lambda: [d['id'] for d in self.client.get('/api/v1/admin-panel/downloads/').json()['results']]
-        self.assertEqual(get_ids(), [])
+
+        def get_rows(query=''):
+            rows = self.client.get(f'/api/v1/admin-panel/downloads/{query}').json()['results']
+            return [(row['id'], row['is_preview'], row['requested_by'] and row['requested_by']['username']) for row in rows]
+
+        self.assertEqual(get_rows(), [('t', True, None)])
+        DownloadMedia.objects.update(status='error')
+        self.assertEqual(get_rows(), [])
+        DownloadMedia.objects.update(error='Stalled')
+        self.assertEqual(get_rows(), [('t', True, None)])
+        DownloadMedia.objects.update(status='downloading', error=None)
+        Torrent.objects.update(file=b'x')
+        self.assertEqual(get_rows('?imported=1'), [])
         self.watch()
-        self.assertEqual(get_ids(), ['t'])
+        self.assertEqual(get_rows(), [('t', False, 'admin')])
+        self.assertEqual(get_rows('?imported=1'), [('t', False, 'admin')])
 
     def test_stopped_preview_is_not_a_failure(self):
         create_torrent(self.media, 'worse', 3.4, quality='720p')

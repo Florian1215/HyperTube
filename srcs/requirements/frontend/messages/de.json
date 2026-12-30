@@ -492,6 +492,8 @@
     "deleteDownload": "Download löschen",
     "deleteAll": "Alle löschen",
     "deleteAllTitle": "Downloads dieser Seite löschen",
+    "automatic": "Automatisch",
+    "automaticTitle": "Anfang des Videos, im Voraus geladen, solange die Seite geöffnet ist",
     "noDownloads": "Kein Download und keine Wiedergabe.",
     "view": "Wiedergabe",
     "date": "Datum",

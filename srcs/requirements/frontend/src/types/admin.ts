@@ -34,6 +34,7 @@ export interface iAdminDownload {
     left_after: number | null
     played_seconds: number | null
     is_watching: boolean
+    is_preview: boolean
 }
 
 export interface iAdminView {

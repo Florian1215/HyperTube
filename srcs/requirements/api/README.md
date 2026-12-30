@@ -1441,6 +1441,7 @@ Always `204`: ignored with an account (the history is used), and on a download s
 every player has the same ones. `?raw` on a `.vtt` gives it without its delay. For the admins only, `{id}` being the one of the download:
 
 - `GET /admin-panel/downloads/?imported=1`: only the downloads of the .torrent files given to the requests (`is_imported` in the whole list)
+- `is_preview` in this list: `true` while only the start is downloaded in advance, `requested_by` being `null`
 - `watched_pourcent` in this list: % watched by the user who started the download, or by the last visitor without an account when it was one
 - `launch` in this list: `launched` once a player loaded the video, `waiting` while one waits for it to be ready, `left` when it stopped asking
   (for 90 seconds) before, `null` when nobody waited for it (next episode downloaded in advance, import, failure shown to the user)

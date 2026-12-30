@@ -142,7 +142,11 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
                 <span className="shrink-0 uppercase">{[download.is_imported && t("sourceImport"), download.quality, download.language].filter(Boolean).map((detail) => ` · ${detail}`).join("")}</span>
             </p>
         </AdminCell>
-        <AdminCell><UserCell user={download.requested_by}/></AdminCell>
+        <AdminCell>
+            {download.is_preview ?
+                <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap" title={t("automaticTitle")}>{t("automatic")}</span> :
+                <UserCell user={download.requested_by}/>}
+        </AdminCell>
         <AdminCell className="whitespace-nowrap">
             <p>{formatMonthDate(download.created_at, locale, true)}</p>
             {download.is_watching ?

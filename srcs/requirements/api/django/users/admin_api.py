@@ -106,7 +106,7 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
         model = DownloadMedia
         fields = ['kind', 'id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
                   'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'seen_at',
-                  'launch', 'left_after', 'played_seconds', 'is_watching']
+                  'launch', 'left_after', 'played_seconds', 'is_watching', 'is_preview']
 
     def get_is_watching(self, obj):
         return obj.id in self.context['watching']
@@ -193,17 +193,21 @@ def get_download_views():
     return res
 
 
+def get_visible_downloads():
+    return DownloadMedia.objects.exclude(is_preview=True, status='error', error=None)
+
+
 class AdminDownloadsApiView(generics.ListAPIView):
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminDownloadSerializer
     filter_backends = []
 
     def get_queryset(self):
-        downloads = DownloadMedia.objects.filter(is_preview=False).select_related('torrent__media', 'requested_by') \
+        downloads = get_visible_downloads().select_related('torrent__media', 'requested_by') \
             .prefetch_related('torrent__media__languages').defer('torrent__file') \
             .annotate(is_imported=Q(torrent__file__isnull=False)).order_by('-created_at')
         if 'imported' in self.request.query_params:
-            downloads = downloads.filter(is_imported=True)
+            downloads = downloads.filter(is_imported=True, is_preview=False)
         return downloads
 
     def get_serializer_context(self):
@@ -218,7 +222,7 @@ class AdminDownloadsApiView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         if 'imported' in request.query_params:
             return super().list(request, *args, **kwargs)
-        lines = [(date, 'download', key) for date, key in DownloadMedia.objects.filter(is_preview=False).values_list('created_at', 'id')]
+        lines = [(date, 'download', key) for date, key in get_visible_downloads().values_list('created_at', 'id')]
         lines += [(date, 'view', str(key)) for date, key in get_download_views()]
         page = self.paginate_queryset(sorted(lines, reverse=True))
         keys = {kind: [key for _, line_kind, key in page if line_kind == kind] for kind in ('download', 'view')}
