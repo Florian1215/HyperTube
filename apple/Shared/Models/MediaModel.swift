@@ -53,7 +53,7 @@ final class MediaModel {
 
     var episodeDetails: Episode? { season?.episodes.first { $0.episodeNumber == watched.episode } }
 
-    var best: Torrent? { torrents.first { $0.isSelected } }
+    var best: Torrent? { torrents.best }
 
     private var episodeKey: String { isSeries ? "\(watched.season)-\(watched.episode)" : "movie" }
 
@@ -265,7 +265,7 @@ final class MediaModel {
 
         Task {
             let torrents = try? await repository.torrents(media, season: following.season, episode: following.episode)
-            if let best = torrents?.first(where: { $0.isSelected }) {
+            if let best = torrents?.best {
                 await repository.preloadStream(torrentId: best.id, season: following.season, episode: following.episode)
             }
         }

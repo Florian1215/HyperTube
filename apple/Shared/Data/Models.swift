@@ -451,6 +451,10 @@ struct Torrent: Codable, Hashable {
     }
 }
 
+extension [Torrent] {
+    var best: Torrent? { first { $0.isSelected } ?? first }
+}
+
 struct TorrentStream: Decodable {
     var status = ""
     var stream = ""
