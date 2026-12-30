@@ -275,6 +275,10 @@ export function torrentStreamStatus(torrentId: string, episode_number?: number, 
     return apiClient<tTorrentStream>(`torrents/${torrentId}/${params.size ? `?${params}` : ""}`);
 }
 
+export function getSelectedTorrent(torrents?: iTorrent[]) {
+    return torrents?.find((torrent) => torrent.is_selected) ?? torrents?.[0];
+}
+
 export function useTorrents(media?: iMedia, season_number?: number, episode_number?: number, excludedIds: string[] = []) {
     const isSerie = media?.type === "series";
     const exclude = excludedIds.join(",");

@@ -2,7 +2,7 @@
 
 import React, {useEffect, useRef, useState} from "react";
 import {useParams, useSearchParams} from "next/navigation";
-import {tTorrentStream, torrentStreaming, torrentStreamStatus, updateDefaultTorrent, updateTorrentRequest, useMedia, useTorrentRequest, useTorrents} from "@/services/medias.service";
+import {getSelectedTorrent, tTorrentStream, torrentStreaming, torrentStreamStatus, updateDefaultTorrent, updateTorrentRequest, useMedia, useTorrentRequest, useTorrents} from "@/services/medias.service";
 import LoadError, {isPageError} from "@/components/LoadError";
 import MediaHero from "@/components/MediaHero";
 import hasPerm from "@/utils/hasPerm";
@@ -113,7 +113,7 @@ export default function MediaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlEpisode?.season, urlEpisode?.episode, media]);
     const queryClient = useQueryClient();
-    const bestTorrent = torrents?.results.find((torrent) => torrent.is_selected);
+    const bestTorrent = getSelectedTorrent(torrents?.results);
     const previewedTorrent = !urlEpisode && (!torrentId || torrentId === bestTorrent?.id) ? bestTorrent?.id : undefined;
     usePreview(previewedTorrent, type === "series" ? watchedEpisode.episode : undefined, type === "series" ? watchedEpisode.season : undefined);
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
@@ -141,7 +141,7 @@ export default function MediaPage() {
     const preloadedTorrent = useRef<string | undefined>(undefined);
     const followingSeasonNumber = followingEpisode?.season ?? watchedEpisode.season;
     const {data: followingTorrents} = useTorrents(preloadFollowing ? media : undefined, followingSeasonNumber, followingEpisode?.episode);
-    const followingTorrent = followingTorrents?.results.find((torrent) => torrent.is_selected);
+    const followingTorrent = getSelectedTorrent(followingTorrents?.results);
 
     useEffect(() => {
         if (!preloadFollowing || !followingEpisode || !followingTorrent)

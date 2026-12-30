@@ -10,6 +10,7 @@ import Pagination from "@/components/ui/Pagination";
 import {DownloadIcon, SortIcon, StarIcon} from "@/components/Icons";
 import IconButton from "@/components/ui/Button/IconButton";
 import {API_URL} from "@/services/apiClient";
+import {getSelectedTorrent} from "@/services/medias.service";
 import {tT} from "@/types/utils";
 
 type SortKey = "title" | "status" | "quality" | "size" | "language" | "seeders";
@@ -31,7 +32,7 @@ export default function SelectTorrentModal() {
     const setDefaultTorrent = activeModal.setDefaultTorrent;
     const [defaultChoice, setDefaultChoice] = useState<{torrents: iTorrent[], id: string | null, selectedId: string | null}>();
     const defaultId = defaultChoice?.torrents === torrents ? defaultChoice.id : (torrents.find((torrent) => torrent.is_default)?.id ?? null);
-    const selectedId = defaultChoice?.torrents === torrents ? defaultChoice.selectedId : torrents.find((torrent) => torrent.is_selected)?.id;
+    const selectedId = defaultChoice?.torrents === torrents ? defaultChoice.selectedId : getSelectedTorrent(torrents)?.id;
 
     const toggleDefault = async (torrentId: string) => {
         if (!setDefaultTorrent)
