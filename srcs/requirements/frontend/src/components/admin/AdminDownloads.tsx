@@ -7,13 +7,13 @@ import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
 import {iAdminView, iAdminViewedDownload, iDownloadList, tDownloadSort} from "@/types/admin";
-import {MEDIA_TYPES, tMedia} from "@/types/utils";
+import {MEDIA_TYPES} from "@/types/utils";
 import formatDuration from "@/utils/formatDuration";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
-import FilterSelect from "@/components/ui/FilterSelect";
 import IconButton from "@/components/ui/Button/IconButton";
+import RadioButton from "@/components/ui/Button/RadioButton";
 import {SortIcon, TrashIcon} from "@/components/Icons";
 import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
@@ -93,10 +93,10 @@ export default function AdminDownloads() {
         <AdminTable loading={loading} grouped={true} headers={["",
             <div key="media" className="flex items-center gap-3">
                 {renderSort("media")}
-                <FilterSelect label={t("filterByType")} value={list.type ?? ""} onChange={(value) => changeList({type: (value || undefined) as tMedia | undefined})} active={!!list.type}>
-                    <option value="">{tProfile("all")}</option>
-                    {MEDIA_TYPES.map((type) => <option key={type} value={type}>{tSearch(type)}</option>)}
-                </FilterSelect>
+                <div role="group" aria-label={t("filterByType")} className="flex items-center gap-1.5 font-body tracking-normal">
+                    {[undefined, ...MEDIA_TYPES].map((type) =>
+                        <RadioButton key={type ?? "all"} small={true} selected={list.type === type} onClick={() => changeList({type})}>{type ? tSearch(type) : tProfile("all")}</RadioButton>)}
+                </div>
             </div>,
             renderSort("user"), renderSort("date"), renderSort("size"), renderSort("status"),
             !loading && downloadIds.length > 0 && <IconButton key="delete-all" onClick={() => confirmDeleteAll(downloadIds)} disabled={deletingAll}
