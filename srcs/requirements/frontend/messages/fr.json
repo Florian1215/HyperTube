@@ -205,10 +205,6 @@
     "password": "Mot de passe",
     "account": "Compte",
     "showOwnActivity": "Voir mon historique dans l'activité des amis",
-    "playback": "Lecture",
-    "preloadVideos": "Téléchargement automatique",
-    "preloadVideosOn": "Le début d'une vidéo est téléchargé quand vous ouvrez sa page, pour qu'elle démarre plus vite.",
-    "preloadVideosOff": "Une vidéo n'est téléchargée que lorsque vous cliquez sur Regarder.",
     "historyVisibility": "Visibilité de l'historique",
     "visibility": {
       "public": "Public",

@@ -47,7 +47,7 @@ class UserAdmin(BaseUserAdmin):
                        'followers_table', 'watchlist_table')
     fieldsets = (
         (None, {'fields': ('avatar_large', 'username', 'password')}),
-        ('Profile', {'fields': ('color', 'preferred_language', 'history_visibility', 'show_own_activity', 'preload_videos', 'profile_picture')}),
+        ('Profile', {'fields': ('color', 'preferred_language', 'history_visibility', 'show_own_activity', 'profile_picture')}),
         ('Activity', {'fields': ('stats', 'last_login', 'created_at')}),
         ('History', {'fields': ('history_table',)}),
         ('Following', {'fields': ('following_table',)}),

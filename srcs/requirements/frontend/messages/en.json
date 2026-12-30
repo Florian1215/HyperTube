@@ -205,10 +205,6 @@
     "password": "Password",
     "account": "Account",
     "showOwnActivity": "Show my history in Friends' activity",
-    "playback": "Playback",
-    "preloadVideos": "Automatic download",
-    "preloadVideosOn": "The start of a video is downloaded when you open its page, so that it starts faster.",
-    "preloadVideosOff": "A video is only downloaded when you click on Watch.",
     "historyVisibility": "History visibility",
     "visibility": {
       "public": "Public",

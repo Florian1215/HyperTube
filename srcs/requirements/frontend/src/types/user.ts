@@ -30,6 +30,5 @@ export interface iUser {
     is_blocked?: boolean
     history_visibility?: tHistoryVisibility
     show_own_activity?: boolean
-    preload_videos?: boolean
     preferred_language?: tPreferredLanguage
 }
