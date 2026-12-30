@@ -21,9 +21,10 @@ from config.exceptions import external_service
 from medias.models import Media
 from medias.services.tmdb import TMDBService
 from torrents.imports import import_torrent
-from torrents.models import STREAM_EPISODE_RE, DownloadMedia, FileDeletionError, StreamSubtitle, TorrentRequest
+from torrents.models import STREAM_EPISODE_RE, DownloadMedia, FileDeletionError, StreamSubtitle, Torrent, TorrentRequest
 from torrents.subtitles import convert_to_vtt, get_subtitles
 from torrents.viewing import VIEWING_TIMEOUT, get_viewed_streams
+from users.library import remove_accents
 from users.models import User, UserFollow, UserHistory, UserWatchlist
 from users.permissions import IsSiteAdmin
 from users.serializers import UserSerializer
@@ -191,6 +192,35 @@ def get_visible_downloads():
     return DownloadMedia.objects.exclude(is_preview=True, status='error', error=None)
 
 
+STATUS_ORDER = [value for value, _ in Torrent.STATUS_CHOICES]
+
+
+def sort_by_media(download, lang):
+    return remove_accents(media_title(download.torrent.media, lang)).casefold(), *(number or 0 for number in download.get_episode_numbers())
+
+
+def sort_by_user(download, lang):
+    return remove_accents(download.requested_by.username).casefold() if download.requested_by and not download.is_preview else None
+
+
+def sort_by_size(download, lang):
+    return AdminDownloadSerializer.get_size(download)
+
+
+def sort_by_status(download, lang):
+    return STATUS_ORDER.index(download.status)
+
+
+DOWNLOAD_SORTS = {'media': sort_by_media, 'user': sort_by_user, 'size': sort_by_size, 'status': sort_by_status}
+
+
+def sort_downloads(downloads, get_value, descending):
+    values = {download.id: get_value(download) for download in downloads}
+    known = [download for download in downloads if values[download.id] is not None]
+    unknown = [download for download in downloads if values[download.id] is None]
+    return sorted(known, key=lambda download: values[download.id], reverse=descending) + unknown
+
+
 class AdminDownloadsApiView(generics.ListAPIView):
     permission_classes = [IsSiteAdmin]
     serializer_class = AdminDownloadSerializer
@@ -216,9 +246,18 @@ class AdminDownloadsApiView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         if 'imported' in request.query_params:
             return super().list(request, *args, **kwargs)
+        params = request.query_params
         views = get_download_views()
-        downloads = sorted(self.get_queryset(), reverse=True,
-                           key=lambda d: max([d.created_at, *(seen_at for seen_at, _ in views.get(d.id, []))]))
+        downloads = self.get_queryset()
+        if params.get('type') in ('movies', 'series'):
+            downloads = downloads.filter(torrent__media__type=params['type'])
+        descending = params.get('order') != 'asc'
+        get_value = DOWNLOAD_SORTS.get(params.get('sort'))
+        lang = self.get_serializer_context()['lang']
+        downloads = sort_downloads(downloads, lambda d: max([d.created_at, *(seen_at for seen_at, _ in views.get(d.id, []))]),
+                                   descending or get_value is not None)
+        if get_value is not None:
+            downloads = sort_downloads(downloads, lambda d: get_value(d, lang), descending)
         page = self.paginate_queryset(downloads)
         view_ids = {d.id: [view_id for _, view_id in views.get(d.id, [])] for d in page}
         played = get_played_views().filter(id__in=[view_id for ids in view_ids.values() for view_id in ids]).select_related('user')

@@ -3,6 +3,14 @@ import {tMedia} from "@/types/utils";
 
 export type tDownloadStatus = "not-downloaded" | "downloading" | "transcoding" | "completed" | "error";
 
+export type tDownloadSort = "media" | "user" | "date" | "size" | "status";
+
+export interface iDownloadList {
+    sort: tDownloadSort
+    order: "asc" | "desc"
+    type?: tMedia
+}
+
 export interface iAdminMedia {
     id: number
     type: tMedia

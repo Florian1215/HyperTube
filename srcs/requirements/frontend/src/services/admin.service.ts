@@ -1,14 +1,16 @@
 import useApiQuery from "@/hooks/useApiQuery";
 import apiClient, {getApiFileUrl} from "@/services/apiClient";
 import {tListResponse} from "@/types/api";
-import {iAdminDownload, iAdminRequest, iAdminSubtitle, iAdminUser, iAdminViewedDownload} from "@/types/admin";
+import {iAdminDownload, iAdminRequest, iAdminSubtitle, iAdminUser, iAdminViewedDownload, iDownloadList} from "@/types/admin";
 
 const DOWNLOADS_REFRESH_DELAY = 15000;
 
-export function useAdminDownloads(page: number, enabled = true) {
+export function useAdminDownloads(page: number, {sort, order, type}: iDownloadList, enabled = true) {
+    const params = new URLSearchParams({page: String(page), sort, order, ...(type && {type})});
+
     return useApiQuery(
-        ["admin-downloads", page],
-        (locale, signal) => apiClient<tListResponse<iAdminViewedDownload>>(`admin-panel/downloads/?page=${page}`, locale, {signal}),
+        ["admin-downloads", page, sort, order, type],
+        (locale, signal) => apiClient<tListResponse<iAdminViewedDownload>>(`admin-panel/downloads/?${params}`, locale, {signal}),
         enabled,
         undefined,
         () => DOWNLOADS_REFRESH_DELAY

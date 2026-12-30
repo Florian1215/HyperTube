@@ -496,6 +496,7 @@
     "automatic": "Automatic",
     "automaticTitle": "Start of the video downloaded in advance while its page is open",
     "noDownloads": "No download.",
+    "filterByType": "Filter by type",
     "seen": "Watched",
     "date": "Date",
     "noRequests": "No request.",

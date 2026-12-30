@@ -6,32 +6,51 @@ import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
-import {iAdminView, iAdminViewedDownload} from "@/types/admin";
+import {iAdminView, iAdminViewedDownload, iDownloadList, tDownloadSort} from "@/types/admin";
+import {MEDIA_TYPES, tMedia} from "@/types/utils";
 import formatDuration from "@/utils/formatDuration";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
+import FilterSelect from "@/components/ui/FilterSelect";
 import IconButton from "@/components/ui/Button/IconButton";
-import {TrashIcon} from "@/components/Icons";
+import {SortIcon, TrashIcon} from "@/components/Icons";
 import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
 const COLUMNS_COUNT = 7;
+const DESCENDING_FIRST: tDownloadSort[] = ["date", "size"];
 
 export default function AdminDownloads() {
     const [index, setIndex] = useState(1);
+    const [list, setList] = useState<iDownloadList>({sort: "date", order: "desc"});
     const t = useTranslations("adminPanel");
+    const tSearch = useTranslations("search");
+    const tProfile = useTranslations("profile");
     const locale = useLocale();
     const {execute} = useApiMutation();
     const {openModal} = useModal();
     const queryClient = useQueryClient();
     const [deletingAll, setDeletingAll] = useState(false);
-    const {data: downloads} = useAdminDownloads(index);
+    const {data: downloads} = useAdminDownloads(index, list);
     const lastPage = downloads ? Math.max(1, Math.ceil(downloads.count / downloads.per_page)) : index;
     const outOfRange = index > lastPage;
 
     if (outOfRange)
         setIndex(lastPage);
+
+    const changeList = (changes: Partial<iDownloadList>) => {
+        setList((current) => ({...current, ...changes}));
+        setIndex(1);
+    };
+
+    const changeSort = (sort: tDownloadSort) => {
+        const firstOrder = DESCENDING_FIRST.includes(sort) ? "desc" : "asc";
+        const reversedOrder = list.order === "asc" ? "desc" : "asc";
+        changeList({sort, order: list.sort === sort ? reversedOrder : firstOrder});
+    };
+
+    const renderSort = (sort: tDownloadSort) => <SortButton key={sort} label={t(sort)} order={list.sort === sort ? list.order : undefined} onClick={() => changeSort(sort)}/>;
 
     const deleteAll = async (ids: string[]) => {
         setDeletingAll(true);
@@ -66,10 +85,20 @@ export default function AdminDownloads() {
 
     const downloadIds = downloads?.results.map(({id}) => id) ?? [];
 
-    if (downloads && downloads.count === 0)
+    const isEmpty = downloads?.count === 0;
+
+    if (isEmpty && !list.type)
         return (<SmallText>{t("noDownloads")}</SmallText>);
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
-        <AdminTable loading={loading} grouped={true} headers={["", t("media"), t("user"), t("date"), t("size"), t("status"),
+        <AdminTable loading={loading} grouped={true} headers={["",
+            <div key="media" className="flex items-center gap-3">
+                {renderSort("media")}
+                <FilterSelect label={t("filterByType")} value={list.type ?? ""} onChange={(value) => changeList({type: (value || undefined) as tMedia | undefined})} active={!!list.type}>
+                    <option value="">{tProfile("all")}</option>
+                    {MEDIA_TYPES.map((type) => <option key={type} value={type}>{tSearch(type)}</option>)}
+                </FilterSelect>
+            </div>,
+            renderSort("user"), renderSort("date"), renderSort("size"), renderSort("status"),
             !loading && downloadIds.length > 0 && <IconButton key="delete-all" onClick={() => confirmDeleteAll(downloadIds)} disabled={deletingAll}
                                     hoverColor="red" title={t("deleteAllTitle")} className="block ml-auto uppercase disabled:opacity-50">{t("deleteAll")}</IconButton>]}>
             {downloads?.results.map((download) => <Fragment key={download.id}>
@@ -78,7 +107,15 @@ export default function AdminDownloads() {
                 <tr aria-hidden={true}><td colSpan={COLUMNS_COUNT} className="h-3 p-0"/></tr>
             </Fragment>)}
         </AdminTable>
+        {isEmpty && <SmallText>{t("noDownloads")}</SmallText>}
     </Pagination>);
+}
+
+function SortButton({label, order, onClick}: {label: string, order?: iDownloadList["order"], onClick: () => void}) {
+    return (<IconButton accent={true} pressed={!!order} onClick={onClick} className="flex items-center gap-1 uppercase">
+        {label}
+        {order && <SortIcon sideUp={order === "desc"} color="current"/>}
+    </IconButton>);
 }
 
 function WatchingNow() {

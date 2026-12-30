@@ -496,6 +496,7 @@
     "automatic": "Automatique",
     "automaticTitle": "Début de la vidéo téléchargé à l’avance pendant que sa page est ouverte",
     "noDownloads": "Aucun téléchargement.",
+    "filterByType": "Filtrer par type",
     "seen": "Vu",
     "date": "Date",
     "noRequests": "Aucune demande.",

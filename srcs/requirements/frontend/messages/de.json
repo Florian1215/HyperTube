@@ -496,6 +496,7 @@
     "automatic": "Automatisch",
     "automaticTitle": "Anfang des Videos, im Voraus geladen, solange die Seite geöffnet ist",
     "noDownloads": "Kein Download.",
+    "filterByType": "Nach Typ filtern",
     "seen": "Gesehen",
     "date": "Datum",
     "noRequests": "Keine Anfrage.",

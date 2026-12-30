@@ -187,6 +187,28 @@ class ViewsInDownloadsTests(TestCase):
         self.watch(self.other, 1)
         self.assertEqual((self.get_ids(), self.get_viewers()), (['t0', 't1'], {'t0': ['other'], 't1': []}))
 
+    def test_sort_and_filter(self):
+        self.download(0, 10)
+        self.download(1, 2)
+        serie = Media.objects.create(type='series', tmdb_id=2, original_title='Élite', year='2025', rating=8, vote_count=8, status='Released',
+                                     original_language='en', runtime=50, fetched_at=self.now)
+        Torrent.objects.filter(id='t1').update(media=serie)
+        DownloadMedia.objects.create(id='t2', torrent=Torrent.objects.create(
+            id='t2', media=self.media, title='Movie', url=URL, size=1, seeders=1, peers=1, quality='', language='', published_at=self.now),
+            status='error', error='x', size=5)
+        DownloadMedia.objects.filter(id='t2').update(created_at=self.now - timedelta(hours=20))
+        DownloadMedia.objects.filter(id='t1').update(requested_by=self.other, size=3)
+
+        def ids(query):
+            return [row['id'] for row in self.get(query)['results']]
+
+        self.assertEqual((ids(''), ids('?sort=date&order=asc'), ids('?sort=unknown')), (['t1', 't0', 't2'], ['t2', 't0', 't1'], ['t1', 't0', 't2']))
+        self.assertEqual((ids('?sort=size&order=desc'), ids('?sort=size&order=asc')), (['t2', 't1', 't0'], ['t0', 't1', 't2']))
+        self.assertEqual((ids('?sort=user&order=asc'), ids('?sort=user&order=desc')), (['t1', 't0', 't2'], ['t0', 't1', 't2']))
+        self.assertEqual((ids('?sort=media&order=asc'), ids('?sort=media&order=desc')), (['t1', 't0', 't2'], ['t0', 't2', 't1']))
+        self.assertEqual((ids('?sort=status&order=asc'), ids('?sort=status&order=desc')), (['t1', 't0', 't2'], ['t2', 't1', 't0']))
+        self.assertEqual((ids('?type=movies'), ids('?type=series'), self.get('?type=series')['count']), (['t0', 't2'], ['t1'], 1))
+
     def test_viewers_under_their_download(self):
         self.download(0, 10)
         self.assertIsNone(self.get()['results'][0]['seen_at'])
