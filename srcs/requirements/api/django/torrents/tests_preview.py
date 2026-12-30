@@ -224,6 +224,14 @@ class PreviewTests(TestCase):
         self.assertEqual(self.open(), {'status': 'downloading', 'is_preview': False})
         self.assertFalse(PreviewViewer.objects.exists())
 
+    def test_disabled_in_the_settings(self):
+        self.assertTrue(self.client.get('/api/v1/users/me/').json()['preload_videos'])
+        response = self.client.patch(f'/api/v1/users/{self.user.id}/', {'preload_videos': False}, format='json')
+        self.assertEqual((response.status_code, response.json()['preload_videos']), (200, False))
+        self.user.refresh_from_db()
+        self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
+        self.assertEqual(self.watch().status_code, 201)
+
     def test_guest_limit(self):
         for id in ('u', 'v', 'w'):
             create_torrent(self.media, id)

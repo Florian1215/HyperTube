@@ -134,7 +134,7 @@ class PreviewApiView(TorrentsApiView):
 
     def is_allowed(self):
         if self.request.user.is_authenticated:
-            return True
+            return self.request.user.preload_videos
         slot, _ = ANONYMOUS_DOWNLOADS.take(get_visitor(self.request))
         if slot is not None:
             ANONYMOUS_DOWNLOADS.release(slot)

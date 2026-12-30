@@ -205,6 +205,10 @@
     "password": "Passwort",
     "account": "Konto",
     "showOwnActivity": "Meinen Verlauf in der Aktivität der Freunde anzeigen",
+    "playback": "Wiedergabe",
+    "preloadVideos": "Automatischer Download",
+    "preloadVideosOn": "Der Anfang eines Videos wird beim Öffnen seiner Seite heruntergeladen, damit es schneller startet.",
+    "preloadVideosOff": "Ein Video wird erst heruntergeladen, wenn du auf Ansehen klickst.",
     "historyVisibility": "Sichtbarkeit des Verlaufs",
     "visibility": {
       "public": "Öffentlich",

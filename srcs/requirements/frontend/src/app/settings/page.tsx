@@ -7,7 +7,7 @@ import {HISTORY_VISIBILITIES, iToken, iUser, tHistoryVisibility} from "@/types/u
 import useNotification from "@/contexts/NotificationContext";
 import {useLocale, useTranslations} from "next-intl";
 import Form from "@/components/ui/Form";
-import {closeOtherSessions, deleteUser, patchUser, PICTURE_MAX_SIZE_MB, PICTURE_TYPES, postNewPassword, updateOwnActivity, uploadProfilePicture} from "@/services/users.service";
+import {closeOtherSessions, deleteUser, patchUser, PICTURE_MAX_SIZE_MB, PICTURE_TYPES, postNewPassword, updateOwnActivity, updatePreloadVideos, uploadProfilePicture} from "@/services/users.service";
 import useModal from "@/contexts/ModalContext";
 import useApiMutation from "@/hooks/useApiMutation";
 import ProfilePicture from "@/components/ProfilePicture";
@@ -16,7 +16,7 @@ import PageMeta from "@/components/PageMeta";
 import RadioButton from "@/components/ui/Button/RadioButton";
 import SmallText from "@/components/ui/SmallText";
 import IconToggle from "@/components/ui/IconToggle";
-import {EyeIcon} from "@/components/Icons";
+import {DownloadIcon, EyeIcon} from "@/components/Icons";
 import {useQueryClient} from "@tanstack/react-query";
 import {MEDIA_TYPES} from "@/types/utils";
 import {SEARCH_FRIENDS} from "@/services/medias.service";
@@ -45,6 +45,7 @@ export default function Page() {
             <AvatarSection user={user} updateUser={updateUser}/>
             <ProfileSection user={user} updateUser={updateUser}/>
             <HistoryVisibilitySection user={user} updateUser={updateUser}/>
+            <PlaybackSection user={user} updateUser={updateUser}/>
             <LetterboxdSection user={user}/>
             <PasswordSection/>
             <AccountSection/>
@@ -106,6 +107,24 @@ function HistoryVisibilitySection({user, updateUser}: {user: iUser, updateUser?:
         <IconToggle val={!!user.show_own_activity} setter={(show) => void changeOwnActivity(show)} icon={<EyeIcon size={18} color="current"/>} className="mt-1 text-xs! sm:text-sm!">
             <span className="custom-caps-trim -translate-y-px">{t("showOwnActivity")}</span>
         </IconToggle>
+    </div>);
+}
+
+function PlaybackSection({user, updateUser}: {user: iUser, updateUser?: (patch: Partial<iUser>) => void}) {
+    const t = useTranslations("settings");
+    const {execute} = useApiMutation();
+
+    const changePreload = async (preload: boolean) => {
+        if (await execute((locale) => updatePreloadVideos(locale, user.id, preload)))
+            updateUser?.({preload_videos: preload});
+    };
+
+    return (<div className="flex flex-col gap-3 items-center w-full">
+        <p className="uppercase font-bold">{t("playback")}</p>
+        <IconToggle val={user.preload_videos !== false} setter={(preload) => void changePreload(preload)} icon={<DownloadIcon size={18} color="current"/>} className="text-xs! sm:text-sm!">
+            <span className="custom-caps-trim -translate-y-px">{t("preloadVideos")}</span>
+        </IconToggle>
+        <SmallText className="text-[0.6875rem]! sm:text-xs!">{t(user.preload_videos !== false ? "preloadVideosOn" : "preloadVideosOff")}</SmallText>
     </div>);
 }
 

@@ -60,7 +60,7 @@ export default function MediaPage() {
     const params = useParams();
     const id = params.id as string;
     const type = params.type as tMedia;
-    const {user} = useAuth();
+    const {user, loading: userLoading} = useAuth();
     const {data: media, error, refetch} = useMedia(type, id);
     const [torrentId, setTorrentId] = useState<string | undefined>();
     const [startVideo, setStartVideo] = useState(false);
@@ -114,7 +114,8 @@ export default function MediaPage() {
     }, [urlEpisode?.season, urlEpisode?.episode, media]);
     const queryClient = useQueryClient();
     const bestTorrent = getSelectedTorrent(torrents?.results);
-    const previewedTorrent = !urlEpisode && (!torrentId || torrentId === bestTorrent?.id) ? bestTorrent?.id : undefined;
+    const canPreview = !userLoading && user?.preload_videos !== false && !urlEpisode;
+    const previewedTorrent = canPreview && (!torrentId || torrentId === bestTorrent?.id) ? bestTorrent?.id : undefined;
     usePreview(previewedTorrent, type === "series" ? watchedEpisode.episode : undefined, type === "series" ? watchedEpisode.season : undefined);
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
     const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
