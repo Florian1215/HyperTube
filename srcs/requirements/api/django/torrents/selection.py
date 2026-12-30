@@ -40,7 +40,7 @@ def get_best_torrent(torrents, media, season_number=None, episode_number=None, e
     season = media.seasons.filter(season_number=season_number).first() if is_series else None
     episode_count = season.episodes.count() if season else 0
     expected = EPISODE_SIZE if is_series else MOVIE_SIZE
-    statuses = dict(DownloadMedia.objects.filter(torrent__in=torrents).values_list('id', 'status'))
+    statuses = dict(DownloadMedia.objects.filter(torrent__in=torrents).exclude(is_preview=True, status='error', error=None).values_list('id', 'status'))
     scored = []
     for torrent in torrents:
         video_size = get_video_size(torrent, episode_count)

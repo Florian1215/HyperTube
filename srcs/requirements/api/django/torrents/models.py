@@ -18,6 +18,9 @@ STREAM_EPISODE_RE = re.compile(r'/(?:s(\d+))?e(\d+)$')
 WAITING_TIMEOUT = timedelta(seconds=90)
 
 
+IN_PROGRESS = ['downloading', 'transcoding']
+
+
 class FileDeletionError(Exception):
     pass
 
@@ -107,6 +110,7 @@ class DownloadMedia(models.Model):
     waited_at = models.DateTimeField(null=True, blank=True)
     launched_at = models.DateTimeField(null=True, blank=True)
     played_seconds = models.IntegerField(null=True, blank=True)
+    is_preview = models.BooleanField(default=False)
 
     def __str__(self):
         return self.torrent.title
@@ -134,6 +138,15 @@ class DownloadMedia(models.Model):
     def compute_size(self):
         stream_dir = settings.STREAM_DIR / self.id
         return sum(f.stat().st_size for f in stream_dir.rglob('*') if f.is_file())
+
+
+class PreviewViewer(models.Model):
+    id = models.CharField(primary_key=True, max_length=64)
+    download = models.ForeignKey(DownloadMedia, on_delete=models.CASCADE, related_name='viewers')
+    seen_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'{self.download_id} - {self.id}'
 
 
 class StreamSubtitle(models.Model):

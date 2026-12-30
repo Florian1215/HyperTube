@@ -7,7 +7,7 @@ from django.db.models.functions import Coalesce, Greatest
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils.http import content_disposition_header
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, Throttled
+from rest_framework.exceptions import APIException, NotFound, Throttled
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import serializers, status
@@ -20,6 +20,7 @@ from torrents.fetch import to_int
 from torrents.models import DownloadMedia, Torrent, TorrentReplacement
 from torrents.native_hls import MASTER_PLAYLIST, NATIVE_PLAYLIST, get_native_file
 from torrents.pack_seasons import recall_season
+from torrents.preview import has_free_worker, join_preview, leave_preview
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
 from torrents.viewing import mark_as_viewed
@@ -103,7 +104,7 @@ class TorrentsApiView(APIView):
         stream_id = torrent.get_stream_id(episode_number, season_number)
         user = request.user if request.user.is_authenticated else None
         slot = None
-        if user is None and not DownloadMedia.objects.filter(id=stream_id).exclude(status='error').exists():
+        if user is None and not DownloadMedia.objects.filter(id=stream_id, is_preview=False).exclude(status='error').exists():
             slot, wait = ANONYMOUS_DOWNLOADS.take(get_visitor(request))
             if slot is None:
                 raise Throttled(wait, ANONYMOUS_DOWNLOAD_LIMIT.format(count=ANONYMOUS_DOWNLOADS.count))
@@ -117,6 +118,52 @@ class TorrentsApiView(APIView):
         if not started:
             return self.get_response(torrent, stream_id, download.status, status.HTTP_200_OK, download.error, download.progress)
         return self.get_response(torrent, stream_id, 'downloading', status.HTTP_201_CREATED)
+
+
+class PreviewSerializer(serializers.Serializer):
+    viewer = serializers.CharField(max_length=64)
+
+
+class PreviewApiView(TorrentsApiView):
+    http_method_names = ['post', 'delete', 'options']
+
+    def get_viewer(self):
+        serializer = PreviewSerializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data['viewer']
+
+    def is_allowed(self):
+        if self.request.user.is_authenticated:
+            return True
+        slot, _ = ANONYMOUS_DOWNLOADS.take(get_visitor(self.request))
+        if slot is not None:
+            ANONYMOUS_DOWNLOADS.release(slot)
+        return slot is not None
+
+    def start(self, torrent, viewer, episode_number, season_number):
+        if not has_free_worker() or not self.is_allowed():
+            return None
+        lang = get_download_language(self.request.user, torrent.media)
+        try:
+            return start_download(torrent, lang, None, episode_number, season_number, viewers=[viewer])[0]
+        except APIException:
+            return None
+
+    def post(self, request, *args, **kwargs):
+        viewer = self.get_viewer()
+        expire_inactive_downloads()
+        torrent, season_number, episode_number = self.get_target(request.data)
+        download = join_preview(torrent.get_stream_id(episode_number, season_number), viewer)
+        if download is None:
+            download = self.start(torrent, viewer, episode_number, season_number)
+        return Response({
+            'status': download.status if download else 'not-downloaded',
+            'is_preview': bool(download and download.is_preview),
+        })
+
+    def delete(self, request, *args, **kwargs):
+        leave_preview(self.get_viewer())
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DownloadProgressSerializer(serializers.Serializer):

@@ -106,8 +106,17 @@ def make_room(needed):
     return enough
 
 
+def get_needed_space(torrent, episode_number=None):
+    return max(MIN_FREE_SPACE, get_download_size(torrent, episode_number) * SIZE_FACTOR + FREE_MARGIN)
+
+
+def check_disk_space(torrent, episode_number=None):
+    if get_free_space() < get_needed_space(torrent, episode_number):
+        raise InsufficientStorage(NOT_ENOUGH_DISK_SPACE)
+
+
 def ensure_disk_space(torrent, episode_number=None):
-    needed = max(MIN_FREE_SPACE, get_download_size(torrent, episode_number) * SIZE_FACTOR + FREE_MARGIN)
+    needed = get_needed_space(torrent, episode_number)
     if make_room(needed):
         return
     notify_not_enough_space(f'{torrent.title} ({torrent.id})', needed)

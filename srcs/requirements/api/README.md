@@ -1417,6 +1417,18 @@ Returns the HLS playlist (`stream.m3u8`).
 
 Playlist of the native iOS player, built on request from the files of the stream (`torrents/native_hls.py`): `stream.m3u8` with the subtitles and the names of the tracks, for the menu of iOS.
 
+### POST /torrents/{id}/preview/
+
+Downloads the first 5% in advance while a page is open (`torrents/preview.py`): `{"viewer", "season_number", "episode_number"}`,
+`viewer` being a random id of the page. To send again every 30 seconds: without news for 150 seconds, the viewer has left.
+`POST /torrents/{id}/` unlocks the rest. Without any viewer left, the download and its files are deleted.
+
+**Response:** `200 OK`, `{"status": "downloading", "is_preview": true}`. `not-downloaded` when the server is too busy or too full.
+
+### DELETE /torrents/{id}/preview/
+
+`{"viewer"}` left the page. Always `204`.
+
 ### PATCH /downloads/{id}/progress/
 
 `{"pourcent"}` watched by a visitor without an account, `{id}` being the one of the stream (`{torrent}`, `{torrent}/e3`, `{torrent}/s1e3`).

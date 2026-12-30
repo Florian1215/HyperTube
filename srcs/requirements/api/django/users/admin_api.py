@@ -179,7 +179,7 @@ def get_played_views():
 
 def get_download_views():
     downloads = {}
-    for download in DownloadMedia.objects.select_related('torrent__media').defer('torrent__file'):
+    for download in DownloadMedia.objects.filter(is_preview=False).select_related('torrent__media').defer('torrent__file'):
         downloads.setdefault(get_video(download), []).append(download)
     views = get_played_views().filter(media__in={media_id for media_id, *_ in downloads}).values_list(
         'id', 'user_id', 'seen_at', 'updated_at', 'media_id', 'episode__season__season_number', 'episode__episode_number')
@@ -199,7 +199,7 @@ class AdminDownloadsApiView(generics.ListAPIView):
     filter_backends = []
 
     def get_queryset(self):
-        downloads = DownloadMedia.objects.select_related('torrent__media', 'requested_by') \
+        downloads = DownloadMedia.objects.filter(is_preview=False).select_related('torrent__media', 'requested_by') \
             .prefetch_related('torrent__media__languages').defer('torrent__file') \
             .annotate(is_imported=Q(torrent__file__isnull=False)).order_by('-created_at')
         if 'imported' in self.request.query_params:
@@ -218,7 +218,7 @@ class AdminDownloadsApiView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         if 'imported' in request.query_params:
             return super().list(request, *args, **kwargs)
-        lines = [(date, 'download', key) for date, key in DownloadMedia.objects.values_list('created_at', 'id')]
+        lines = [(date, 'download', key) for date, key in DownloadMedia.objects.filter(is_preview=False).values_list('created_at', 'id')]
         lines += [(date, 'view', str(key)) for date, key in get_download_views()]
         page = self.paginate_queryset(sorted(lines, reverse=True))
         keys = {kind: [key for _, line_kind, key in page if line_kind == kind] for kind in ('download', 'view')}
