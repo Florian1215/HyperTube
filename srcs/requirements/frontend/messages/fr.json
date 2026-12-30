@@ -496,6 +496,8 @@
     "view": "Visionnage",
     "date": "Date",
     "noRequests": "Aucune demande.",
+    "deleteRequest": "Supprimer la demande",
+    "deleteRequestWarning": "{count, plural, one {La demande sera supprimée.} other {La demande sera supprimée pour les # personnes qui l''ont faite.}}",
     "uploadTorrent": "Uploader un torrent",
     "uploadingTorrent": "Envoi…",
     "imports": "Importés",

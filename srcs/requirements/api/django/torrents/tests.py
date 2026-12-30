@@ -109,6 +109,16 @@ class AdminRequestsTests(TestCase):
         self.assertEqual(self.give(torrent_request, self.user, self.admin).status_code, 404)
         self.assertEqual(TorrentRequest.objects.get().user, self.user)
 
+    def delete(self, torrent_request):
+        return self.client.delete(f'/api/v1/admin-panel/requests/{torrent_request.id}/').status_code
+
+    def test_deleted_for_everyone(self):
+        torrent_request, _ = self.ask(self.user), self.ask(self.admin)
+        available = self.ask(User.objects.create_user('other'), available_at=timezone.now())
+        movie = TorrentRequest.objects.create(user=self.user, media=self.media)
+        self.assertEqual([self.delete(torrent_request), self.delete(torrent_request), self.delete(available)], [204, 404, 404])
+        self.assertEqual(set(TorrentRequest.objects.all()), {available, movie})
+
     def test_old_release_is_still_searched(self):
         torrent_request = self.ask(self.user)
 
@@ -138,6 +148,7 @@ class AdminRequestsTests(TestCase):
     def test_only_for_the_admins(self):
         torrent_request = self.ask(self.admin)
         self.client.force_authenticate(self.user)
+        self.assertEqual(self.delete(torrent_request), 403)
         self.assertEqual(self.give(torrent_request, self.admin, self.user).status_code, 403)
 
     def test_users_search(self):

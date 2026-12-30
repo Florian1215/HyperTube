@@ -7,7 +7,7 @@ from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityAp
 from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView, LetterboxdImportApiView, LetterboxdNotFoundApiView, \
     LetterboxdSuggestionsApiView
 from medias.urls import get_media_path
-from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadImdbApiView, AdminDownloadsApiView, AdminRequestImportApiView, AdminRequestsApiView, \
+from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadImdbApiView, AdminDownloadsApiView, AdminRequestDeleteApiView, AdminRequestImportApiView, AdminRequestsApiView, \
     AdminRequestUserApiView, AdminSubtitleApiView, AdminSubtitlesApiView, AdminUsersApiView
 from users.sessions import CloseSessionsView, PasswordView
 
@@ -21,6 +21,7 @@ urlpatterns = [
     path('admin-panel/downloads/<path:pk>/subtitles/<str:file>/', AdminSubtitleApiView.as_view(), name='admin-subtitle'),
     path('admin-panel/downloads/<path:pk>/', AdminDownloadDeleteApiView.as_view(), name='admin-download-delete'),
     path('admin-panel/requests/', AdminRequestsApiView.as_view(), name='admin-requests'),
+    path('admin-panel/requests/<int:pk>/', AdminRequestDeleteApiView.as_view(), name='admin-request-delete'),
     path('admin-panel/requests/<int:pk>/import/', AdminRequestImportApiView.as_view(), name='admin-request-import'),
     path('admin-panel/requests/<int:pk>/user/', AdminRequestUserApiView.as_view(), name='admin-request-user'),
     path('admin-panel/users/', AdminUsersApiView.as_view(), name='admin-users'),

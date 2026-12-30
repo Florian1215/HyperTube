@@ -78,6 +78,10 @@ export function useAdminRequests(page: number, enabled = true) {
     );
 }
 
+export function deleteAdminRequest(locale: string, requestId: number) {
+    return apiClient<void>(`admin-panel/requests/${requestId}/`, locale, {method: "DELETE"});
+}
+
 export function uploadRequestTorrent(locale: string, requestId: number, file: File) {
     const body = new FormData();
 

@@ -496,6 +496,8 @@
     "view": "Wiedergabe",
     "date": "Datum",
     "noRequests": "Keine Anfrage.",
+    "deleteRequest": "Anfrage löschen",
+    "deleteRequestWarning": "{count, plural, one {Die Anfrage wird gelöscht.} other {Die Anfrage wird für alle # Personen gelöscht, die sie gestellt haben.}}",
     "uploadTorrent": "Torrent hochladen",
     "uploadingTorrent": "Wird hochgeladen…",
     "imports": "Importiert",

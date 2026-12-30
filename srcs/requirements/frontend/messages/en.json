@@ -496,6 +496,8 @@
     "view": "Viewing",
     "date": "Date",
     "noRequests": "No request.",
+    "deleteRequest": "Delete the request",
+    "deleteRequestWarning": "{count, plural, one {The request will be deleted.} other {The request will be deleted for the # people who made it.}}",
     "uploadTorrent": "Upload a torrent",
     "uploadingTorrent": "Uploading…",
     "imports": "Imported",

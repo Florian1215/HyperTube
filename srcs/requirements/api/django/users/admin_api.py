@@ -370,6 +370,19 @@ class AdminRequestsApiView(generics.ListAPIView):
         return {**super().get_serializer_context(), 'lang': get_language_from_request(self.request)[:2]}
 
 
+class AdminRequestDeleteApiView(APIView):
+    permission_classes = [IsSiteAdmin]
+
+    @staticmethod
+    def delete(request, pk):
+        pending = TorrentRequest.objects.filter(available_at__isnull=True)
+        torrent_request = pending.filter(pk=pk).first()
+        if torrent_request is None:
+            raise NotFound(TORRENT_REQUEST_NOT_FOUND)
+        pending.filter(media=torrent_request.media_id, season=torrent_request.season_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class AdminRequestImportApiView(APIView):
     permission_classes = [IsSiteAdmin]
     MAX_FILE_SIZE = 10 * 1024 * 1024
