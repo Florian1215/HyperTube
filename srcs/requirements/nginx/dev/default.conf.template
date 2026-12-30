@@ -10,12 +10,31 @@ map $http_x_forwarded_proto $forwarded_proto {
     ''      $scheme;
 }
 
+map $uri $checked_agent {
+    default     $http_user_agent;
+    /robots.txt '';
+}
+
+map $checked_agent $blocked_bot {
+    default 0;
+    "~*(facebookexternalhit|facebot|whatsapp|twitterbot|slackbot|discordbot|telegrambot|linkedinbot|applebot)" 0;
+    "~*cubot" 0;
+    "~*(bot\b|bot[/_-]|crawl|spider|slurp|scrapy|scraper|headless|phantomjs)" 1;
+    "~*(meta-externalagent|meta-externalfetcher|bytespider|chatgpt-user|claude-web|claude-user|anthropic-ai|perplexity|cohere-ai|google-extended|google-inspectiontool|googleother|mediapartners-google|bingpreview|ia_archiver)" 1;
+    "~*(censys|zgrab|masscan|nmap|nikto|sqlmap|nuclei|wpscan|expanse|internetmeasurement|l9explore|l9tcpid|httpx)" 1;
+    "~*^(curl|wget|python|go-http-client|libwww-perl|aiohttp|node-fetch|axios|undici|java/|ruby|php)" 1;
+}
+
 server {
     listen ${HTTP_PORT};
     server_name _;
 
     client_max_body_size 10m;
     absolute_redirect off;
+
+    if ($blocked_bot) {
+        return 403;
+    }
 
     add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex" always;
 
