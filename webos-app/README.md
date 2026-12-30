@@ -15,4 +15,7 @@ The texts and the fonts are taken from `tv-app` by `build.mjs`.
 
 The app runs from `file://`: webOS lets installed apps call any server, so the API needs no CORS header.
 
-Not ported: several accounts, light mode, featuring a media, searching and following users, the stacks of the friends activity.
+Several accounts can be used on the same TV: the round picture at the top right switches between them.
+A long press on a movie, a series, an episode or a user opens its menu.
+
+Not ported: light mode, writing a comment, the settings of the account (Letterboxd included), and the admin pages.
