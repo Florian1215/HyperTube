@@ -10,6 +10,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 interface HyperTubeApi {
     @GET("{type}/")
@@ -88,6 +89,44 @@ interface HyperTubeApi {
         @Query("episode_number") episode: Int? = null,
     ): TorrentStream
 
+    @HTTP(method = "PUT", path = "{type}/{id}/torrents/default/", hasBody = true)
+    suspend fun setDefaultTorrent(
+        @Path("type") type: String,
+        @Path("id") id: String,
+        @Query("season_number") season: Int?,
+        @Query("episode_number") episode: Int?,
+        @Body body: JsonObject,
+    ): Response<ResponseBody>
+
+    @HTTP(method = "DELETE", path = "{type}/{id}/torrents/default/")
+    suspend fun removeDefaultTorrent(
+        @Path("type") type: String,
+        @Path("id") id: String,
+        @Query("season_number") season: Int?,
+        @Query("episode_number") episode: Int?,
+    ): Response<ResponseBody>
+
+    @POST("torrents/{id}/preview/")
+    suspend fun joinPreview(@Path("id") id: String, @Body body: JsonObject): PreviewState
+
+    @HTTP(method = "DELETE", path = "torrents/{id}/preview/", hasBody = true)
+    suspend fun leavePreview(@Path("id") id: String, @Body body: JsonObject): Response<ResponseBody>
+
+    @POST("series/{id}/pause/")
+    suspend fun pauseSeries(@Path("id") id: String): Response<ResponseBody>
+
+    @HTTP(method = "DELETE", path = "series/{id}/pause/")
+    suspend fun resumeSeries(@Path("id") id: String): Response<ResponseBody>
+
+    @HTTP(method = "DELETE", path = "{type}/{id}/continue-watching/")
+    suspend fun hideFromContinue(@Path("type") type: String, @Path("id") id: String): Response<ResponseBody>
+
+    @GET("{type}/{id}/comments/")
+    suspend fun comments(@Path("type") type: String, @Path("id") id: String, @Query("ordering") ordering: String, @Query("page") page: Int): Page<Comment>
+
+    @GET("updates/current/")
+    suspend fun currentUpdate(): CurrentUpdate
+
     @GET("people/")
     suspend fun people(@Query("search") search: String, @Query("page") page: Int): Page<People>
 
@@ -109,11 +148,20 @@ interface HyperTubeApi {
     @HTTP(method = "DELETE", path = "users/{id}/follow/")
     suspend fun unfollow(@Path("id") id: Int): User
 
-    @GET("users/{id}/history/")
-    suspend fun history(@Path("id") id: Int, @Query("type") type: String, @Query("page") page: Int): Page<Media>
+    @POST("users/{id}/block/")
+    suspend fun block(@Path("id") id: Int): User
 
-    @GET("users/{id}/watchlist/")
-    suspend fun watchlist(@Path("id") id: Int, @Query("page") page: Int): Page<Media>
+    @HTTP(method = "DELETE", path = "users/{id}/block/")
+    suspend fun unblock(@Path("id") id: Int): User
+
+    @GET("users/{id}/{list}/")
+    suspend fun relatedUsers(@Path("id") id: Int, @Path("list") list: String, @Query("page") page: Int): Page<User>
+
+    @GET("users/{id}/comments/")
+    suspend fun userComments(@Path("id") id: Int, @Query("ordering") ordering: String, @Query("page") page: Int): Page<Comment>
+
+    @GET("users/{id}/library/{name}/")
+    suspend fun library(@Path("id") id: Int, @Path("name") name: String, @QueryMap params: Map<String, String>): LibraryPage
 
     @GET("users/{id}/continue-watching/")
     suspend fun continueWatching(@Path("id") id: Int): Page<Media>

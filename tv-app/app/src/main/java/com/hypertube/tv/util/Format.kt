@@ -1,11 +1,13 @@
 package com.hypertube.tv.util
 
 import android.icu.text.RelativeDateTimeFormatter
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
+import java.util.Currency
 import java.util.Locale
 
 fun parseDate(value: String?): LocalDate? {
@@ -29,7 +31,19 @@ fun formatTime(seconds: Long): String {
 
 fun formatRuntime(minutes: Int): String = "%dh%02d".format(minutes / 60, minutes % 60)
 
-fun displayLanguage(code: String?): String? = code?.let { Locale(it).getDisplayLanguage(Locale.getDefault()).ifBlank { it } }
+fun displayCountry(code: String): String = Locale("", code).getDisplayCountry(Locale.getDefault()).ifBlank { code }
+
+fun formatMoney(value: Long): String? = value.takeIf { it > 0 }?.let {
+    NumberFormat.getCurrencyInstance(Locale.getDefault()).apply {
+        currency = Currency.getInstance("USD")
+        maximumFractionDigits = 0
+    }.format(it)
+}
+
+private const val TMDB_CANTONESE = "cn"
+private const val CANTONESE = "yue"
+
+fun displayLanguage(code: String?): String? = code?.let { Locale(if (it == TMDB_CANTONESE) CANTONESE else it).getDisplayLanguage(Locale.getDefault()).ifBlank { it } }
     ?.replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
 fun relativeTime(value: String?): String {

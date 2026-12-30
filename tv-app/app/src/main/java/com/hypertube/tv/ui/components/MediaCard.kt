@@ -17,6 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -36,10 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Star
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
@@ -47,13 +48,15 @@ import com.hypertube.tv.R
 import com.hypertube.tv.data.Media
 import com.hypertube.tv.data.MediaDetails
 import com.hypertube.tv.data.PERM_RECOMMEND
+import com.hypertube.tv.data.SERIES
+import com.hypertube.tv.data.WATCH_PAUSED
 import com.hypertube.tv.ui.LocalAppContainer
 import com.hypertube.tv.ui.currentUser
 import com.hypertube.tv.ui.theme.HtColors
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
-import kotlinx.coroutines.launch
 import com.hypertube.tv.util.formatDate
+import kotlinx.coroutines.launch
 
 val CARD_WIDTH: Dp = 248.dp
 
@@ -73,6 +76,8 @@ fun MediaCard(
     label: String? = null,
     titleStyle: TextStyle = CardTitle,
     inHistory: Boolean = false,
+    stars: Double? = null,
+    liked: Boolean = false,
 ) {
     if (media == null) {
         Placeholder(modifier.aspectRatio(10f / 7f))
@@ -80,7 +85,7 @@ fun MediaCard(
     }
     val episode = if (showEpisode) media.episode else null
     var focused by remember { mutableStateOf(false) }
-    val watchedAt = if (inHistory && focused) formatDate(media.watchedAt) else null
+    val watchedAt = if (inHistory && focused && label == null) formatDate(media.watchedAt) else null
 
     FocusSurface(
         onClick = onClick,
@@ -116,6 +121,11 @@ fun MediaCard(
                 Text(stringResource(R.string.serie_season_episode, episode.seasonNumber, episode.episodeNumber), style = CardSmall, color = HtColors.White.copy(alpha = 0.7f))
             CompositionLocalProvider(LocalContentColor provides HtColors.White) {
                 BigTitle(media.title, exponent = media.year, style = titleStyle)
+                if (stars != null || liked)
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        stars?.let { Stars(it, size = 14.dp) }
+                        OpinionBadges(liked, commented = false)
+                    }
             }
         }
         if (showProgress && !media.complete && media.pourcent > 0)
@@ -131,19 +141,23 @@ data class MenuTarget(
     val pourcent: Double = media.pourcent,
     val progress: Double = media.progress,
     val title: String = media.title,
-)
+    val watchedAt: String? = media.watchedAt,
+) {
+    val isWholeSeries get() = media.type == SERIES && episode == null
+}
 
 fun Media.menuTarget(showEpisode: Boolean = false) =
     if (showEpisode && episode != null) MenuTarget(this, episode.seasonNumber, episode.episodeNumber) else MenuTarget(this)
+
+private enum class MenuStep { Actions, Log, Feature }
 
 @Composable
 fun MediaMenu(target: MenuTarget, onDismiss: () -> Unit, onChanged: () -> Unit = {}) {
     val container = LocalAppContainer.current
     val repository = container.repository
     val user by currentUser()
-    val scope = container.scope
     val context = LocalContext.current
-    var featureMedia by remember { mutableStateOf<Media?>(null) }
+    var step by remember { mutableStateOf(MenuStep.Actions) }
     val media = target.media
 
     if (user == null) {
@@ -151,57 +165,70 @@ fun MediaMenu(target: MenuTarget, onDismiss: () -> Unit, onChanged: () -> Unit =
         return
     }
 
-    if (featureMedia != null) {
-        FeatureDialog(featureMedia!!, onDismiss = {
-            featureMedia = null
-            onDismiss()
-        })
-        return
-    }
-
-    fun progressAction(action: suspend () -> Unit) {
-        scope.launch {
+    fun perform(error: Int? = null, action: suspend () -> Unit) {
+        container.scope.launch {
             runCatching { action() }
                 .onSuccess {
                     repository.notifyChanged()
                     onChanged()
                 }
-                .onFailure { container.notify(context.getString(R.string.error_progress, container.errorText(it))) }
+                .onFailure {
+                    val text = container.errorText(it)
+                    container.notify(if (error == null) text else context.getString(error, text))
+                }
         }
     }
 
-    val actions = buildList {
-        val inWatchlist = media.inWatchlist == true
-        add(MenuAction(stringResource(if (inWatchlist) R.string.media_remove_watchlist else R.string.media_add_watchlist), if (inWatchlist) HtIcons.BookmarkFilled else HtIcons.Bookmark) {
-            scope.launch {
-                runCatching { repository.setWatchlist(media.type, media.id, !inWatchlist) }
-                    .onSuccess {
-                        repository.notifyChanged()
-                        onChanged()
-                    }
-                    .onFailure { container.notify(context.getString(R.string.error_watchlist, container.errorText(it))) }
-            }
+    when (step) {
+        MenuStep.Actions -> ActionMenu(title = target.title, actions = mediaActions(target, user?.hasPerm(PERM_RECOMMEND) == true, ::perform) { step = it }, onDismiss = onDismiss)
+        MenuStep.Feature -> FeatureDialog(media, onDismiss = onDismiss)
+        MenuStep.Log -> LogDialog(target.title, watchedBefore = target.complete, onDismiss = onDismiss, onSave = { watchedAt, rewatch ->
+            perform(R.string.error_progress) { repository.logView(media.type, media.id, watchedAt, rewatch, target.season, target.episode) }
         })
-        if (target.complete)
-            add(MenuAction(stringResource(R.string.media_set_not_watched), HtIcons.Eye) {
-                progressAction { repository.deleteProgress(media.type, media.id, target.season, target.episode) }
+    }
+}
+
+@Composable
+private fun mediaActions(target: MenuTarget, canFeature: Boolean, perform: (Int?, suspend () -> Unit) -> Unit, onStep: (MenuStep) -> Unit): List<MenuAction> {
+    val repository = LocalAppContainer.current.repository
+    val media = target.media
+    val inWatchlist = media.inWatchlist == true
+    val paused = media.watchState == WATCH_PAUSED
+    val isSeries = media.type == SERIES
+    val deletesLog = target.watchedAt != null && !target.isWholeSeries
+    val clear = { perform(R.string.error_progress) { repository.deleteProgress(media.type, media.id, target.season, target.episode) } }
+
+    return buildList {
+        if (media.requested)
+            add(MenuAction(stringResource(R.string.media_hide_continue), Icons.Default.Close) { perform(null) { repository.hideFromContinue(media.type, media.id) } })
+        if (media.watchState != null)
+            add(MenuAction(stringResource(if (paused) R.string.media_resume_series else R.string.media_pause_series), if (paused) HtIcons.Play else HtIcons.Pause) {
+                perform(null) { repository.setPaused(media.id, !paused) }
             })
+        add(MenuAction(stringResource(if (inWatchlist) R.string.media_remove_watchlist else R.string.media_add_watchlist), if (inWatchlist) HtIcons.BookmarkFilled else HtIcons.Bookmark) {
+            perform(R.string.error_watchlist) { repository.setWatchlist(media.type, media.id, !inWatchlist) }
+        })
+        if (!target.isWholeSeries)
+            add(MenuAction(stringResource(if (isSeries) R.string.media_log_episode else R.string.media_log_movie), Icons.Default.DateRange, keepOpen = true) { onStep(MenuStep.Log) })
+        if (canFeature)
+            add(MenuAction(stringResource(R.string.media_set_feature), Icons.Default.Star, keepOpen = true) { onStep(MenuStep.Feature) })
+        if (target.complete)
+            add(MenuAction(
+                stringResource(when {
+                    !deletesLog -> R.string.media_set_not_watched
+                    isSeries -> R.string.media_delete_log_episode
+                    else -> R.string.media_delete_log_movie
+                }),
+                if (deletesLog) Icons.Default.Delete else HtIcons.Eye,
+                onClick = clear,
+            ))
         else
             add(MenuAction(stringResource(R.string.media_set_watched), Icons.Default.Check) {
-                progressAction { repository.updateProgress(media.type, media.id, 0.0, 100.0, true, target.progress > 0, target.season, target.episode) }
+                perform(R.string.error_progress) { repository.updateProgress(media.type, media.id, 0.0, 100.0, true, target.progress > 0, target.season, target.episode) }
             })
-        if (user?.hasPerm(PERM_RECOMMEND) == true)
-            add(MenuAction(stringResource(R.string.media_set_feature), Icons.Default.Star) { featureMedia = media })
         if (!target.complete && target.pourcent > 0 && target.pourcent < 100)
-            add(MenuAction(stringResource(R.string.media_clear_progress), Icons.Default.Delete) {
-                progressAction { repository.deleteProgress(media.type, media.id, target.season, target.episode) }
-            })
+            add(MenuAction(stringResource(R.string.media_clear_progress), Icons.Default.Delete, onClick = clear))
     }
-
-    ActionMenu(title = target.title, actions = actions, onDismiss = {
-        if (featureMedia == null)
-            onDismiss()
-    })
 }
 
 @Composable

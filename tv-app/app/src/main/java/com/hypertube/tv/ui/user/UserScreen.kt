@@ -13,20 +13,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,6 +32,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.hypertube.tv.R
+import com.hypertube.tv.data.Comment
+import com.hypertube.tv.data.Media
 import com.hypertube.tv.data.User
 import com.hypertube.tv.ui.LocalAppContainer
 import com.hypertube.tv.ui.Navigator
@@ -42,23 +41,24 @@ import com.hypertube.tv.ui.TopBar
 import com.hypertube.tv.ui.TopBarItem
 import com.hypertube.tv.ui.components.ButtonVariant
 import com.hypertube.tv.ui.components.CenteredMessage
-import com.hypertube.tv.ui.components.HtButton
 import com.hypertube.tv.ui.components.FolderTabs
+import com.hypertube.tv.ui.components.HtButton
+import com.hypertube.tv.ui.components.LoadMoreEffect
 import com.hypertube.tv.ui.components.MediaCard
 import com.hypertube.tv.ui.components.MediaMenu
 import com.hypertube.tv.ui.components.MenuTarget
+import com.hypertube.tv.ui.components.PagedViewModel
 import com.hypertube.tv.ui.components.Placeholder
 import com.hypertube.tv.ui.components.ProfilePicture
 import com.hypertube.tv.ui.components.SmallText
 import com.hypertube.tv.ui.components.Tab
+import com.hypertube.tv.ui.components.fullLine
 import com.hypertube.tv.ui.components.menuTarget
 import com.hypertube.tv.ui.currentUser
+import com.hypertube.tv.ui.details.commentItems
 import com.hypertube.tv.ui.home.SCREEN_PADDING
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.util.formatDate
-
-private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
 fun UserScreen(nav: Navigator, id: String) {
@@ -67,20 +67,22 @@ fun UserScreen(nav: Navigator, id: String) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val me by currentUser()
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
+    var userMenu by remember { mutableStateOf<User?>(null) }
     val gridState = rememberLazyGridState()
-    val nearEnd by remember {
-        derivedStateOf {
-            val info = gridState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 8
-        }
-    }
     val user = state.user
     val tabs = UserTab.entries
 
-    LaunchedEffect(nearEnd, state.hasMore, state.loading) {
-        if (nearEnd && state.hasMore && !state.loading)
-            viewModel.loadMore()
-    }
+    val isSelf = user != null && me?.id == user.id
+    val visible = isSelf || user?.canSeeHistory != false
+    val comments = if (user != null && visible && state.tab == UserTab.Comments) userComments(user.id) else null
+    val commentsState = comments?.state?.collectAsStateWithLifecycle()?.value
+
+    LoadMoreEffect(
+        gridState,
+        hasMore = commentsState?.hasMore ?: state.hasMore,
+        loading = commentsState?.loading ?: state.loading,
+        onLoadMore = { if (comments != null) comments.loadMore() else viewModel.loadMore() },
+    )
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
@@ -99,7 +101,7 @@ fun UserScreen(nav: Navigator, id: String) {
             user == null -> fullLine("header") { Placeholder(Modifier.fillMaxWidth().height(200.dp)) }
             else -> {
                 fullLine("header") {
-                    UserInfo(user, canFollow = me != null && me?.id != user.id, pending = state.following, onFollow = viewModel::toggleFollow)
+                    UserInfo(nav, user, isSelf, signedIn = me != null, pending = state.following, onFollow = viewModel::toggleFollow, onBlock = { userMenu = user })
                 }
                 fullLine("tabs") {
                     FolderTabs(
@@ -108,7 +110,22 @@ fun UserScreen(nav: Navigator, id: String) {
                         onChange = { viewModel.setTab(tabs[it]) },
                     )
                 }
+                if (visible && state.tab.library != null)
+                    fullLine("tools") { LibraryTools(state, isSelf, onSearch = viewModel::setSearch, onFilters = viewModel::setFilters, onSort = viewModel::setSort) }
                 when {
+                    !visible -> fullLine("private") {
+                        CenteredMessage(stringResource(when (state.tab) {
+                            UserTab.Watchlist -> R.string.profile_private_watchlist
+                            UserTab.Comments -> R.string.profile_private_comments
+                            else -> R.string.profile_private_history
+                        }))
+                    }
+                    comments != null && commentsState != null -> commentItems(
+                        commentsState,
+                        onRetry = comments::reload,
+                        onOpen = { comment -> comment.media?.let { nav.media(it.type, it.id) } },
+                        onMenu = { comment -> menu = comment.media?.menuTarget() },
+                    )
                     state.medias.isEmpty() && state.loading -> items(3) { Placeholder(Modifier.aspectRatio(10f / 7f)) }
                     state.medias.isEmpty() && state.error -> fullLine("medias-error") {
                         CenteredMessage(stringResource(R.string.error_network)) { HtButton(stringResource(R.string.retry), onClick = viewModel::load) }
@@ -124,6 +141,9 @@ fun UserScreen(nav: Navigator, id: String) {
                             onClick = { nav.media(media.type, media.id) },
                             onLongClick = { menu = media.menuTarget() },
                             inHistory = state.tab != UserTab.Watchlist,
+                            label = libraryLabel(media, state.tab),
+                            stars = if (isSelf) media.userRating else media.ownerRating,
+                            liked = isSelf && media.liked,
                         )
                     }
                 }
@@ -132,10 +152,24 @@ fun UserScreen(nav: Navigator, id: String) {
     }
 
     menu?.let { MediaMenu(it, onDismiss = { menu = null }) }
+    userMenu?.let { UserMenu(it, onDismiss = { userMenu = null }, onChanged = viewModel::setUser) }
 }
 
 @Composable
-private fun UserInfo(user: User, canFollow: Boolean, pending: Boolean, onFollow: () -> Unit) {
+private fun userComments(userId: Int): PagedViewModel<Comment> {
+    val repository = LocalAppContainer.current.repository
+    return viewModel(key = "comments-$userId") { PagedViewModel({ repository.userComments(userId, it) }, Comment::id) }
+}
+
+@Composable
+private fun libraryLabel(media: Media, tab: UserTab): String? = when (tab) {
+    UserTab.Series -> stringResource(R.string.library_episodes, "${media.watchedEpisodes}/${media.numberOfEpisodes ?: "?"}")
+    UserTab.Watchlist -> formatDate(media.listedAt)
+    else -> formatDate(media.views.firstNotNullOfOrNull { it })
+}
+
+@Composable
+private fun UserInfo(nav: Navigator, user: User, isSelf: Boolean, signedIn: Boolean, pending: Boolean, onFollow: () -> Unit, onBlock: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             ProfilePicture(user, size = 104.dp)
@@ -144,13 +178,15 @@ private fun UserInfo(user: User, canFollow: Boolean, pending: Boolean, onFollow:
                 formatDate(user.createdAt)?.let { Text(stringResource(R.string.profile_member_since, it).uppercase(), style = HtText.Body) }
             }
         }
-        if (canFollow)
-            HtButton(
-                stringResource(if (user.isFollowing == true) R.string.unfollow else R.string.follow),
-                variant = if (user.isFollowing == true) ButtonVariant.Outline else ButtonVariant.Primary,
-                enabled = !pending,
-                onClick = onFollow,
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val blocked = user.isBlocked == true
+            if (signedIn && !isSelf && !blocked)
+                FollowButton(user, onFollow, enabled = !pending)
+            HtButton(pluralStringResource(R.plurals.profile_following_count, user.followingCount, user.followingCount), variant = ButtonVariant.Outline, onClick = { nav.users(user.id, FOLLOWING) })
+            HtButton(pluralStringResource(R.plurals.profile_followers_count, user.followersCount, user.followersCount), variant = ButtonVariant.Outline, onClick = { nav.users(user.id, FOLLOWERS) })
+            if (signedIn && !isSelf)
+                HtButton(stringResource(if (blocked) R.string.profile_unblock else R.string.profile_block, user.username), variant = ButtonVariant.Outline, onClick = onBlock)
+        }
     }
 }
 
@@ -159,4 +195,5 @@ private fun tabName(tab: UserTab): String = stringResource(when (tab) {
     UserTab.Movies -> R.string.profile_tab_movies
     UserTab.Series -> R.string.profile_tab_series
     UserTab.Watchlist -> R.string.profile_tab_watchlist
+    UserTab.Comments -> R.string.profile_tab_comments
 })

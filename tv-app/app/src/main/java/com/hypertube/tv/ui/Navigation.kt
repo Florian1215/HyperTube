@@ -3,12 +3,45 @@
 package com.hypertube.tv.ui
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -16,50 +49,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import com.hypertube.tv.data.MAX_ACCOUNTS
-import com.hypertube.tv.data.TvCast
-import com.hypertube.tv.data.User
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -73,29 +70,36 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.hypertube.tv.R
+import com.hypertube.tv.data.MAX_ACCOUNTS
 import com.hypertube.tv.data.MOVIES
+import com.hypertube.tv.data.Media
 import com.hypertube.tv.data.SERIES
+import com.hypertube.tv.data.TvCast
+import com.hypertube.tv.data.User
 import com.hypertube.tv.ui.auth.LoginScreen
 import com.hypertube.tv.ui.components.FocusSurface
 import com.hypertube.tv.ui.components.HtIcon
 import com.hypertube.tv.ui.components.HtIcons
+import com.hypertube.tv.ui.components.LocalScreenGlass
 import com.hypertube.tv.ui.components.Logo
 import com.hypertube.tv.ui.components.ProfilePicture
-import com.hypertube.tv.ui.components.LocalScreenGlass
 import com.hypertube.tv.ui.components.glass
 import com.hypertube.tv.ui.components.glassSource
 import com.hypertube.tv.ui.components.rememberGlassSource
-import com.hypertube.tv.ui.home.HomeScreen
+import com.hypertube.tv.ui.details.CommentsScreen
+import com.hypertube.tv.ui.details.CreditsScreen
 import com.hypertube.tv.ui.details.MediaScreen
+import com.hypertube.tv.ui.home.HomeScreen
 import com.hypertube.tv.ui.people.PeopleScreen
 import com.hypertube.tv.ui.search.SearchScreen
-import com.hypertube.tv.ui.user.UserScreen
 import com.hypertube.tv.ui.theme.HtColors
 import com.hypertube.tv.ui.theme.HtFonts
 import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.ui.theme.LocalDarkMode
+import com.hypertube.tv.ui.user.UserScreen
+import com.hypertube.tv.ui.user.UsersScreen
 import kotlinx.coroutines.delay
 
 private const val HOME = "home"
@@ -104,6 +108,9 @@ private const val MEDIA = "media/{type}/{id}?season={season}&episode={episode}&p
 private const val LOGIN = "login"
 private const val PEOPLE = "people/{id}"
 private const val USER = "user/{id}"
+private const val USERS = "users/{id}/{list}"
+private const val COMMENTS = "comments/{type}/{id}"
+private const val CREDITS = "credits/{type}/{id}"
 
 class Navigator(private val controller: NavHostController) {
     fun home() = controller.navigate(HOME) {
@@ -122,6 +129,11 @@ class Navigator(private val controller: NavHostController) {
         }
     }
 
+    fun media(activity: Media) {
+        val episode = activity.episode?.let { "?season=${it.seasonNumber}&episode=${it.episodeNumber}" }.orEmpty()
+        controller.navigate("media/${activity.type}/${activity.id}$episode")
+    }
+
     fun media(type: String, id: String, play: Boolean = false) = controller.navigate("media/$type/$id?play=$play")
 
     fun cast(cast: TvCast) {
@@ -134,6 +146,13 @@ class Navigator(private val controller: NavHostController) {
     fun person(id: String) = controller.navigate("people/$id")
 
     fun user(id: Int) = controller.navigate("user/$id")
+
+    fun users(id: Int, list: String) = controller.navigate("users/$id/$list")
+
+
+    fun comments(type: String, id: String) = controller.navigate("comments/$type/$id")
+
+    fun credits(type: String, id: String) = controller.navigate("credits/$type/$id")
 
     fun login() = controller.navigate(LOGIN) { launchSingleTop = true }
 
@@ -182,6 +201,12 @@ fun AppNavigation() {
                 }
                 composable(PEOPLE) { entry -> PeopleScreen(nav, entry.arguments?.getString("id").orEmpty()) }
                 composable(USER) { entry -> UserScreen(nav, entry.arguments?.getString("id").orEmpty()) }
+                composable(USERS) { entry ->
+                    val args = entry.arguments
+                    UsersScreen(nav, args?.getString("id")?.toIntOrNull() ?: 0, args?.getString("list").orEmpty())
+                }
+                composable(COMMENTS) { entry -> CommentsScreen(nav, entry.arguments?.getString("type").orEmpty(), entry.arguments?.getString("id").orEmpty()) }
+                composable(CREDITS) { entry -> CreditsScreen(nav, entry.arguments?.getString("type").orEmpty(), entry.arguments?.getString("id").orEmpty()) }
                 composable(LOGIN) { LoginScreen(nav) }
             }
             NoticeHost(Modifier.align(Alignment.BottomEnd))

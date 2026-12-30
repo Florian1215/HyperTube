@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,6 +59,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
@@ -102,13 +105,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SEEK_STEP_MS = 15_000L
 private const val BAR_SEEK_STEP_MS = 60_000L
-private const val MIN_5 = 5 * 60
+private const val MAX_PLAYBACK_THRESHOLD = 5 * 60.0
+private const val PLAYBACK_THRESHOLD_SHARE = 0.2
 private const val RESUME_MARGIN = 5
 private const val RESUME_ANNOUNCE_MS = 15_000L
 private const val SUBTITLE_PREFIX = "hypertube-sub-"
 private const val PREFS = "player"
 private const val SUBTITLE_LANG_KEY = "subtitleLang"
 private const val SUBTITLE_OFF = "off"
+
+private fun playbackThreshold(duration: Double) = min(MAX_PLAYBACK_THRESHOLD, duration * PLAYBACK_THRESHOLD_SHARE)
 
 private data class TrackOption(val group: Tracks.Group, val index: Int, val label: String, val language: String?, val forced: Boolean, val selected: Boolean)
 
@@ -119,6 +125,7 @@ private enum class PlayerMenu { Audio, Subtitles }
 fun VideoPlayer(
     url: String,
     startAt: Double,
+    fromStart: Boolean,
     runtimeMinutes: Int,
     title: String,
     seasonNumber: Int?,
@@ -155,6 +162,7 @@ fun VideoPlayer(
     var interaction by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf<PlayerMenu?>(null) }
     var resumeTarget by remember { mutableStateOf<Double?>(null) }
+    var waiting by remember { mutableStateOf(false) }
     var seekFeedback by remember { mutableStateOf<Long?>(null) }
 
     val rootFocus = remember { FocusRequester() }
@@ -186,15 +194,19 @@ fun VideoPlayer(
             .build()
         player.setMediaItem(item, 0)
         player.prepare()
-        if (startAt > 0) {
+        if (startAt > 0 && fromStart)
+            resumeTarget = startAt
+        else if (startAt > 0) {
             while (player.duration == C.TIME_UNSET)
                 delay(50)
             if (startAt * 1000 < player.duration)
                 player.seekTo((startAt * 1000).toLong())
-            else
+            else {
                 resumeTarget = startAt
+                waiting = true
+            }
         }
-        player.playWhenReady = true
+        player.playWhenReady = !waiting
     }
 
     DisposableEffect(player) {
@@ -236,6 +248,18 @@ fun VideoPlayer(
         (sameLanguage.firstOrNull { !it.forced } ?: sameLanguage.firstOrNull())?.let { select(player, it) }
     }
 
+    fun startPlaying() {
+        waiting = false
+        player.play()
+    }
+
+    fun goToResume(target: Double) {
+        player.seekTo((target * 1000).toLong())
+        player.play()
+        resumeTarget = null
+        controlsVisible = false
+    }
+
     var finished by remember { mutableStateOf(false) }
     val watchedMinutes = remember { WatchedMinutes() }
     var lastSent by remember { mutableDoubleStateOf(0.0) }
@@ -250,12 +274,20 @@ fun VideoPlayer(
 
             watchedMinutes.track(position)
             resumeTarget?.let { target ->
+                if (waiting) {
+                    val complete = !player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET
+                    val reached = available >= target + RESUME_MARGIN || (complete && available > target)
+                    if (reached)
+                        goToResume(target)
+                    if (reached || complete)
+                        startPlaying()
+                }
                 if (position >= target || (!player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET && available < target + RESUME_MARGIN))
                     resumeTarget = null
             }
 
             val seconds = floor(position)
-            if (trackProgress && !finished && fullDuration > 0 && seconds > MIN_5 && abs(seconds - lastSent) >= 15) {
+            if (trackProgress && !finished && fullDuration > 0 && seconds > playbackThreshold(fullDuration) && abs(seconds - lastSent) >= 15) {
                 val minutes = watchedMinutes.minutes
                 if (minutes.isNotEmpty()) {
                     lastSent = seconds
@@ -269,13 +301,13 @@ fun VideoPlayer(
         }
     }
 
-    val showNext = hasNext && fullDuration > 0 && position + MIN_5 > fullDuration
+    val showNext = hasNext && fullDuration > 0 && position + playbackThreshold(fullDuration) > fullDuration
     LaunchedEffect(showNext) {
         if (showNext)
             onNextShown()
     }
 
-    val resumePoint = resumeTarget?.takeIf { available >= it + RESUME_MARGIN && !showNext }
+    val resumePoint = resumeTarget?.takeIf { !waiting && available >= it + RESUME_MARGIN && !showNext }
 
     var resumeAnnounced by remember { mutableStateOf(false) }
     LaunchedEffect(resumePoint != null) {
@@ -285,13 +317,6 @@ fun VideoPlayer(
             delay(RESUME_ANNOUNCE_MS)
             resumeAnnounced = false
         }
-    }
-
-    fun goToResume(target: Double) {
-        player.seekTo((target * 1000).toLong())
-        player.play()
-        resumeTarget = null
-        controlsVisible = false
     }
 
     fun togglePlay() {
@@ -320,8 +345,10 @@ fun VideoPlayer(
             controlsVisible = false
         }
     }
-    LaunchedEffect(controlsVisible) {
+    LaunchedEffect(controlsVisible, waiting) {
         delay(50)
+        if (waiting)
+            return@LaunchedEffect
         runCatching { if (controlsVisible) playFocus.requestFocus() else rootFocus.requestFocus() }
     }
 
@@ -332,7 +359,7 @@ fun VideoPlayer(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
-                if (event.key == Key.Back && controlsVisible) {
+                if (event.key == Key.Back && controlsVisible && !waiting) {
                     if (event.type == KeyEventType.KeyUp) {
                         controlsVisible = false
                         if (!player.isPlaying)
@@ -340,7 +367,7 @@ fun VideoPlayer(
                     }
                     return@onPreviewKeyEvent true
                 }
-                if (event.type != KeyEventType.KeyDown)
+                if (waiting || event.type != KeyEventType.KeyDown)
                     return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> {
@@ -393,9 +420,11 @@ fun VideoPlayer(
             },
         )
 
-        if (!isPlaying && !buffering)
+        if (waiting)
+            ResumeWaiting(startAt, isSeries = episodeNumber != null, onStart = ::startPlaying)
+        if (!isPlaying && !buffering && !waiting)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-        if (buffering)
+        if (buffering && !waiting)
             Spinner(Modifier.align(Alignment.Center), size = 56.dp)
         seekFeedback?.let { total ->
             val forward = total > 0
@@ -409,7 +438,7 @@ fun VideoPlayer(
             )
         }
 
-        AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = controlsVisible && !waiting, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.9f))))) {
                 var titleFocused by remember { mutableStateOf(false) }
                 FocusSurface(
@@ -460,6 +489,7 @@ fun VideoPlayer(
                         position = position,
                         available = available,
                         total = max(fullDuration, available),
+                        marker = resumeTarget,
                         onSeek = ::seekBy,
                         onToggle = ::togglePlay,
                     )
@@ -502,7 +532,25 @@ fun VideoPlayer(
 }
 
 @Composable
-private fun SeekBar(position: Double, available: Double, total: Double, onSeek: (Long) -> Unit, onToggle: () -> Unit) {
+private fun ResumeWaiting(resumeAt: Double, isSeries: Boolean, onStart: () -> Unit) {
+    val focus = remember { FocusRequester() }
+
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 620.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Spinner(size = 48.dp)
+            Text(stringResource(R.string.resume_at, formatTime(resumeAt.toLong())), style = HtText.Title, color = HtColors.White)
+            Text(stringResource(if (isSeries) R.string.resume_waiting_series else R.string.resume_waiting_movie), style = HtText.Body, color = HtColors.White, textAlign = TextAlign.Center)
+            HtButton(stringResource(R.string.resume_start), onClick = onStart, modifier = Modifier.focusRequester(focus))
+        }
+    }
+    LaunchedEffect(Unit) {
+        delay(100)
+        runCatching { focus.requestFocus() }
+    }
+}
+
+@Composable
+private fun SeekBar(position: Double, available: Double, total: Double, marker: Double?, onSeek: (Long) -> Unit, onToggle: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val accent = LocalAccent.current
     val fraction = if (total > 0) (position / total).toFloat().coerceIn(0f, 1f) else 0f
@@ -533,6 +581,10 @@ private fun SeekBar(position: Double, available: Double, total: Double, onSeek: 
             Box(Modifier.fillMaxHeight().fillMaxWidth(availableFraction).background(HtColors.White.copy(alpha = 0.35f)))
             Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
         }
+        if (marker != null && total > 0)
+            Box(Modifier.fillMaxWidth(), contentAlignment = BiasAlignment((marker / total).toFloat().coerceIn(0f, 1f) * 2 - 1, 0f)) {
+                Box(Modifier.width(4.dp).height(18.dp).background(HtColors.White, CircleShape))
+            }
         if (focused)
             Box(Modifier.fillMaxWidth(), contentAlignment = BiasAlignment(fraction * 2 - 1, 0f)) {
                 Box(Modifier.size(22.dp).background(HtColors.White, CircleShape).border(5.dp, accent, CircleShape))

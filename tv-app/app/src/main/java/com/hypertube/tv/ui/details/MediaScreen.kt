@@ -29,7 +29,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +61,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.LocalContentColor
@@ -67,7 +72,7 @@ import androidx.tv.material3.Text
 import com.hypertube.tv.R
 import com.hypertube.tv.data.Episode
 import com.hypertube.tv.data.MediaDetails
-import com.hypertube.tv.data.PERM_RECOMMEND
+import com.hypertube.tv.data.PERM_DEFAULT_SOURCE
 import com.hypertube.tv.data.People
 import com.hypertube.tv.data.SERIES
 import com.hypertube.tv.data.WatchedBy
@@ -83,7 +88,6 @@ import com.hypertube.tv.ui.components.CardBorder
 import com.hypertube.tv.ui.components.CenteredMessage
 import com.hypertube.tv.ui.components.ColorsBar
 import com.hypertube.tv.ui.components.CompleteColor
-import com.hypertube.tv.ui.components.FeatureDialog
 import com.hypertube.tv.ui.components.FocusRow
 import com.hypertube.tv.ui.components.FocusSurface
 import com.hypertube.tv.ui.components.GenreTag
@@ -116,10 +120,12 @@ import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.formatDate
 import com.hypertube.tv.util.formatRuntime
+import com.hypertube.tv.util.formatTime
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class MediaDialog { WatchedBy, Feature }
+private enum class MediaDialog { WatchedBy, Sources }
 
 @Composable
 fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false, playEpisode: Pair<Int, Int>? = null) {
@@ -135,6 +141,18 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
     var seasonTab by rememberSaveable { mutableIntStateOf(-1) }
     val media = state.media
     val streamUrl = state.streamUrl
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    LaunchedEffect(lifecycle, user?.id) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.show()
+            try {
+                awaitCancellation()
+            } finally {
+                viewModel.hide()
+            }
+        }
+    }
 
     if (media != null && streamUrl != null) {
         DarkMode {
@@ -143,6 +161,7 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
                     VideoPlayer(
                         url = streamUrl,
                         startAt = state.resumeAt,
+                        fromStart = state.fromStart,
                         runtimeMinutes = state.runtime ?: 0,
                         title = media.title,
                         seasonNumber = if (media.isSeries) state.watched.season else null,
@@ -180,17 +199,25 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
                         nav = nav,
                         media = media,
                         state = state,
-                        canFeature = user?.hasPerm(PERM_RECOMMEND) == true,
                         signedIn = user != null,
                         playFocus = playFocus,
                         onPlay = { viewModel.play() },
                         onWatchlist = viewModel::toggleWatchlist,
-                        onFeature = { dialog = MediaDialog.Feature },
+                        onMore = { menu = stageTarget(media, state) },
+                        onSources = { dialog = MediaDialog.Sources },
+                        onRetry = viewModel::loadEpisodeData,
+                        onStartFromBeginning = viewModel::startFromBeginning,
                         onRequest = viewModel::toggleTorrentRequest,
                         onCancel = { viewModel.closePlayer() },
                     )
                 }
                 item { InfoSection(media) }
+                item {
+                    Row(Modifier.padding(horizontal = SCREEN_PADDING), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HtButton(stringResource(R.string.media_more_info), icon = Icons.Default.Info, variant = ButtonVariant.Outline, onClick = { nav.credits(media.type, media.id) })
+                        HtButton(stringResource(R.string.comments_title), icon = HtIcons.Comment, variant = ButtonVariant.Outline, onClick = { nav.comments(media.type, media.id) })
+                    }
+                }
                 val watchedBy = if (media.isSeries) state.episodeDetails?.watchedBy.orEmpty() else media.watchedBy
                 if (watchedBy.isNotEmpty())
                     item { WatchedByRow(watchedBy, onClick = { dialog = MediaDialog.WatchedBy }) }
@@ -228,11 +255,27 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
     menu?.let { MediaMenu(it, onDismiss = { menu = null }) }
     if (media != null)
         when (dialog) {
-            MediaDialog.WatchedBy -> WatchedByDialog(if (media.isSeries) state.episodeDetails?.watchedBy.orEmpty() else media.watchedBy, onDismiss = { dialog = null })
-            MediaDialog.Feature -> FeatureDialog(media.toMedia(), details = media, onDismiss = { dialog = null })
+            MediaDialog.WatchedBy -> WatchedByDialog(if (media.isSeries) state.episodeDetails?.watchedBy.orEmpty() else media.watchedBy, onOpen = { nav.user(it) }, onDismiss = { dialog = null })
+            MediaDialog.Sources -> SourcesDialog(
+                state.torrents,
+                canSetDefault = user?.hasPerm(PERM_DEFAULT_SOURCE) == true,
+                onPlay = { viewModel.play(it.id) },
+                onDefault = viewModel::setDefaultSource,
+                onDismiss = { dialog = null },
+            )
             null -> Unit
         }
 }
+
+private fun stageTarget(media: MediaDetails, state: MediaState): MenuTarget {
+    val episode = state.episodeDetails ?: return MenuTarget(media.toMedia())
+    return episodeTarget(media, state.watched.season, episode)
+}
+
+private fun episodeTarget(serie: MediaDetails, season: Int, episode: Episode) = MenuTarget(
+    serie.toMedia(), season, episode.episodeNumber, episode.complete, episode.pourcent, episode.progress,
+    title = "S$season · E${episode.episodeNumber} ${episode.name}", watchedAt = episode.watchedAt,
+)
 
 @Composable
 private fun StageLoading(nav: Navigator) {
@@ -252,12 +295,14 @@ private fun MediaStage(
     nav: Navigator,
     media: MediaDetails,
     state: MediaState,
-    canFeature: Boolean,
     signedIn: Boolean,
     playFocus: FocusRequester,
     onPlay: () -> Unit,
     onWatchlist: () -> Unit,
-    onFeature: () -> Unit,
+    onMore: () -> Unit,
+    onSources: () -> Unit,
+    onRetry: () -> Unit,
+    onStartFromBeginning: () -> Unit,
     onRequest: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -272,7 +317,7 @@ private fun MediaStage(
                     style = HtText.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = STAGE_TEXT_WIDTH),
                 )
             val summary = if (media.isSeries) state.episodeDetails?.overview?.ifBlank { null } ?: media.summary else media.summary
-            if (summary.isNotBlank() && state.startError == null)
+            if (summary.isNotBlank() && state.startError == null && !state.waitingResume)
                 Text(summary, style = HtText.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = STAGE_TEXT_WIDTH))
             state.startError?.let { StartErrorBanner(it) }
             StageStatus(state, media.isSeries)
@@ -287,8 +332,14 @@ private fun MediaStage(
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
                 )
+                if (state.waitingResume)
+                    HtButton(stringResource(R.string.resume_start), variant = ButtonVariant.Outline, onClick = onStartFromBeginning)
                 if (state.starting)
                     HtButton(stringResource(R.string.cancel), variant = ButtonVariant.Outline, onClick = onCancel)
+                if (state.sourcesFailure != null)
+                    HtButton(stringResource(R.string.retry), variant = ButtonVariant.Outline, onClick = onRetry)
+                if (available && !state.starting)
+                    HtButton(stringResource(R.string.source_button), icon = Icons.AutoMirrored.Filled.List, variant = ButtonVariant.Outline, onClick = onSources)
                 if (state.unavailable && state.torrentRequest != null)
                     HtButton(
                         stringResource(when {
@@ -306,8 +357,8 @@ private fun MediaStage(
                         variant = ButtonVariant.Outline,
                         onClick = onWatchlist,
                     )
-                if (canFeature)
-                    HtButton(stringResource(R.string.media_set_feature), icon = Icons.Default.Star, variant = ButtonVariant.Outline, onClick = onFeature)
+                if (signedIn)
+                    HtButton(null, icon = Icons.Default.MoreVert, variant = ButtonVariant.Outline, onClick = onMore)
             }
         }
     }
@@ -329,20 +380,39 @@ private fun Facts(media: MediaDetails) {
 @Composable
 private fun StartErrorBanner(error: StartError) {
     Column(Modifier.widthIn(max = STAGE_TEXT_WIDTH).background(HtColors.Red, HtShapes.Image).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        if (error.transcodeDown)
-            Text(stringResource(R.string.media_transcode_down), style = HtText.Bold, color = HtColors.Black)
+        val known = when (error.failure) {
+            StartFailure.TranscodeDown -> R.string.media_transcode_down
+            StartFailure.DownloadLimit -> R.string.media_download_limit
+            else -> null
+        }
+        if (known != null)
+            Text(stringResource(known), style = HtText.Bold, color = HtColors.Black)
         else {
             val message = error.message.ifBlank { stringResource(R.string.media_start_error_unknown) }
             Text(stringResource(R.string.media_start_error, message), style = HtText.Bold, color = HtColors.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.media_retry_other), style = HtText.Small, color = HtColors.Black)
+            val advice = when (error.failure) {
+                StartFailure.Offline -> R.string.media_retry_launch
+                StartFailure.Busy -> R.string.retry
+                else -> R.string.media_retry_other
+            }
+            Text(stringResource(advice), style = HtText.Small, color = HtColors.Black)
         }
     }
 }
 
 @Composable
 private fun StageStatus(state: MediaState, isSeries: Boolean) {
+    if (state.waitingResume) {
+        Column(Modifier.widthIn(max = STAGE_TEXT_WIDTH), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.resume_at, formatTime(state.resumeAt.toLong())), style = HtText.Bold)
+            Text(stringResource(if (isSeries) R.string.resume_waiting_series else R.string.resume_waiting_movie), style = HtText.Body)
+        }
+        return
+    }
     val text = when {
         state.starting -> if (isSeries) R.string.media_downloading_series else R.string.media_downloading_movie
+        state.sourcesFailure == SourcesFailure.C411 -> R.string.media_c411_down
+        state.sourcesFailure != null -> R.string.media_sources_down
         !state.unavailable -> return
         state.torrentRequest?.requested == true -> if (isSeries) R.string.torrent_requested_series else R.string.torrent_requested_movie
         else -> if (isSeries) R.string.torrent_unavailable_series else R.string.torrent_unavailable_movie
@@ -536,8 +606,7 @@ private fun LazyListScope.seasonsSection(
                 showDate = !sameDate,
                 onClick = { onEpisode(WatchEpisode(season.seasonNumber, episode.episodeNumber, if (episode.complete) 0.0 else episode.progress)) },
                 onLongClick = {
-                    onMenu(MenuTarget(serie.toMedia(), season.seasonNumber, episode.episodeNumber, episode.complete, episode.pourcent, episode.progress,
-                        title = "S${season.seasonNumber} · E${episode.episodeNumber} ${episode.name}"))
+                    onMenu(episodeTarget(serie, season.seasonNumber, episode))
                 },
             )
         }

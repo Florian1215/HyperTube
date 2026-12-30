@@ -10,6 +10,7 @@ import com.hypertube.tv.data.SERIES
 import com.hypertube.tv.data.SPECIAL_SEARCHES
 import com.hypertube.tv.data.User
 import com.hypertube.tv.util.isFuture
+import java.text.Collator
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,8 +36,26 @@ data class SearchState(
     val hasMore: Boolean = false,
     val loading: Boolean = true,
     val error: Boolean = false,
+    val genres: List<Int> = emptyList(),
+    val sort: SearchSort? = null,
+    val reversed: Boolean = false,
+    val emptyPages: Int = 0,
 ) {
     val isMedia get() = type == MOVIES || type == SERIES
+
+    val shownMedias: List<Media> = run {
+        val filtered = medias.filter { it.genres.containsAll(genres) }
+        val sorted = if (sort == null) filtered else filtered.sortedWith(sort.order)
+        if (reversed) sorted.reversed() else sorted
+    }
+}
+
+const val MAX_EMPTY_PAGES = 5
+
+enum class SearchSort(val order: Comparator<Media>) {
+    Title(compareBy(Collator.getInstance()) { it.title }),
+    Year(compareByDescending { it.year.toIntOrNull() ?: 0 }),
+    Rating(compareByDescending { it.rating }),
 }
 
 @OptIn(FlowPreview::class)
@@ -70,6 +89,12 @@ class SearchViewModel(private val container: AppContainer, type: String?, query:
         _state.update { it.copy(type = type, medias = emptyList(), people = emptyList(), users = emptyList()) }
         reload()
     }
+
+    fun setGenres(genres: List<Int>) = _state.update { it.copy(genres = genres, emptyPages = 0) }
+
+    fun setSort(sort: SearchSort?) = _state.update { it.copy(sort = sort, reversed = sort != null && sort == it.sort && !it.reversed, emptyPages = 0) }
+
+    fun updateUser(user: User) = _state.update { state -> state.copy(users = state.users.map { if (it.id == user.id) user else it }) }
 
     fun clearSpecial() {
         _state.update { it.copy(special = null) }
@@ -108,7 +133,11 @@ class SearchViewModel(private val container: AppContainer, type: String?, query:
                 }
                 else -> repository.medias(current.type, search, page).let { res ->
                     val results = if (current.special == null) res.results.filter(::isRelevant) else res.results
-                    _state.update { it.copy(medias = ((if (page == 1) emptyList() else it.medias) + results).distinctBy(Media::listKey), hasMore = res.next != null) }
+                    _state.update {
+                        val next = it.copy(medias = ((if (page == 1) emptyList() else it.medias) + results).distinctBy(Media::listKey), hasMore = res.next != null)
+                        val grew = page == 1 || next.shownMedias.size > it.shownMedias.size
+                        next.copy(emptyPages = if (grew) 0 else it.emptyPages + 1)
+                    }
                 }
             }
         }.onSuccess {
@@ -132,5 +161,5 @@ class SearchViewModel(private val container: AppContainer, type: String?, query:
     }
 
     private fun isRelevant(media: Media) = !media.posterUrl.isNullOrBlank() && !media.backdropUrl.isNullOrBlank() &&
-        (media.type == MOVIES || media.voteCount > 50 || media.releaseDate.isNullOrBlank() || isFuture(media.releaseDate))
+        (media.type == MOVIES || media.voteCount > 10 || media.releaseDate.isNullOrBlank() || isFuture(media.releaseDate))
 }

@@ -26,41 +26,45 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -78,6 +82,7 @@ import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.ui.theme.LocalDarkMode
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun Logo(modifier: Modifier = Modifier, height: Dp = 20.dp, color: Color = HtColors.DBlack) {
@@ -224,9 +229,34 @@ fun Placeholder(modifier: Modifier = Modifier, shape: Shape = HtShapes.Image) {
 @Composable
 fun Rating(rating: Double, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        HtIcon(Icons.Default.Star, tint = LocalAccent.current, size = 18.dp)
-        Text("%.1f".format(rating), style = HtText.Bold)
+        Text("%.1f".format(rating / 2), style = HtText.Bold)
+        Stars(rating / 2)
     }
+}
+
+@Composable
+fun Stars(value: Double, modifier: Modifier = Modifier, size: Dp = 16.dp, emptyColor: Color = HtColors.Gray) {
+    val fraction = ((value * 4).roundToInt() / 4f / STAR_COUNT).coerceIn(0f, 1f)
+    val description = stringResource(R.string.media_rated, "%.1f".format(value))
+
+    Box(modifier.semantics { contentDescription = description }) {
+        Row { repeat(STAR_COUNT) { HtIcon(Icons.Default.Star, tint = emptyColor, size = size) } }
+        Row(Modifier.drawWithContent { clipRect(right = this.size.width * fraction) { this@drawWithContent.drawContent() } }) {
+            repeat(STAR_COUNT) { HtIcon(Icons.Default.Star, tint = LocalAccent.current, size = size) }
+        }
+    }
+}
+
+private const val STAR_COUNT = 5
+
+fun starText(value: Double): String = "★".repeat(value.toInt()) + if (value % 1 != 0.0) "½" else ""
+
+@Composable
+fun OpinionBadges(liked: Boolean, commented: Boolean, size: Dp = 14.dp) {
+    if (liked)
+        HtIcon(Icons.Default.Favorite, size = size, contentDescription = stringResource(R.string.media_liked))
+    if (commented)
+        HtIcon(HtIcons.Comment, size = size, contentDescription = stringResource(R.string.media_commented))
 }
 
 @Composable

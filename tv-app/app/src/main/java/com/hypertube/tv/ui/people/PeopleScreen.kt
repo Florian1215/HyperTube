@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -57,6 +55,7 @@ import com.hypertube.tv.ui.components.NetworkImage
 import com.hypertube.tv.ui.components.Placeholder
 import com.hypertube.tv.ui.components.SmallText
 import com.hypertube.tv.ui.components.Tab
+import com.hypertube.tv.ui.components.fullLine
 import com.hypertube.tv.ui.components.menuTarget
 import com.hypertube.tv.ui.components.stageTitle
 import com.hypertube.tv.ui.currentUser
@@ -66,9 +65,6 @@ import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
 import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.formatDate
-
-private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
 fun PeopleScreen(nav: Navigator, id: String) {

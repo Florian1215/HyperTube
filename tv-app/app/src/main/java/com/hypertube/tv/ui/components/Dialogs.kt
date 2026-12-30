@@ -2,8 +2,6 @@
 
 package com.hypertube.tv.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +9,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,8 +31,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -61,11 +62,21 @@ fun HtDialog(onDismiss: () -> Unit, title: String?, maxWidth: Dp = 720.dp, conte
     }
 }
 
-data class MenuAction(val label: String, val icon: ImageVector? = null, val onClick: () -> Unit)
+data class MenuAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val value: String? = null,
+    val selected: Boolean = false,
+    val keepOpen: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+private val MENU_HEIGHT = 400.dp
 
 @Composable
 fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
+    val initial = remember { actions.indexOfFirst { it.selected }.coerceAtLeast(0) }
     var okPressed by remember { mutableStateOf(false) }
 
     HtDialog(onDismiss = onDismiss, title = title, maxWidth = 480.dp) {
@@ -76,16 +87,17 @@ fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit)
                 if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0)
                     okPressed = true
                 !okPressed
-            },
+            }.heightIn(max = MENU_HEIGHT).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             actions.forEachIndexed { index, action ->
                 FocusSurface(
                     onClick = {
                         action.onClick()
-                        onDismiss()
+                        if (!action.keepOpen)
+                            onDismiss()
                     },
-                    modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                    modifier = Modifier.fillMaxWidth().then(if (index == initial) Modifier.focusRequester(first) else Modifier),
                     shape = HtShapes.Button,
                     focusedScale = 1.02f,
                     focusedContainerColor = LocalAccent.current,
@@ -96,7 +108,9 @@ fun ActionMenu(title: String?, actions: List<MenuAction>, onDismiss: () -> Unit)
                             HtIcon(action.icon)
                             Spacer(Modifier.width(14.dp))
                         }
-                        Text(action.label, style = HtText.Body)
+                        Text(action.label, style = if (action.selected) HtText.Bold else HtText.Body, modifier = Modifier.weight(1f))
+                        if (action.value != null)
+                            Text(action.value, style = HtText.Small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp).widthIn(max = 200.dp))
                     }
                 }
             }

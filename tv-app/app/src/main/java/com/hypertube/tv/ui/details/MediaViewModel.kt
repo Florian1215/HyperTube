@@ -14,10 +14,14 @@ import com.hypertube.tv.data.TorrentRequestState
 import com.hypertube.tv.data.best
 import com.hypertube.tv.data.isNotFound
 import com.hypertube.tv.util.isFuture
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +32,16 @@ import retrofit2.HttpException
 
 data class WatchEpisode(val season: Int, val episode: Int, val runtime: Double)
 
-data class StartError(val message: String, val transcodeDown: Boolean = false)
+enum class StartFailure { TranscodeDown, DownloadLimit, Busy, Offline, Source }
+
+data class StartError(val message: String, val failure: StartFailure = StartFailure.Source)
+
+enum class SourcesFailure { C411, Unknown }
+
+private const val C411 = "C411"
+private const val NOT_DOWNLOADED = "not-downloaded"
+private const val PREVIEW_DELAY_MS = 1_000L
+private const val PREVIEW_PERIOD_MS = 30_000L
 
 private val TMDB_SIZE = Regex("(image\\.tmdb\\.org/t/p/)w\\d+/")
 
@@ -40,6 +53,9 @@ data class MediaState(
     val season: Season? = null,
     val torrents: List<Torrent> = emptyList(),
     val torrentsLoading: Boolean = true,
+    val sourcesFailure: SourcesFailure? = null,
+    val resumeMissing: Boolean = false,
+    val fromStart: Boolean = false,
     val torrentRequest: TorrentRequestState? = null,
     val collection: Collection? = null,
     val seasons: Map<Int, Season> = emptyMap(),
@@ -69,7 +85,9 @@ data class MediaState(
     val backdrop: String?
         get() = episodeDetails?.posterUrl?.takeIf { episodeChosen && it.isNotBlank() }?.replace(TMDB_SIZE, "$1original/") ?: media?.backdropUrl
 
-    val unavailable get() = media != null && !torrentsLoading && best == null
+    val unavailable get() = media != null && !torrentsLoading && best == null && sourcesFailure == null
+
+    val waitingResume get() = starting && resumeMissing && !fromStart
 
     val resumeAt: Double
         get() = when {
@@ -109,6 +127,9 @@ class MediaViewModel(
     private var episodeJob: Job? = null
     private var preloaded: String? = null
     private var autoPlay = play
+    private var visible = false
+    private var previewKey: String? = null
+    private var previewJob: Job? = null
 
     init {
         load()
@@ -146,12 +167,17 @@ class MediaViewModel(
             val watchedSeason = _state.value.watched.season
             if (_state.value.isSeries)
                 runCatching { repository.season(id, watchedSeason) }.onSuccess { season ->
-                    _state.update { it.copy(season = season.takeIf { _ -> it.watched.season == watchedSeason } ?: it.season) }
+                    _state.update { if (it.watched.season == watchedSeason) it.copy(season = season).withFreshProgress() else it }
                 }
         }
     }
 
-    private fun loadEpisodeData() {
+    private fun MediaState.withFreshProgress(): MediaState {
+        val episode = episodeDetails ?: return this
+        return copy(selected = selected?.copy(runtime = if (episode.complete) 0.0 else episode.progress))
+    }
+
+    fun loadEpisodeData() {
         val media = _state.value.media ?: return
         val watched = _state.value.watched
         episodeJob?.cancel()
@@ -160,10 +186,12 @@ class MediaViewModel(
         episodeJob = viewModelScope.launch {
             if (media.isSeries) {
                 val season = _state.value.seasons[watched.season] ?: runCatching { repository.season(id, watched.season) }.getOrNull()
-                _state.update { it.copy(season = season, seasons = if (season != null) it.seasons + (watched.season to season) else it.seasons) }
+                _state.update { it.copy(season = season, seasons = if (season != null) it.seasons + (watched.season to season) else it.seasons).withFreshProgress() }
             }
-            val torrents = runCatching { repository.torrents(media, watched.season, watched.episode, _state.value.failed[_state.value.episodeKey].orEmpty()) }.getOrDefault(emptyList())
-            _state.update { it.copy(torrents = torrents, torrentsLoading = false) }
+            val found = runCatching { repository.torrents(media, watched.season, watched.episode, _state.value.failed[_state.value.episodeKey].orEmpty()) }
+            found.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            _state.update { it.copy(torrents = found.getOrDefault(emptyList()), torrentsLoading = false, sourcesFailure = found.exceptionOrNull()?.let(::sourcesFailure)) }
+            preview(_state.value.best)
 
             if (autoPlay) {
                 autoPlay = false
@@ -174,6 +202,65 @@ class MediaViewModel(
                     .onSuccess { request -> _state.update { it.copy(torrentRequest = request) } }
         }
     }
+
+    private fun sourcesFailure(error: Throwable): SourcesFailure? = when {
+        error.isNotFound() -> null
+        ((error as? HttpException)?.code() ?: 0) >= 500 && repository.errorMessage(error)?.startsWith(C411) == true -> SourcesFailure.C411
+        else -> SourcesFailure.Unknown
+    }
+
+    fun show() {
+        visible = true
+        if (!_state.value.torrentsLoading)
+            preview(_state.value.best)
+    }
+
+    fun hide() {
+        visible = false
+        preview(null)
+    }
+
+    private fun preview(torrent: Torrent?) {
+        val current = _state.value
+        val wanted = torrent?.takeIf { visible && container.session.user.value != null }
+        val key = wanted?.let { "${it.id}/${current.episodeKey}" }
+        if (key == previewKey)
+            return
+        previewKey = key
+        previewJob?.cancel()
+        previewJob = wanted?.let {
+            val season = current.watched.season.takeIf { current.isSeries }
+            val episode = current.watched.episode.takeIf { current.isSeries }
+            viewModelScope.launch { joinPreview(it.id, season, episode) }
+        }
+    }
+
+    private suspend fun joinPreview(torrentId: String, season: Int?, episode: Int?) {
+        delay(PREVIEW_DELAY_MS)
+        val viewer = UUID.randomUUID().toString()
+        try {
+            while (true) {
+                val preview = runCatching { repository.joinPreview(torrentId, viewer, season, episode) }.getOrNull()
+                if (preview != null && !preview.isPreview && preview.status != NOT_DOWNLOADED)
+                    awaitCancellation()
+                delay(PREVIEW_PERIOD_MS)
+            }
+        } finally {
+            container.scope.launch { runCatching { repository.leavePreview(torrentId, viewer) } }
+        }
+    }
+
+    fun setDefaultSource(torrent: Torrent) {
+        val current = _state.value
+        val media = current.media ?: return
+        viewModelScope.launch {
+            runCatching { repository.setDefaultTorrent(media, torrent.id.takeIf { !torrent.isDefault }, current.watched.season, current.watched.episode) }
+                .onSuccess { loadEpisodeData() }
+                .onFailure { container.notify(container.errorText(it)) }
+        }
+    }
+
+    fun startFromBeginning() = _state.update { it.copy(fromStart = true) }
 
     fun loadSeason(number: Int, force: Boolean = false) {
         if (!force && _state.value.seasons.containsKey(number))
@@ -199,24 +286,27 @@ class MediaViewModel(
         if (current.isSeries)
             _state.update { it.copy(selected = it.watched) }
         streamJob?.cancel()
-        _state.update { it.copy(starting = true, playerError = null, startError = null) }
+        _state.update { it.copy(starting = true, playerError = null, startError = null, resumeMissing = false, fromStart = false) }
+        preview(current.best?.takeIf { it.id == torrentId })
 
         streamJob = viewModelScope.launch {
             try {
-                val url = repository.startStream(torrentId, current.watched.season.takeIf { current.isSeries }, current.watched.episode.takeIf { current.isSeries })
-                _state.update { it.copy(streamUrl = url, starting = false) }
+                val url = repository.startStream(torrentId, current.watched.season.takeIf { current.isSeries }, current.watched.episode.takeIf { current.isSeries }) {
+                    _state.update { it.copy(resumeMissing = it.resumeAt > 0) }
+                }
+                _state.update { it.copy(streamUrl = url, starting = false, resumeMissing = false) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                val down = (error as? StreamException)?.transcodeDown == true
-                val keep = down || (error as? HttpException)?.code() == 503
+                val failure = startFailure(error)
                 val message = if (error is StreamException) error.message.orEmpty() else container.errorText(error)
                 _state.update {
                     val key = it.episodeKey
                     it.copy(
                         starting = false,
-                        startError = StartError(message, down),
-                        failed = if (keep) it.failed else it.failed + (key to it.failed[key].orEmpty() + torrentId),
+                        resumeMissing = false,
+                        startError = StartError(message, failure),
+                        failed = if (failure != StartFailure.Source) it.failed else it.failed + (key to it.failed[key].orEmpty() + torrentId),
                     )
                 }
                 loadEpisodeData()
@@ -224,11 +314,22 @@ class MediaViewModel(
         }
     }
 
+    private fun startFailure(error: Throwable): StartFailure {
+        val code = (error as? HttpException)?.code()
+        return when {
+            (error as? StreamException)?.transcodeDown == true -> StartFailure.TranscodeDown
+            error is IOException -> StartFailure.Offline
+            code == 429 -> StartFailure.DownloadLimit
+            code == 503 -> StartFailure.Busy
+            else -> StartFailure.Source
+        }
+    }
+
     fun closePlayer(refresh: Boolean = true) {
         streamJob?.cancel()
         preloaded = null
         val wasPlaying = _state.value.streamUrl != null
-        _state.update { it.copy(starting = false, streamUrl = null, playerError = null, startError = null) }
+        _state.update { it.copy(starting = false, streamUrl = null, playerError = null, startError = null, resumeMissing = false) }
         if (refresh && wasPlaying) {
             refresh()
             repository.notifyChanged()

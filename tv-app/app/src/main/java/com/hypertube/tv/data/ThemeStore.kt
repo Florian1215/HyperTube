@@ -16,7 +16,16 @@ class ThemeStore(context: Context) {
         _dark.value = dark
     }
 
+    private val _hiddenUpdate = MutableStateFlow(prefs.getString(HIDDEN_UPDATE, null))
+    val hiddenUpdate: StateFlow<String?> = _hiddenUpdate.asStateFlow()
+
+    fun hideUpdate(version: String) {
+        prefs.edit().putString(HIDDEN_UPDATE, version).apply()
+        _hiddenUpdate.value = version
+    }
+
     private companion object {
+        const val HIDDEN_UPDATE = "hidden_update"
         const val DARK = "dark"
     }
 }

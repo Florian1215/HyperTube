@@ -9,7 +9,9 @@ import com.hypertube.tv.data.SEARCH_DIRECTSTREAM
 import com.hypertube.tv.data.SEARCH_FEATURED
 import com.hypertube.tv.data.SEARCH_TOP_RATED
 import com.hypertube.tv.data.SERIES
+import com.hypertube.tv.data.SiteUpdate
 import com.hypertube.tv.data.groupActivities
+import kotlin.random.Random
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -19,7 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 data class HomeState(
     val featured: List<Media>? = null,
@@ -30,6 +31,7 @@ data class HomeState(
     val directStream: List<Media> = emptyList(),
     val friends: List<List<Media>> = emptyList(),
     val error: Boolean = false,
+    val update: SiteUpdate? = null,
 )
 
 @OptIn(FlowPreview::class)
@@ -60,6 +62,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             val streamSeries = async { list(SERIES, SEARCH_DIRECTSTREAM) }
             val continueWatching = async { user?.let { runCatching { repository.continueWatching(it.id) }.getOrNull() } ?: emptyList() }
             val comingSoon = async { user?.let { runCatching { repository.comingSoon(it.id) }.getOrNull() } ?: emptyList() }
+            val update = async { runCatching { repository.currentUpdate() }.getOrNull() }
             val friends = async { user?.let { runCatching { repository.followingActivity() }.getOrNull() } ?: emptyList() }
 
             val featured = (notWatched(featuredMovies.await()) + notWatched(featuredSeries.await())).sortedByDescending { it.featureAt.orEmpty() }
@@ -76,6 +79,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     directStream = (notWatched(streamMovies.await()) + notWatched(streamSeries.await())).sortedByDescending { media -> media.lastWatchedAt.orEmpty() },
                     friends = groupActivities(friends.await().filter { activity -> !activity.backdropUrl.isNullOrBlank() }),
                     error = failed,
+                    update = update.await(),
                 )
             }
         }

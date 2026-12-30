@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +90,7 @@ import com.hypertube.tv.ui.TopBarItem
 import com.hypertube.tv.ui.components.AvatarStack
 import com.hypertube.tv.ui.components.BigTitle
 import com.hypertube.tv.ui.components.BottomGradient
+import com.hypertube.tv.ui.components.ButtonVariant
 import com.hypertube.tv.ui.components.CARD_WIDTH
 import com.hypertube.tv.ui.components.CardBorder
 import com.hypertube.tv.ui.components.CenteredMessage
@@ -101,10 +104,12 @@ import com.hypertube.tv.ui.components.MediaCard
 import com.hypertube.tv.ui.components.MediaMenu
 import com.hypertube.tv.ui.components.MenuTarget
 import com.hypertube.tv.ui.components.NetworkImage
+import com.hypertube.tv.ui.components.OpinionBadges
 import com.hypertube.tv.ui.components.Placeholder
 import com.hypertube.tv.ui.components.Rating
 import com.hypertube.tv.ui.components.SectionTitle
 import com.hypertube.tv.ui.components.Stage
+import com.hypertube.tv.ui.components.Stars
 import com.hypertube.tv.ui.components.focusEntry
 import com.hypertube.tv.ui.components.glass
 import com.hypertube.tv.ui.components.menuTarget
@@ -133,9 +138,16 @@ fun HomeScreen(nav: Navigator) {
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
     val heroFocus = remember { FocusRequester() }
     val open = { media: Media -> nav.media(media.type, media.id) }
+    val hiddenUpdate by container.theme.hiddenUpdate.collectAsStateWithLifecycle()
+    val update = state.update?.takeIf { it.version != hiddenUpdate }
+    var updateOpen by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { Hero(nav, state.featured?.take(5), onPlay = { nav.media(it.type, it.id, play = true) }, focusRequester = heroFocus) }
+        if (update != null)
+            item {
+                HtButton(stringResource(R.string.update_new, update.version), icon = Icons.Default.Star, variant = ButtonVariant.Outline, onClick = { updateOpen = true }, modifier = Modifier.padding(horizontal = SCREEN_PADDING))
+            }
         if (state.error)
             item {
                 CenteredMessage(stringResource(R.string.error_network)) {
@@ -147,7 +159,7 @@ fun HomeScreen(nav: Navigator) {
                 Section(stringResource(R.string.home_friends_activity), onSeeAll = { nav.search(state.friends.first().first().type, SEARCH_FRIENDS) }) {
                     LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = SCREEN_PADDING, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(state.friends, key = { activityKey(it.first()) }) { stack ->
-                            FriendStack(stack, onOpen = open, onLongClick = { menu = it.menuTarget(showEpisode = true) })
+                            FriendStack(stack, onOpen = nav::media, onLongClick = { menu = it.menuTarget(showEpisode = true) })
                         }
                     }
                 }
@@ -187,6 +199,8 @@ fun HomeScreen(nav: Navigator) {
     }
 
     menu?.let { MediaMenu(it, onDismiss = { menu = null }) }
+    if (updateOpen && update != null)
+        UpdateDialog(update, onHide = { container.theme.hideUpdate(update.version) }, onDismiss = { updateOpen = false })
 
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(state.featured) {
@@ -340,7 +354,7 @@ private fun FriendStack(stack: List<Media>, onOpen: (Media) -> Unit, onLongClick
     }
 
     Box(Modifier.width(CARD_WIDTH + step * episodes.size).onFocusChanged { open = it.hasFocus }) {
-        FriendCard(media, users, open, commented = stack.any { it.hasComment }, onClick = { onOpen(media) }, onLongClick = { onLongClick(media) },
+        FriendCard(media, users, open, commented = stack.any { it.hasComment }, liked = stack.any { it.hasLike }, onClick = { onOpen(media) }, onLongClick = { onLongClick(media) },
             modifier = Modifier.width(CARD_WIDTH).zIndex(episodes.size + 1f).stacked(0))
         episodes.forEachIndexed { index, episode ->
             EpisodeLayer(
@@ -358,7 +372,7 @@ private fun FriendStack(stack: List<Media>, onOpen: (Media) -> Unit, onLongClick
 }
 
 @Composable
-private fun FriendCard(media: Media, users: List<User>, open: Boolean, commented: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun FriendCard(media: Media, users: List<User>, open: Boolean, commented: Boolean, liked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     FocusSurface(onClick = onClick, onLongClick = onLongClick, modifier = modifier.aspectRatio(CARD_RATIO), border = CardBorder, focusedBorder = BorderStroke(3.dp, LocalAccent.current)) {
         NetworkImage(media.backdropUrl, Modifier.fillMaxSize(), contentDescription = media.title)
         Box(Modifier.fillMaxSize().background(BottomGradient))
@@ -370,8 +384,10 @@ private fun FriendCard(media: Media, users: List<User>, open: Boolean, commented
             ) {
                 HtIcon(if (media.rewatch == true) HtIcons.Rewatch else HtIcons.Eye, size = 14.dp, tint = HtColors.Black)
                 Text(watched, style = HtText.Bold.copy(fontSize = 12.sp, lineHeight = 15.sp), color = HtColors.Black)
-                if (commented)
-                    HtIcon(HtIcons.Comment, size = 11.dp, tint = HtColors.Black)
+                CompositionLocalProvider(LocalContentColor provides HtColors.Black) {
+                    OpinionBadges(liked, commented, size = 11.dp)
+                }
+                media.stars?.takeIf { users.size == 1 }?.let { Stars(it, size = 11.dp) }
             }
         AvatarStack(users, Modifier.align(Alignment.TopEnd).padding(8.dp), size = 28.dp)
         Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

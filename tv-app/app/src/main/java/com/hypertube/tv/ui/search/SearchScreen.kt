@@ -10,12 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -24,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +42,6 @@ import androidx.tv.material3.Text
 import com.hypertube.tv.R
 import com.hypertube.tv.data.MOVIES
 import com.hypertube.tv.data.Media
-import com.hypertube.tv.data.People
 import com.hypertube.tv.data.SEARCH_CONTINUE
 import com.hypertube.tv.data.SEARCH_DIRECTSTREAM
 import com.hypertube.tv.data.SEARCH_FEATURED
@@ -65,38 +60,46 @@ import com.hypertube.tv.ui.components.CardBorder
 import com.hypertube.tv.ui.components.CenteredMessage
 import com.hypertube.tv.ui.components.EpisodeLabel
 import com.hypertube.tv.ui.components.FocusRow
+import com.hypertube.tv.ui.components.GenreMenu
 import com.hypertube.tv.ui.components.HtButton
+import com.hypertube.tv.ui.components.HtChip
 import com.hypertube.tv.ui.components.HtIcon
 import com.hypertube.tv.ui.components.HtIcons
 import com.hypertube.tv.ui.components.HtTabs
 import com.hypertube.tv.ui.components.HtTextField
+import com.hypertube.tv.ui.components.LoadMoreEffect
 import com.hypertube.tv.ui.components.MediaCard
 import com.hypertube.tv.ui.components.MediaMenu
 import com.hypertube.tv.ui.components.MenuTarget
 import com.hypertube.tv.ui.components.NetworkImage
+import com.hypertube.tv.ui.components.OpinionBadges
 import com.hypertube.tv.ui.components.Placeholder
 import com.hypertube.tv.ui.components.ProfilePicture
 import com.hypertube.tv.ui.components.SmallText
+import com.hypertube.tv.ui.components.SortMenu
+import com.hypertube.tv.ui.components.Stars
 import com.hypertube.tv.ui.components.Tab
+import com.hypertube.tv.ui.components.fullLine
+import com.hypertube.tv.ui.components.genresLabel
 import com.hypertube.tv.ui.components.menuTarget
-import com.hypertube.tv.ui.currentUser
+import com.hypertube.tv.ui.components.sortLabel
 import com.hypertube.tv.ui.home.SCREEN_PADDING
-import com.hypertube.tv.ui.people.departmentName
+import com.hypertube.tv.ui.people.PersonCard
 import com.hypertube.tv.ui.theme.HtColors
 import com.hypertube.tv.ui.theme.HtShapes
 import com.hypertube.tv.ui.theme.HtText
+import com.hypertube.tv.ui.user.UserMenu
+import com.hypertube.tv.ui.user.UserRow
 import com.hypertube.tv.util.formatDate
-
-private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
 fun SearchScreen(nav: Navigator, type: String?, query: String?) {
     val container = LocalAppContainer.current
     val viewModel: SearchViewModel = viewModel { SearchViewModel(container, type, query) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val user by currentUser()
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
+    var userMenu by remember { mutableStateOf<User?>(null) }
+    var tool by remember { mutableStateOf<SearchTool?>(null) }
     val gridState = rememberLazyGridState()
     val searchFocus = remember { FocusRequester() }
     val columns = when {
@@ -104,18 +107,9 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
         state.type == PEOPLE -> 3
         else -> 1
     }
-    val nearEnd by remember {
-        derivedStateOf {
-            val info = gridState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 8
-        }
-    }
-    val medias = state.medias
+    val medias = state.shownMedias
 
-    LaunchedEffect(nearEnd, state.hasMore, state.loading) {
-        if (nearEnd && state.hasMore && !state.loading)
-            viewModel.loadMore()
-    }
+    LoadMoreEffect(gridState, state.hasMore && state.emptyPages < MAX_EMPTY_PAGES, state.loading, viewModel::loadMore)
     LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
 
     LazyVerticalGrid(
@@ -154,6 +148,14 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
             HtTabs(SEARCH_TYPES.map { Tab(stringResource(typeName(it))) }, active = SEARCH_TYPES.indexOf(state.type), onChange = { viewModel.setType(SEARCH_TYPES[it]) })
         }
 
+        if (state.isMedia && state.special != SEARCH_FRIENDS)
+            fullLine("tools") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HtChip(genresLabel(state.genres), selected = state.genres.isNotEmpty(), onClick = { tool = SearchTool.Genres })
+                    HtChip(sortLabel(stringResource(sortName(state.sort)), state.reversed), selected = state.sort != null, onClick = { tool = SearchTool.Sort })
+                }
+            }
+
         when {
             state.error -> fullLine("error") {
                 CenteredMessage(stringResource(R.string.error_network)) {
@@ -165,7 +167,7 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
             !state.loading && state.type == PEOPLE && state.people.isEmpty() -> fullLine("empty") { CenteredMessage(stringResource(R.string.search_no_people)) }
             !state.loading && state.type == USERS && state.users.isEmpty() -> fullLine("empty") { CenteredMessage(stringResource(R.string.search_no_users)) }
             state.isMedia && state.special == SEARCH_FRIENDS -> items(medias) { activity ->
-                ActivityRow(activity, onClick = { nav.media(activity.type, activity.id) }, onLongClick = { menu = activity.menuTarget(showEpisode = true) })
+                ActivityRow(activity, onClick = { nav.media(activity) }, onLongClick = { menu = activity.menuTarget(showEpisode = true) })
             }
             state.isMedia -> {
                 val upcoming = state.special == SEARCH_UPCOMING
@@ -183,12 +185,33 @@ fun SearchScreen(nav: Navigator, type: String?, query: String?) {
             }
             state.type == PEOPLE -> items(state.people) { people -> PersonCard(people, onClick = { nav.person(people.id) }) }
             else -> items(state.users) { other ->
-                UserRow(other, canFollow = user != null && user?.id != other.id, onClick = { nav.user(other.id) }, onFollow = { viewModel.toggleFollow(other) })
+                UserRow(other, onOpen = { nav.user(other.id) }, onMenu = { userMenu = other }, onFollow = { viewModel.toggleFollow(other) })
             }
         }
     }
 
     menu?.let { MediaMenu(it, onDismiss = { menu = null }) }
+    userMenu?.let { UserMenu(it, onDismiss = { userMenu = null }, onChanged = viewModel::updateUser) }
+    when (tool) {
+        SearchTool.Genres -> GenreMenu(state.genres, onChange = viewModel::setGenres, onDismiss = { tool = null })
+        SearchTool.Sort -> SortMenu(
+            SearchSort.entries.map { it to stringResource(sortName(it)) }.let { listOf<Pair<SearchSort?, String>>(null to stringResource(R.string.sort_default)) + it },
+            selected = state.sort,
+            reversed = state.reversed,
+            onSelect = viewModel::setSort,
+            onDismiss = { tool = null },
+        )
+        null -> Unit
+    }
+}
+
+private enum class SearchTool { Genres, Sort }
+
+private fun sortName(sort: SearchSort?) = when (sort) {
+    SearchSort.Title -> R.string.sort_title
+    SearchSort.Year -> R.string.sort_year
+    SearchSort.Rating -> R.string.sort_general_rating
+    null -> R.string.sort_default
 }
 
 @Composable
@@ -237,8 +260,8 @@ private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () ->
                     Text(friend.username, style = HtText.Bold)
                 }
             }
-            if (activity.hasComment)
-                HtIcon(HtIcons.Comment, size = 14.dp)
+            activity.stars?.let { Stars(it) }
+            OpinionBadges(activity.hasLike, activity.hasComment)
             if (activity.rewatch == true)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HtIcon(HtIcons.Rewatch, size = 16.dp)
@@ -246,45 +269,5 @@ private fun ActivityRow(activity: Media, onClick: () -> Unit, onLongClick: () ->
                 }
             formatDate(activity.watchedAt)?.let { SmallText(it) }
         }
-    }
-}
-
-@Composable
-private fun PersonCard(people: People, onClick: () -> Unit) {
-    FocusRow(onClick = onClick, modifier = Modifier.fillMaxWidth(), focusedScale = 1.03f) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NetworkImage(people.picture, Modifier.width(92.dp).height(124.dp).clip(HtShapes.Image).border(CardBorder, HtShapes.Image), contentDescription = people.name, noise = false)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(people.name, style = HtText.Bold.copy(fontSize = 18.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                departmentName(people.department)?.let { SmallText(it) }
-                if (people.knownFor.isNotEmpty())
-                    Text(
-                        people.knownFor.joinToString(", ") { it.title },
-                        style = HtText.Small,
-                        color = HtColors.Gray,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UserRow(user: User, canFollow: Boolean, onClick: () -> Unit, onFollow: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        FocusRow(onClick = onClick, modifier = Modifier.weight(1f), focusedScale = 1.01f) {
-            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ProfilePicture(user, size = 52.dp)
-                Text(user.username, style = HtText.Bold.copy(fontSize = 18.sp, lineHeight = 23.sp), modifier = Modifier.weight(1f))
-            }
-        }
-        if (canFollow)
-            HtButton(
-                stringResource(if (user.isFollowing == true) R.string.unfollow else R.string.follow),
-                variant = if (user.isFollowing == true) ButtonVariant.Outline else ButtonVariant.Primary,
-                onClick = onFollow,
-            )
     }
 }

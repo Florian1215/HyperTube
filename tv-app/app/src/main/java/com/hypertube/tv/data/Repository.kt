@@ -15,6 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -29,6 +30,9 @@ const val SEARCH_FEATURED = "featured"
 const val SEARCH_TOP_RATED = "top-rated"
 const val SEARCH_POPULAR = "popular"
 val SPECIAL_SEARCHES = setOf(SEARCH_UPCOMING, SEARCH_CONTINUE, SEARCH_FRIENDS, SEARCH_DIRECTSTREAM, SEARCH_FEATURED, SEARCH_TOP_RATED, SEARCH_POPULAR)
+
+private const val NEWEST_COMMENTS = "-updated_at"
+private const val STATUS_RETRIES = 4
 
 class StreamException(message: String, val code: String?) : Exception(message) {
     val transcodeDown get() = code == "transcode_unreachable"
@@ -112,6 +116,24 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         return api.updateProgress(type, id, body).decode()
     }
 
+    suspend fun logView(type: String, id: String, watchedAt: String, rewatch: Boolean, season: Int?, episode: Int?) {
+        val body = buildJsonObject {
+            put("progress", 0)
+            put("pourcent", 100)
+            put("complete", true)
+            put("watched_at", watchedAt)
+            put("rewatch", rewatch)
+            season?.let { put("season_number", it) }
+            episode?.let { put("episode_number", it) }
+        }
+        api.updateProgress(type, id, body).check()
+    }
+
+    suspend fun setPaused(seriesId: String, paused: Boolean) =
+        (if (paused) api.pauseSeries(seriesId) else api.resumeSeries(seriesId)).check()
+
+    suspend fun hideFromContinue(type: String, id: String) = api.hideFromContinue(type, id).check()
+
     suspend fun deleteProgress(type: String, id: String, season: Int? = null, episode: Int? = null): Progress? {
         if (type == SERIES && episode == null)
             return api.deleteSeriesWatched(id, buildJsonObject { season?.let { put("season_number", it) } }).decode()
@@ -158,17 +180,54 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         episode?.let { put("episode_number", it) }
     }
 
-    suspend fun startStream(torrentId: String, season: Int?, episode: Int?): String {
+    suspend fun startStream(torrentId: String, season: Int?, episode: Int?, onWaiting: () -> Unit = {}): String {
         var stream = api.startTorrent(torrentId, episodeBody(season, episode))
+        if (!stream.ready && stream.status != "error")
+            onWaiting()
 
         while (!stream.ready) {
             if (stream.status == "error" || stream.status == "not-downloaded")
                 throw StreamException(stream.error.orEmpty(), stream.errorCode)
             delay(2000)
-            stream = api.torrentStatus(torrentId, season, episode)
+            stream = torrentStatus(torrentId, season, episode)
         }
         return ServerConfig.API_URL + stream.stream
     }
+
+    private suspend fun torrentStatus(torrentId: String, season: Int?, episode: Int?): TorrentStream {
+        repeat(STATUS_RETRIES) {
+            try {
+                return api.torrentStatus(torrentId, season, episode)
+            } catch (error: IOException) {
+                delay(2000)
+            }
+        }
+        return api.torrentStatus(torrentId, season, episode)
+    }
+
+    suspend fun setDefaultTorrent(media: MediaDetails, torrentId: String?, season: Int, episode: Int) {
+        val seasonNumber = season.takeIf { media.isSeries }
+        val episodeNumber = episode.takeIf { media.isSeries }
+
+        if (torrentId == null)
+            api.removeDefaultTorrent(media.type, media.id, seasonNumber, episodeNumber).check()
+        else
+            api.setDefaultTorrent(media.type, media.id, seasonNumber, episodeNumber, buildJsonObject { put("torrent_id", torrentId) }).check()
+    }
+
+    suspend fun joinPreview(torrentId: String, viewer: String, season: Int?, episode: Int?) = api.joinPreview(torrentId, buildJsonObject {
+        put("viewer", viewer)
+        season?.let { put("season_number", it) }
+        episode?.let { put("episode_number", it) }
+    })
+
+    suspend fun leavePreview(torrentId: String, viewer: String) = api.leavePreview(torrentId, buildJsonObject { put("viewer", viewer) }).check()
+
+    suspend fun comments(type: String, id: String, page: Int) = api.comments(type, id, NEWEST_COMMENTS, page)
+
+    suspend fun userComments(userId: Int, page: Int) = api.userComments(userId, NEWEST_COMMENTS, page)
+
+    suspend fun currentUpdate() = api.currentUpdate().update
 
     suspend fun preloadStream(torrentId: String, season: Int, episode: Int) {
         runCatching { api.startTorrent(torrentId, episodeBody(season, episode)) }
@@ -192,13 +251,15 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
 
     suspend fun user(id: String) = api.user(id)
 
-    suspend fun history(userId: Int, type: String, page: Int) = api.history(userId, type, page)
+    suspend fun library(userId: Int, name: String, params: Map<String, String>) = api.library(userId, name, params)
 
-    suspend fun watchlist(userId: Int, page: Int) = api.watchlist(userId, page)
+    suspend fun relatedUsers(userId: Int, list: String, page: Int) = api.relatedUsers(userId, list, page)
 
     suspend fun me() = api.user("me")
 
     suspend fun setFollow(userId: Int, follow: Boolean) = if (follow) api.follow(userId) else api.unfollow(userId)
+
+    suspend fun setBlock(userId: Int, block: Boolean) = if (block) api.block(userId) else api.unblock(userId)
 
     suspend fun startTvLogin() = api.startTvLogin()
 
@@ -217,6 +278,11 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
         listOf("detail", "message").forEach { key -> (content[key] as? JsonPrimitive)?.let { return it.content } }
         val first = content.values.firstOrNull() ?: return null
         return runCatching { (first.jsonArray.first() as JsonPrimitive).content }.getOrNull()
+    }
+
+    private fun Response<ResponseBody>.check() {
+        if (!isSuccessful)
+            throw HttpException(this)
     }
 
     private inline fun <reified T> Response<ResponseBody>.decode(): T? {

@@ -45,13 +45,14 @@ Increase `versionCode` in `app/build.gradle.kts` for each new version.
 
 | Website | TV app |
 | --- | --- |
-| `src/app/page.tsx` | `ui/home/HomeScreen.kt`: hero of the featured medias (auto slide every 6 s, on its button OK starts the media and left/right change the slide), friends activity (the series in front of its episodes, the stack opens and the focused episode comes to the front), continue watching, featured, popular, top rated, coming soon, direct streaming |
-| `src/app/search/page.tsx` | `ui/search/SearchScreen.kt`: movies / series / people / users (3 cards per line), the "see all" lists of the home page, follow users, infinite scroll |
-| `src/app/[type]/[id]/page.tsx` | `ui/details/MediaScreen.kt`: watch / resume (best source chosen automatically, the next one after an error), watchlist, feature, torrent request, information, watched by, actors (open their page), seasons and episodes, collection |
+| `src/app/page.tsx` | `ui/home/HomeScreen.kt`: hero of the featured medias (auto slide every 6 s, on its button OK starts the media and left/right change the slide), friends activity (the series in front of its episodes, the stack opens and the focused episode comes to the front), continue watching, featured, popular, top rated, coming soon, direct streaming, notes of the last update (`ui/home/UpdateDialog.kt`) |
+| `src/app/search/page.tsx` | `ui/search/SearchScreen.kt`: movies / series / people / users (3 cards per line), the "see all" lists of the home page, follow and block users, genre filter, sort, infinite scroll |
+| `src/app/[type]/[id]/page.tsx` | `ui/details/MediaScreen.kt`: watch / resume (best source chosen automatically, the next one after an error), watchlist, choice and default source (`ui/details/MediaDialogs.kt`), wait for the part to resume, preview, torrent request, information, watched by, comments (`ui/details/Comments.kt`), cast, crew and details (`ui/details/CreditsScreen.kt`), actors (open their page), seasons and episodes, collection |
 | `src/components/ui/VideoPlayer.tsx` | `ui/player/VideoPlayer.kt` (Media3 ExoPlayer, HLS): resume, progress saved like the website, audio tracks and subtitles from `tracks.json`, next episode (downloaded as soon as the button shows up, played at the end) |
+| `src/app/user/[id]` | `ui/user/UserScreen.kt`: history, watchlist and comments with search, filters and sort (`ui/user/LibraryTools.kt`), following and followers (`ui/user/UsersScreen.kt`) |
 | Sign in modal | `ui/auth/LoginScreen.kt`: QR code to sign in with a phone |
 
-The right click menu of the website (watchlist, watched / not watched, clear progress, feature) is opened with a **long press on OK**, on any media card, season or episode.
+The right click menu of the website (watchlist, log a view, pause a series, hide from “Continue watching”, watched / not watched, clear progress, feature) is opened with a **long press on OK**, on any media card, season or episode.
 
 The home and the media pages open on a full width image that melts into the page (`ui/components/Stage.kt`).
 Colors, text styles and corners are in `ui/theme/Theme.kt`. What has the focus is filled with the accent color (buttons)
@@ -60,7 +61,7 @@ or outlined with it (images): use `FocusSurface`, `HtButton` and `HtChip` of `ui
 The bar, the secondary buttons, the tags, the dialogs and the menus are in liquid glass like on tvOS (`ui/components/Glass.kt`):
 what is behind is blurred (Android 12) and bent by the edges (Android 13), the glass is only translucent on the older TVs.
 
-Left out to keep the TV app simple: comments, sorting the search results, the credits modal, the manual source selection.
+Left out: writing a comment, the settings of the account (Letterboxd included), and the admin pages.
 
 ## Remote
 
