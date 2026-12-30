@@ -133,7 +133,8 @@
       "save": "Save",
       "requestError": "Request error: {error}",
       "chooseBackdrop": "Choose a backdrop",
-      "feature": "Feature this film"
+      "feature": "Feature this film",
+      "moveToTop": "Move to the top"
     },
     "commented": "Commented",
     "liked": "Liked",

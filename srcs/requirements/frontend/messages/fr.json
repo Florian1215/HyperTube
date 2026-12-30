@@ -133,7 +133,8 @@
       "save": "Enregistrer",
       "requestError": "Erreur lors de la requete: {error}",
       "chooseBackdrop": "Choisir un arrière-plan",
-      "feature": "Mettre en avant"
+      "feature": "Mettre en avant",
+      "moveToTop": "Remettre en premier"
     },
     "commented": "A commenté",
     "liked": "A aimé",

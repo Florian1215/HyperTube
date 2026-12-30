@@ -352,6 +352,14 @@ export function TorrentListIcon({color="current", size=20, className=""}) {
     </svg>);
 }
 
+export function UpArrowIcon({color="dblack", size=13}) {
+    const fullColor = `var(--color-${color})`;
+
+    return (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 22V4M4 12l8-8 8 8" stroke={fullColor} strokeWidth="3.5"/>
+    </svg>);
+}
+
 export function UpRightArrowIcon({color="dblack", size=13}) {
     const fullColor = `var(--color-${color})`;
 

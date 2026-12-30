@@ -1,9 +1,12 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 import requests
+from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from redis.exceptions import RedisError
 from rest_framework.test import APIClient
 
@@ -95,3 +98,37 @@ class DeleteProgressTests(TestCase):
         self.assertEqual(list(UserHistory.objects.all()), [first])
         self.assertEqual(self.delete(), 204)
         self.assertEqual(self.delete(), 404)
+
+
+@override_settings(NTFY_TOPIC='', CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
+class FeatureTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('user', password='x')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        now = timezone.now()
+        for id, days in ((1, 2), (2, 1)):
+            media = Media.objects.create(type='movies', tmdb_id=id, original_title='Movie', year='2025', release_date='2025-12-31', rating=8,
+                                         vote_count=8, status='Released', original_language='en', runtime=110, fetched_at=now,
+                                         collection_id=0, feature=True, feature_at=now - timedelta(days=days))
+            media.languages.create(lang='en', title='Movie', summary='')
+
+    def feature(self):
+        return self.client.patch('/api/v1/movies/1/feature/', {'feature': True, 'feature_at': '2000-01-01T00:00:00Z'}, format='json')
+
+    def featured(self):
+        return list(Media.objects.filter(feature=True).order_by('-feature_at').values_list('tmdb_id', flat=True))
+
+    def test_featuring_again_moves_to_the_top(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='can_recommend_medias'))
+        self.user = User.objects.get(pk=self.user.pk)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.featured(), [2, 1])
+        response = self.feature()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.featured(), [1, 2])
+        self.assertEqual(parse_datetime(response.json()['feature_at']), Media.objects.get(tmdb_id=1).feature_at)
+
+    def test_permission_is_needed(self):
+        self.assertEqual(self.feature().status_code, 403)
+        self.assertEqual(self.featured(), [2, 1])

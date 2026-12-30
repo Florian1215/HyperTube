@@ -237,8 +237,10 @@ class MediaFeatureSerializer(serializers.ModelSerializer):
         model = Media
         fields = [
             'backdrop_url',
-            'feature'
+            'feature',
+            'feature_at'
         ]
+        read_only_fields = ['feature_at']
 
     def update(self, instance, validated_data):
         if 'feature' in validated_data:

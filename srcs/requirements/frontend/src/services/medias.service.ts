@@ -115,7 +115,7 @@ export function deleteMediaProgress(mediaId: string, mediaType: tMedia, season_n
 }
 
 export function updateMediaFeature(local: string, mediaType: tMedia, mediaId: string, feature: boolean, backdrop_url: string) {
-    return apiClient<iMedia>(`${mediaType}/${mediaId}/feature/`, local, {method: "PATCH", body: JSON.stringify({feature, backdrop_url})});
+    return apiClient<Pick<iMediaDetails, "backdrop_url" | "feature" | "feature_at">>(`${mediaType}/${mediaId}/feature/`, local, {method: "PATCH", body: JSON.stringify({feature, backdrop_url})});
 }
 
 export function updateMediaWatchlist(mediaId: string, mediaType: tMedia, inWatchlist: boolean) {

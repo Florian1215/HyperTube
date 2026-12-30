@@ -69,13 +69,8 @@ export function updateQuery<T extends { id: string | number }>(queryClient: Quer
     });
 }
 
-export function updateMedia(queryClient: QueryClient, newContent: iMediaDetails) {
-    const queries = queryClient.getQueriesData({queryKey: ["media", newContent.type, newContent.id]});
-    queries.forEach(([queryKey, current]) => {
-        if (!current)
-            return;
-        queryClient.setQueryData(queryKey, newContent);
-    });
+export function updateMedia(queryClient: QueryClient, newContent: Partial<iMediaDetails> & Pick<iMediaDetails, "id" | "type">) {
+    queryClient.setQueriesData<iMediaDetails>({queryKey: ["media", newContent.type, String(newContent.id)]}, (current) => current && {...current, ...newContent});
 }
 
 export function updateMediaBackdrop(queryClient: QueryClient, media: Pick<iMedia, "id" | "type" | "backdrop_url">) {

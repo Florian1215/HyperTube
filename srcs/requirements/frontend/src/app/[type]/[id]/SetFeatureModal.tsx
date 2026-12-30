@@ -13,7 +13,7 @@ import {tLocale} from "@/i18n/routing";
 import {addQuery, removeQuery, updateMedia, updateMediaBackdrop} from "@/hooks/useApiQuery";
 import {useQueryClient} from "@tanstack/react-query";
 import {iMediaDetails} from "@/types/media";
-import {StarIcon} from "@/components/Icons";
+import {StarIcon, UpArrowIcon} from "@/components/Icons";
 import IconToggle from "@/components/ui/IconToggle";
 
 export default function SetFeatureModal() {
@@ -26,20 +26,19 @@ export default function SetFeatureModal() {
     const queryClient = useQueryClient();
     const [disableBtn, setDisableBtn] = useState(true);
 
-    const saveChange = async () => {
+    const saveChange = async (feature: boolean) => {
         const m = structuredClone(activeModal.media);
         if (m) {
             try {
                 const res = await updateMediaFeature(locale, m.type, m.id, feature, m.backdrops_url[backdropSelected]);
-                if (m.backdrop_url != res.backdrop_url) {
-                    m.backdrop_url = res.backdrop_url;
+                const backdropChanged = m.backdrop_url !== res.backdrop_url;
+                Object.assign(m, res);
+                if (backdropChanged)
                     updateMediaBackdrop(queryClient, m);
-                    updateMedia(queryClient, m);
-                }
+                updateMedia(queryClient, {id: m.id, type: m.type, ...res});
+                removeQuery(queryClient, ["medias", m.type, "featured"], m.id);
                 if (feature)
-                    addQuery(queryClient, ["medias", m.type, "featured", 1], m);
-                else
-                    removeQuery(queryClient, ["medias", m.type, "featured"], m.id);
+                    [1, "infinite"].forEach((page) => addQuery(queryClient, ["medias", m.type, "featured", page], m));
                 closeModal();
             } catch (e) {
                 addNotification(t("requestError", {error: e instanceof ApiError ? e.message : String(e)}), "error");
@@ -83,9 +82,14 @@ export default function SetFeatureModal() {
             <IconToggle val={feature} setter={setFeature} icon={<StarIcon size={24} color="current"/>} className="p-2">
                 {t("feature")}
             </IconToggle>
-            <Button className="w-fit mx-auto" onClick={saveChange} disabled={disableBtn}>
-                {t("save")}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+                {activeModal.media.feature && <Button variant="outline" className="px-2! sm:px-3!" title={t("moveToTop")} onClick={() => void saveChange(true)}>
+                    <UpArrowIcon size={16}/>
+                </Button>}
+                <Button onClick={() => void saveChange(feature)} disabled={disableBtn}>
+                    {t("save")}
+                </Button>
+            </div>
         </div>
     </ModalLayout>)
 }

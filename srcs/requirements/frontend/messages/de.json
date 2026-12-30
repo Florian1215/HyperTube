@@ -133,7 +133,8 @@
       "save": "Speichern",
       "requestError": "Fehler bei der Anfrage: {error}",
       "chooseBackdrop": "Wählen Sie ein Hintergrundbild",
-      "feature": "Diesen Film vorstellen"
+      "feature": "Diesen Film vorstellen",
+      "moveToTop": "Nach oben setzen"
     },
     "commented": "Hat kommentiert",
     "liked": "Gefällt",
