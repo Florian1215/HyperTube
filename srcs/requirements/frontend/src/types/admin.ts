@@ -38,15 +38,15 @@ export interface iAdminDownload {
 }
 
 export interface iAdminView {
-    kind: "view"
-    id: string
-    media: iAdminMedia
+    id: number
     user: iUser
-    season_number: number | null
-    episode_number: number | null
     watched_pourcent: number
     seen_at: string
     is_watching: boolean
+}
+
+export interface iAdminViewedDownload extends iAdminDownload {
+    views: iAdminView[]
 }
 
 export interface iAdminSubtitle {

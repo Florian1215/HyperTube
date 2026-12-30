@@ -10,9 +10,9 @@ import {iUser} from "@/types/user";
 
 const LOADING_ROWS = 6;
 
-export function AdminTable({headers, children, loading}: {headers: React.ReactNode[], children: React.ReactNode, loading: boolean}) {
+export function AdminTable({headers, children, loading, grouped = false}: {headers: React.ReactNode[], children: React.ReactNode, loading: boolean, grouped?: boolean}) {
     return (<div className="w-full overflow-x-auto">
-        <table className="w-full min-w-3xl text-left border-separate border-spacing-y-2">
+        <table className={`w-full min-w-3xl text-left border-separate ${grouped && !loading ? "border-spacing-0" : "border-spacing-y-2"}`}>
             <thead>
                 <tr>{headers.map((header, i) => <th key={i} className="font-condensed uppercase tracking-wide text-lg sm:text-xl font-normal px-3 pb-1 whitespace-nowrap">{header}</th>)}</tr>
             </thead>
@@ -27,8 +27,11 @@ export function AdminTable({headers, children, loading}: {headers: React.ReactNo
     </div>);
 }
 
-export function AdminRow({children}: {children: React.ReactNode}) {
-    return (<tr className="[&>td]:bg-dwhite-light/40 [&>td:first-child]:rounded-l-media [&>td:last-child]:rounded-r-media">{children}</tr>);
+export function AdminRow({children, isFirst = true, isLast = true}: {children: React.ReactNode, isFirst?: boolean, isLast?: boolean}) {
+    const topClassName = isFirst ? "[&>td:first-child]:rounded-tl-media [&>td:last-child]:rounded-tr-media" : "";
+    const bottomClassName = isLast ? "[&>td:first-child]:rounded-bl-media [&>td:last-child]:rounded-br-media" : "";
+
+    return (<tr className={`[&>td]:bg-dwhite-light/40 ${topClassName} ${bottomClassName}`}>{children}</tr>);
 }
 
 export function AdminCell({children, className = ""}: {children?: React.ReactNode, className?: string}) {

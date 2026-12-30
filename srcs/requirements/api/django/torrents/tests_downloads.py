@@ -146,35 +146,48 @@ class ViewsInDownloadsTests(TestCase):
         view = UserHistory.objects.create(user=self.other, media=self.media, progress=6000, pourcent=100, complete=True, watched_minutes=[1],
                                           watched_at=self.now - timedelta(hours=5))
         data = self.get()
-        self.assertEqual([row['id'] for row in data['results']], ['t1', f'view-{view.id}', 't0'])
-        self.assertEqual(data['count'], 3)
-        row = data['results'][1]
-        self.assertEqual((row['kind'], row['user']['username'], row['media']['id'], row['watched_pourcent']), ('view', 'other', 1, 100))
-        self.assertEqual((row['season_number'], row['episode_number'], row['seen_at'][:16]), (None, None, timezone.localtime(view.watched_at).isoformat()[:16]))
-        self.assertEqual([len(self.get(f'?per_page=2&page={page}')['results']) for page in (1, 2)], [2, 1])
+        self.assertEqual([(row['id'], len(row['views'])) for row in data['results']], [('t1', 0), ('t0', 1)])
+        self.assertEqual(data['count'], 2)
+        row = data['results'][1]['views'][0]
+        self.assertEqual((row['id'], row['user']['username'], row['watched_pourcent']), (view.id, 'other', 100))
+        self.assertEqual(row['seen_at'][:16], timezone.localtime(view.watched_at).isoformat()[:16])
+        self.assertEqual([self.get(f'?per_page=1&page={page}')['results'][0]['id'] for page in (1, 2)], ['t1', 't0'])
         self.assertEqual(self.get('?imported=1')['count'], 0)
 
     def watch(self, user, hours, **fields):
         view = UserHistory.objects.create(**{'user': user, 'media': self.media, 'progress': 6000, 'pourcent': 100, 'complete': True, **fields})
         date = self.now - timedelta(hours=hours)
         UserHistory.objects.filter(id=view.id).update(watched_at=date, updated_at=date)
-        return f'view-{view.id}'
+        return view.id
 
     def get_ids(self):
         return [row['id'] for row in self.get()['results']]
 
+    def get_viewers(self):
+        return {row['id']: [view['user']['username'] for view in row['views']] for row in self.get()['results']}
+
     def test_views_leave_with_the_download(self):
         self.assertEqual((self.watch(self.other, 20), self.get_ids())[1], [])
         self.download(0, 10)
-        self.assertEqual(self.get_ids(), ['t0'])
+        self.assertEqual(self.get_viewers(), {'t0': []})
         views = [self.watch(self.other, hours) for hours in (3, 2, 1)]
-        self.assertEqual(self.get_ids(), [*reversed(views), 't0'])
+        self.assertEqual([view['id'] for view in self.get()['results'][0]['views']], [views[-1]])
         with tempfile.TemporaryDirectory() as directory, override_settings(STREAM_DIR=Path(directory), TORRENT_DIR=Path(directory)):
             self.assertEqual(self.client.delete('/api/v1/admin-panel/downloads/t0/').status_code, 204)
         self.assertEqual(self.get()['count'], 0)
         self.assertEqual(self.other.history.count(), 4)
 
-    def test_one_line_for_who_downloaded_and_watched(self):
+    def test_a_view_moves_its_download_to_the_top(self):
+        self.download(0, 10)
+        self.download(1, 2)
+        Torrent.objects.filter(id='t1').update(media=Media.objects.create(
+            type='movies', tmdb_id=2, original_title='Other', year='2025', rating=8, vote_count=8, status='Released', original_language='en',
+            runtime=110, fetched_at=self.now))
+        self.assertEqual(self.get_ids(), ['t1', 't0'])
+        self.watch(self.other, 1)
+        self.assertEqual((self.get_ids(), self.get_viewers()), (['t0', 't1'], {'t0': ['other'], 't1': []}))
+
+    def test_viewers_under_their_download(self):
         self.download(0, 10)
         self.assertIsNone(self.get()['results'][0]['seen_at'])
         self.watch(self.user, 5)
@@ -183,19 +196,22 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual(([row['id'] for row in data['results']], data['count']), (['t0'], 1))
         row = data['results'][0]
         self.assertEqual((row['watched_pourcent'], row['seen_at'][:16]), (100, timezone.localtime(self.now - timedelta(hours=2)).isoformat()[:16]))
-        view = self.watch(self.other, 1)
-        self.assertEqual(self.get_ids(), [view, 't0'])
+        self.watch(self.other, 1)
+        self.assertEqual(self.get_viewers(), {'t0': ['other', 'user']})
         self.download(1, 0.5)
         DownloadMedia.objects.filter(id='t1').update(requested_by=self.other)
-        self.assertEqual(self.get_ids(), ['t1', 't0'])
+        self.assertEqual((self.get_ids(), self.get_viewers()), (['t1', 't0'], {'t1': [], 't0': ['other', 'user']}))
+        self.watch(self.user, 0.2)
+        self.watch(self.other, 0.1)
+        self.assertEqual((self.get_ids(), self.get_viewers()), (['t1', 't0'], {'t1': ['other'], 't0': ['user', 'other']}))
 
     def test_only_what_was_played(self):
         self.download(0, 10)
         DownloadMedia.objects.update(requested_by=None)
         UserHistory.objects.create(user=self.other, media=self.media, pourcent=100, complete=True, watched_at=self.now)
-        self.assertEqual(self.get()['count'], 1)
+        self.assertEqual(self.get_viewers(), {'t0': []})
         UserHistory.objects.create(user=self.other, media=self.media, progress=400, pourcent=6)
-        self.assertEqual([row['watched_pourcent'] for row in self.get()['results']], [6, 0])
+        self.assertEqual([view['watched_pourcent'] for view in self.get()['results'][0]['views']], [6])
 
     def test_episode(self):
         self.media.type = 'series'
@@ -207,7 +223,7 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual(self.get()['count'], 0)
         DownloadMedia.objects.create(id='t0/s2e3', torrent=self.torrents[0], requested_by=self.user, status='completed', size=1)
         DownloadMedia.objects.update(created_at=self.now - timedelta(hours=1))
-        self.assertEqual([(row['kind'], row['season_number'], row['episode_number']) for row in self.get()['results']], [('view', 2, 3), ('download', 2, 3)])
+        self.assertEqual([(row['season_number'], row['episode_number'], len(row['views'])) for row in self.get()['results']], [(2, 3, 1)])
 
 
 @override_settings(NTFY_TOPIC='', CACHES={'default': {**LOCAL, 'LOCATION': 'viewing'}, 'local': LOCAL})
@@ -240,7 +256,8 @@ class ViewingInProgressTests(TestCase):
         client = APIClient()
         client.force_authenticate(self.admin)
         rows = client.get('/api/v1/admin-panel/downloads/').data['results']
-        return {(row['requested_by'] if row['kind'] == 'download' else row['user'])['username']: row['is_watching'] for row in rows}
+        views = {view['user']['username']: view['is_watching'] for row in rows for view in row['views']}
+        return {**views, **{row['requested_by']['username']: row['is_watching'] for row in rows}}
 
     def test_video_being_loaded(self):
         self.load('stream.m3u8')

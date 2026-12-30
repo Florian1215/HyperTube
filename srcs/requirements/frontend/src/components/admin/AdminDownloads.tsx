@@ -1,4 +1,4 @@
-import React, {useState} from "react";
+import React, {Fragment, useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {useQueryClient} from "@tanstack/react-query";
 import {deleteAdminDownload, useAdminDownloads} from "@/services/admin.service";
@@ -6,7 +6,7 @@ import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
-import {iAdminDownload, iAdminView} from "@/types/admin";
+import {iAdminView, iAdminViewedDownload} from "@/types/admin";
 import formatDuration from "@/utils/formatDuration";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
@@ -15,6 +15,8 @@ import IconButton from "@/components/ui/Button/IconButton";
 import {TrashIcon} from "@/components/Icons";
 import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
+
+const COLUMNS_COUNT = 7;
 
 export default function AdminDownloads() {
     const [index, setIndex] = useState(1);
@@ -62,17 +64,19 @@ export default function AdminDownloads() {
 
     const loading = !downloads || (downloads.results.length === 0 && downloads.count > 0);
 
-    const downloadIds = downloads?.results.filter(({kind}) => kind === "download").map(({id}) => id) ?? [];
+    const downloadIds = downloads?.results.map(({id}) => id) ?? [];
 
     if (downloads && downloads.count === 0)
         return (<SmallText>{t("noDownloads")}</SmallText>);
     return (<Pagination currentIndex={index} onClick={setIndex} totalPage={computeTotalPage(downloads)} variableMT={true}>
-        <AdminTable loading={loading} headers={["", t("media"), t("user"), t("date"), t("size"), t("status"),
+        <AdminTable loading={loading} grouped={true} headers={["", t("media"), t("user"), t("date"), t("size"), t("status"),
             !loading && downloadIds.length > 0 && <IconButton key="delete-all" onClick={() => confirmDeleteAll(downloadIds)} disabled={deletingAll}
                                     hoverColor="red" title={t("deleteAllTitle")} className="block ml-auto uppercase disabled:opacity-50">{t("deleteAll")}</IconButton>]}>
-            {downloads?.results.map((row) => row.kind === "view" ?
-                <ViewRow key={row.id} view={row}/> :
-                <DownloadRow key={row.id} download={row} disabled={deletingAll}/>)}
+            {downloads?.results.map((download) => <Fragment key={download.id}>
+                <DownloadRow download={download} disabled={deletingAll}/>
+                {download.views.map((view, i) => <ViewerRow key={view.id} view={view} isLast={i === download.views.length - 1}/>)}
+                <tr aria-hidden={true}><td colSpan={COLUMNS_COUNT} className="h-3 p-0"/></tr>
+            </Fragment>)}
         </AdminTable>
     </Pagination>);
 }
@@ -86,30 +90,27 @@ function WatchingNow() {
     </p>);
 }
 
-function ViewRow({view}: {view: iAdminView}) {
+function ViewerRow({view, isLast}: {view: iAdminView, isLast: boolean}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
-    const {media} = view;
-    const href = getMediaHref(media, view.season_number, view.episode_number);
+    const className = isLast ? "pb-3" : "";
 
-    return (<AdminRow>
-        <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={view.watched_pourcent}/></AdminCell>
-        <AdminCell className="max-w-80"><MediaTitle title={media.title} episode={episodeCode(view.season_number, view.episode_number)} href={href}/></AdminCell>
-        <AdminCell><UserCell user={view.user}/></AdminCell>
-        <AdminCell className="whitespace-nowrap">
-            <p>{formatMonthDate(view.seen_at, locale, true)}</p>
-            {view.is_watching && <WatchingNow/>}
+    return (<AdminRow isFirst={false} isLast={isLast}>
+        <AdminCell className={className}/>
+        <AdminCell className={className}/>
+        <AdminCell className={className}><UserCell user={view.user}/></AdminCell>
+        <AdminCell className={`whitespace-nowrap ${className}`}>{view.is_watching ? <WatchingNow/> : formatMonthDate(view.seen_at, locale, true)}</AdminCell>
+        <AdminCell className={className}/>
+        <AdminCell className={className}>
+            <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap">
+                {view.watched_pourcent < 100 ? t("watchedPourcent", {pourcent: view.watched_pourcent}) : t("seen")}
+            </span>
         </AdminCell>
-        <AdminCell>—</AdminCell>
-        <AdminCell className="max-w-64">
-            <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap">{t("view")}</span>
-            {view.watched_pourcent < 100 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: view.watched_pourcent})}</p>}
-        </AdminCell>
-        <AdminCell/>
+        <AdminCell className={className}/>
     </AdminRow>);
 }
 
-function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: boolean}) {
+function DownloadRow({download, disabled}: {download: iAdminViewedDownload, disabled: boolean}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
     const {execute} = useApiMutation();
@@ -130,10 +131,12 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
     const neverLaunched = download.launch ? download.launch !== "launched" : Date.parse(download.last_watched_at) - Date.parse(download.created_at) < 1000;
     const showPlayback = download.launch === "launched" && download.watched_pourcent === 0 && download.played_seconds !== 0 && !download.is_watching;
     const seenAt = download.seen_at ?? (neverLaunched ? null : download.last_watched_at);
+    const requesterListed = download.views.some(({user}) => user.id === download.requested_by?.id);
+    const watchedByUnlisted = download.is_watching && !download.views.some(({is_watching}) => is_watching);
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = getMediaHref(media, download.season_number, download.episode_number);
 
-    return (<AdminRow>
+    return (<AdminRow isLast={download.views.length === 0}>
         <AdminCell className="w-0 py-3"><MediaThumbnail media={media} href={href} pourcent={download.watched_pourcent}/></AdminCell>
         <AdminCell className="max-w-80">
             <MediaTitle title={media.title} episode={episode} href={href}/>
@@ -149,9 +152,9 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
         </AdminCell>
         <AdminCell className="whitespace-nowrap">
             <p>{formatMonthDate(download.created_at, locale, true)}</p>
-            {download.is_watching ?
+            {watchedByUnlisted ?
                 <WatchingNow/> :
-                seenAt && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(seenAt, locale, true)})}</p>}
+                download.views.length === 0 && seenAt && <p className="text-xs text-gray">{t("lastWatched", {date: formatMonthDate(seenAt, locale, true)})}</p>}
         </AdminCell>
         <AdminCell className="whitespace-nowrap">{download.size !== null ? `${(download.size / 1024 ** 3).toFixed(2)} GB` : "—"}</AdminCell>
         <AdminCell className="max-w-64">
@@ -162,7 +165,7 @@ function DownloadRow({download, disabled}: {download: iAdminDownload, disabled: 
             {showPlayback && <p className="text-xs mt-1 whitespace-normal text-gray">
                 {download.played_seconds ? t("launch.played", {duration: formatDuration(download.played_seconds)}) : t("launch.unconfirmed")}
             </p>}
-            {download.watched_pourcent > 0 && download.watched_pourcent < 100 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
+            {!requesterListed && download.watched_pourcent > 0 && download.watched_pourcent < 100 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
         </AdminCell>
         <AdminCell className="w-0 text-right pr-6">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>

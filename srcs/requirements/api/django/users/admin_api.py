@@ -146,23 +146,14 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
 
 
 class AdminViewSerializer(serializers.ModelSerializer):
-    kind = serializers.ReadOnlyField(default='view')
-    id = serializers.SerializerMethodField()
-    media = AdminMediaSerializer()
     user = UserSerializer()
-    season_number = serializers.IntegerField(source='episode.season.season_number', default=None)
-    episode_number = serializers.IntegerField(source='episode.episode_number', default=None)
     watched_pourcent = serializers.SerializerMethodField()
     seen_at = serializers.DateTimeField()
     is_watching = serializers.SerializerMethodField()
 
     class Meta:
         model = UserHistory
-        fields = ['kind', 'id', 'media', 'user', 'season_number', 'episode_number', 'watched_pourcent', 'seen_at', 'is_watching']
-
-    @staticmethod
-    def get_id(obj):
-        return f'view-{obj.id}'
+        fields = ['id', 'user', 'watched_pourcent', 'seen_at', 'is_watching']
 
     @staticmethod
     def get_is_watching(obj):
@@ -177,20 +168,23 @@ def get_played_views():
     return UserHistory.objects.exclude(progress=0, watched_minutes=[]).annotate(seen_at=Coalesce('watched_at', 'updated_at'))
 
 
+def find_viewed_download(downloads, user_id, seen_at, updated_at):
+    available = [d for d in downloads if updated_at >= d.created_at and seen_at >= d.created_at - timedelta(days=1)]
+    return max(available, key=lambda d: (d.requested_by_id == user_id, d.status != 'error', d.created_at <= seen_at, d.created_at), default=None)
+
+
 def get_download_views():
     downloads = {}
     for download in DownloadMedia.objects.filter(is_preview=False).select_related('torrent__media').defer('torrent__file'):
         downloads.setdefault(get_video(download), []).append(download)
-    views = get_played_views().filter(media__in={media_id for media_id, *_ in downloads}).values_list(
+    views = get_played_views().filter(media__in={media_id for media_id, *_ in downloads}).order_by('-seen_at', '-id').values_list(
         'id', 'user_id', 'seen_at', 'updated_at', 'media_id', 'episode__season__season_number', 'episode__episode_number')
-    res = []
+    res = {}
     for view_id, user_id, seen_at, updated_at, *video in views:
-        same_video = downloads.get(tuple(video), [])
-        if any(download.requested_by_id == user_id for download in same_video):
-            continue
-        if any(updated_at >= download.created_at and seen_at >= download.created_at - timedelta(days=1) for download in same_video):
-            res.append((seen_at, view_id))
-    return res
+        download = find_viewed_download(downloads.get(tuple(video), []), user_id, seen_at, updated_at)
+        if download is not None:
+            res.setdefault(download.id, {}).setdefault(user_id, (seen_at, view_id))
+    return {download_id: list(viewers.values()) for download_id, viewers in res.items()}
 
 
 def get_visible_downloads():
@@ -222,16 +216,16 @@ class AdminDownloadsApiView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         if 'imported' in request.query_params:
             return super().list(request, *args, **kwargs)
-        lines = [(date, 'download', key) for date, key in get_visible_downloads().values_list('created_at', 'id')]
-        lines += [(date, 'view', str(key)) for date, key in get_download_views()]
-        page = self.paginate_queryset(sorted(lines, reverse=True))
-        keys = {kind: [key for _, line_kind, key in page if line_kind == kind] for kind in ('download', 'view')}
-        played = get_played_views().filter(id__in=keys['view']).select_related('media', 'user', 'episode__season') \
-            .prefetch_related('media__languages')
-        rows = self.get_serializer(self.get_queryset().filter(id__in=keys['download']), many=True).data
-        rows += AdminViewSerializer(played, many=True, context=self.get_serializer_context()).data
-        found = {(row['kind'], row['id'].removeprefix('view-') if row['kind'] == 'view' else row['id']): row for row in rows}
-        return self.get_paginated_response([found[kind, key] for _, kind, key in page if (kind, key) in found])
+        views = get_download_views()
+        downloads = sorted(self.get_queryset(), reverse=True,
+                           key=lambda d: max([d.created_at, *(seen_at for seen_at, _ in views.get(d.id, []))]))
+        page = self.paginate_queryset(downloads)
+        view_ids = {d.id: [view_id for _, view_id in views.get(d.id, [])] for d in page}
+        played = get_played_views().filter(id__in=[view_id for ids in view_ids.values() for view_id in ids]).select_related('user')
+        viewers = {row['id']: row for row in AdminViewSerializer(played, many=True, context=self.get_serializer_context()).data}
+        return self.get_paginated_response([
+            {**row, 'views': [viewers[view_id] for view_id in view_ids[row['id']] if view_id in viewers]}
+            for row in self.get_serializer(page, many=True).data])
 
 
 class AdminDownloadDeleteApiView(generics.DestroyAPIView):
