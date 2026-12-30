@@ -125,7 +125,8 @@ class MediaProgressApiView(generics.ListAPIView, generics.UpdateAPIView, generic
             serializer.save()
         if target['media'].type == 'series' and 'watched_at' not in data:
             PausedSerie.objects.filter(user=request.user, media=target['media']).delete()
-        if 'episode' in target and is_just_started(minutes_before, serializer.instance.watched_minutes):
+        duration = serializer.validated_data.get('duration')
+        if 'episode' in target and duration and is_just_started(minutes_before, serializer.instance.watched_minutes, duration):
             try:
                 delete_previous_episode.delay(request.user.id, target['episode'].id)
             except OperationalError:

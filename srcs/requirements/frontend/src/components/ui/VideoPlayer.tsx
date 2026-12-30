@@ -18,6 +18,7 @@ import {iUser} from "@/types/user";
 import {tT} from "@/types/utils";
 import formatTime from "@/utils/formatTime";
 import WatchedMinutes from "@/utils/watchedMinutes";
+import {getCreditsDuration, getPlaybackThreshold} from "@/utils/playbackThresholds";
 import EpisodeLabel from "@/components/EpisodeLabel";
 import ResumeWaiting, {ResumeMarker} from "@/components/ResumeWaiting";
 
@@ -108,9 +109,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     const nextPlayedReport = useRef(1);
     const setComplete = useRef(false);
     const [watchedMinutes] = useState(() => new WatchedMinutes());
-    const min15 = 15 * 60;
-    const min5 = 5 * 60;
-    const min3 = 3 * 60;
+    const playbackThreshold = getPlaybackThreshold(fullDuration);
     const isLiveRef = useRef(true);
     const [streamEnded, setStreamEnded] = useState(false);
     const queryClient = useQueryClient();
@@ -125,7 +124,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     const waitingResume = !fromStart && (resumeTarget !== undefined || (resumeMissing && downloadDuration === 0));
     const waitingResumeRef = useRef(false);
     const controlsVisible = showControls || showAudioMenu || showSubtitleMenu || waitingResume;
-    const showNextEpisode = !!nextEpisodeAction && fullDuration > 0 && seekTime + min5 > fullDuration;
+    const showNextEpisode = !!nextEpisodeAction && fullDuration > 0 && seekTime + playbackThreshold > fullDuration;
 
     const resumeReady = resumeTarget !== undefined && (streamEnded ? downloadDuration > resumeTarget : downloadDuration >= resumeTarget + RESUME_MARGIN);
     const showResume = resumeTarget !== undefined && !waitingResume && !showNextEpisode;
@@ -172,14 +171,14 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
     }, [waitingResume, resumeReady]);
 
     const {data: letterboxd} = useLetterboxd(media.type === "movies" ? user?.id : undefined);
-    const showLetterboxd = !!letterboxd?.username && media.type === "movies" && fullDuration > 0 && seekTime + min5 > fullDuration;
+    const showLetterboxd = !!letterboxd?.username && media.type === "movies" && fullDuration > 0 && seekTime + playbackThreshold > fullDuration;
 
     useEffect(() => {
         if (showNextEpisode)
             nextEpisodeShownAction?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [showNextEpisode]);
-    const completeBefore = episodeNumber === undefined ? min15 : min3;
+    const completeBefore = getCreditsDuration(fullDuration, episodeNumber !== undefined);
 
     const saveSubtitle = (index?: number) => setSaved(SUBTITLE_LANG_KEY, index === undefined ? SUBTITLE_OFF : (subtitleTracks[index]?.language || SUBTITLE_OFF));
 
@@ -467,7 +466,7 @@ export default function VideoPlayer({media, src, streamId, runtime, startAt=0, r
         if (!user && video.currentTime + completeBefore > fullDuration) {
             setComplete.current = true;
             updateVisitorProgress(streamId, 100).catch(() => {setComplete.current = false;});
-        } else if (progress > min5 && Math.abs(progress - lastSent.current) >= 15) {
+        } else if (progress > playbackThreshold && Math.abs(progress - lastSent.current) >= 15) {
             const pourcent = Math.min(100, Math.ceil((video.currentTime / fullDuration) * 100));
             const {minutes} = watchedMinutes;
             if (user && !minutes.length)

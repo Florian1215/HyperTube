@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from medias.models import Media
+from medias.watched_minutes import count_started_minutes
 from users.models import User, UserHistory
 
 
@@ -90,6 +91,15 @@ class ProgressTests(TransactionTestCase):
 
     def test_a_scene_skipped(self):
         self.assertTrue(self.play([*range(40), *range(48, 95)])['finished'])
+
+    def test_short_video(self):
+        data = self.play([0], duration=5 * 60)
+        self.assertEqual((data['progress'], data['finished']), (60, False))
+        self.assertTrue(self.play(range(4), duration=5 * 60)['finished'])
+
+    def test_started_minutes_follow_the_duration(self):
+        for duration, minutes in ((1, 1), (5, 1), (10, 2), (20, 4), (25, 5), (40, 5), (110, 5)):
+            self.assertEqual(count_started_minutes(duration * 60), minutes)
 
     def test_reopened_once_watched(self):
         self.play(range(95))

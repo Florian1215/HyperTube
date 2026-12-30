@@ -6,6 +6,7 @@ CREDITS_SHARE = 0.15
 WATCHED_SHARE = 0.9
 REWATCH_MINUTES = 5
 STARTED_MINUTES = 5
+STARTED_SHARE = 0.2
 
 
 def count_main_minutes(duration, is_episode):
@@ -19,8 +20,12 @@ def is_entirely_watched(minutes, duration, is_episode):
     return count - 1 in main and len(main) >= count * WATCHED_SHARE
 
 
-def is_just_started(before, after):
-    return len(before) < STARTED_MINUTES <= len(after)
+def count_started_minutes(duration):
+    return max(1, min(STARTED_MINUTES, int(duration * STARTED_SHARE // 60)))
+
+
+def is_just_started(before, after, duration):
+    return len(before) < count_started_minutes(duration) <= len(after)
 
 
 def is_rewatch(last_view, minutes, duration, is_episode):

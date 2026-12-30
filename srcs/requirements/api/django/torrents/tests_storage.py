@@ -212,3 +212,8 @@ class DiskSpaceTests(TestCase):
                 self.assertEqual(response.status_code, 200, response.data)
                 self.assertEqual(delay.call_count, calls)
             delay.assert_called_once_with(self.user.id, second.id)
+            UserHistory.objects.all().delete()
+            response = client.patch(f'/api/v1/series/{second.serie.tmdb_id}/progress/', {
+                'progress': 60, 'pourcent': 20, 'watched_minutes': [0], 'duration': 300, 'season_number': 1, 'episode_number': 2}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(delay.call_count, 2)
