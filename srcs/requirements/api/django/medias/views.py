@@ -168,6 +168,7 @@ def get_default_target(media, params):
 
 class MediaTorrentsApiView(generics.ListAPIView):
     serializer_class = MediaTorrentSerializer
+    filter_backends = []
 
     selected = None
 

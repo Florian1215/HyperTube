@@ -898,6 +898,11 @@ class LibraryTests(TestCase):
         self.assertEqual(response.data['count'], len(response.data['results']))
         return [int(media['id']) for media in response.data['results']]
 
+    def test_pages_opened_in_a_browser(self):
+        for name in ('continue-watching', 'coming-soon'):
+            response = self.client.get(f'/api/v1/users/{self.user.id}/{name}/', headers={'Accept': 'text/html'})
+            self.assertEqual(response.status_code, 200, name)
+
     def test_sort(self):
         self.assertEqual(self.library(), [4, 3, 2, 1])
         self.assertEqual(self.library(sort='title', order='asc'), [4, 2, 3, 1])

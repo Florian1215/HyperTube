@@ -49,6 +49,12 @@ class SelectedTorrentTests(TestCase):
         self.assertEqual(len(self.get_torrents()), 3)
         self.assertEqual(self.get_selected(), ['ideal'])
 
+    def test_page_opened_in_a_browser(self):
+        create_torrent(self.media, 'a')
+        response = self.client.get('/api/v1/movies/1/torrents/', headers={'Accept': 'text/html'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(self.get_torrents(ordering='size')), 1)
+
     def test_nothing_the_installed_apps_read_is_removed(self):
         create_torrent(self.media, 'a')
         self.assertLessEqual({'id', 'title', 'status', 'quality', 'size', 'language', 'seeders', 'peers', 'is_season_pack', 'is_complete_pack', 'is_default'},

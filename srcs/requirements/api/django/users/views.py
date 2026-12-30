@@ -175,6 +175,7 @@ class UserHistoryApiView(LangHistoryContext, generics.ListAPIView):
 
 
 class UserMediasApiView(LangHistoryContext, generics.ListAPIView):
+    filter_backends = []
     get_medias = None
 
     def get_queryset(self):
@@ -186,9 +187,6 @@ class UserMediasApiView(LangHistoryContext, generics.ListAPIView):
         if media_type:
             medias = [media for media in medias if getattr(media, 'media', media).type == media_type]
         return medias
-
-    def filter_queryset(self, queryset):
-        return queryset
 
 
 class UserContinueWatchingApiView(UserMediasApiView):
