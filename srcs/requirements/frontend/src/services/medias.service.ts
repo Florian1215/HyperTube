@@ -256,6 +256,16 @@ export function torrentStreaming(torrentId: string, episode_number?: number, sea
     return apiClient<tTorrentStream>(`torrents/${torrentId}/`, undefined, {method: "POST", body: JSON.stringify({episode_number, season_number})});
 }
 
+type tPreview = {status: iTorrent["status"], is_preview: boolean};
+
+export function joinPreview(torrentId: string, viewer: string, episode_number?: number, season_number?: number) {
+    return apiClient<tPreview>(`torrents/${torrentId}/preview/`, undefined, {method: "POST", body: JSON.stringify({viewer, episode_number, season_number})});
+}
+
+export function leavePreview(torrentId: string, viewer: string) {
+    return apiClient<null>(`torrents/${torrentId}/preview/`, undefined, {method: "DELETE", body: JSON.stringify({viewer}), keepalive: true});
+}
+
 export function torrentStreamStatus(torrentId: string, episode_number?: number, season_number?: number) {
     const params = new URLSearchParams();
     if (episode_number !== undefined)

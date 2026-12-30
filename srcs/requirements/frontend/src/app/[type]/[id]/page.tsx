@@ -26,6 +26,7 @@ import {useSeason} from "@/services/series.service";
 import {iMovieDetails} from "@/types/movie";
 import LetterboxdButton from "@/components/LetterboxdButton";
 import useWatchlist from "@/hooks/useWatchlist";
+import usePreview from "@/hooks/usePreview";
 import {BookmarkIcon, PlayPauseIcon, StarIcon, TorrentListIcon, TvIcon} from "@/components/Icons";
 import {useQueryClient} from "@tanstack/react-query";
 import retry, {isConnectionError} from "@/utils/retry";
@@ -113,6 +114,8 @@ export default function MediaPage() {
     }, [urlEpisode?.season, urlEpisode?.episode, media]);
     const queryClient = useQueryClient();
     const bestTorrent = torrents?.results.find((torrent) => torrent.is_selected);
+    const previewedTorrent = !urlEpisode && (!torrentId || torrentId === bestTorrent?.id) ? bestTorrent?.id : undefined;
+    usePreview(previewedTorrent, type === "series" ? watchedEpisode.episode : undefined, type === "series" ? watchedEpisode.season : undefined);
     const unavailable = !!media && !torrentsLoading && !bestTorrent;
     const c411Down = unavailable && torrentsError instanceof ApiError && torrentsError.status >= 500 && !!torrentsError.data?.detail?.startsWith("C411");
     const torrentsDown = unavailable && !!torrentsError && !(torrentsError instanceof ApiError && torrentsError.status === 404);
