@@ -255,6 +255,8 @@ data class Torrent(
     @SerialName("is_selected") val isSelected: Boolean = false,
 )
 
+val List<Torrent>.best: Torrent? get() = find { it.isSelected } ?: firstOrNull()
+
 @Serializable
 data class TorrentStream(
     @Serializable(with = LenientStringSerializer::class) val id: String = "",

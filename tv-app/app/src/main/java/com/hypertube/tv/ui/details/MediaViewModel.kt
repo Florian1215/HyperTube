@@ -11,6 +11,7 @@ import com.hypertube.tv.data.Season
 import com.hypertube.tv.data.StreamException
 import com.hypertube.tv.data.Torrent
 import com.hypertube.tv.data.TorrentRequestState
+import com.hypertube.tv.data.best
 import com.hypertube.tv.data.isNotFound
 import com.hypertube.tv.util.isFuture
 import kotlinx.coroutines.CancellationException
@@ -63,7 +64,7 @@ data class MediaState(
 
     val episodeKey get() = if (isSeries) "${watched.season}-${watched.episode}" else "movie"
 
-    val best: Torrent? get() = torrents.find { it.isSelected }
+    val best: Torrent? get() = torrents.best
 
     val backdrop: String?
         get() = episodeDetails?.posterUrl?.takeIf { episodeChosen && it.isNotBlank() }?.replace(TMDB_SIZE, "$1original/") ?: media?.backdropUrl
@@ -264,7 +265,7 @@ class MediaViewModel(
 
         viewModelScope.launch {
             val torrents = runCatching { repository.torrents(media, following.season, following.episode) }.getOrNull()
-            torrents?.find { it.isSelected }?.let { repository.preloadStream(it.id, following.season, following.episode) }
+            torrents?.best?.let { repository.preloadStream(it.id, following.season, following.episode) }
         }
     }
 
