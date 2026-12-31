@@ -67,7 +67,7 @@ export default function MediaRightClick({user, media, contextMenu, setContextMen
     };
 
     if (contextMenu)
-        return (<div data-context-menu ref={menuExit} className="animate-menu-in origin-top-left fixed z-50 overflow-hidden custom-shadow-m rounded-media bg-dwhite p-1 border" style={{left: contextMenu.x, top: contextMenu.y}}
+        return (<div data-context-menu ref={menuExit} className="animate-menu-in origin-top-left fixed z-50 overflow-hidden custom-shadow-m rounded-media bg-dwhite text-dblack p-1 border" style={{left: contextMenu.x, top: contextMenu.y}}
              onClick={(e) => e.stopPropagation()}
              onPointerDown={(e) => e.stopPropagation()}
         >

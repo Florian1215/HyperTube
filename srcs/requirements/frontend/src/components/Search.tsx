@@ -234,7 +234,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
                     {searchBar}
                 </div>
             </div>
-            <div data-search-background="" className={`dark-mode flex-1 min-h-0 overflow-x-hidden overflow-y-auto animate-search-results-in [scrollbar-gutter:stable] overscroll-contain flex flex-col ${GAP} ${PAGE_PX} py-4 xl:py-6`}>
+            <div data-search-background="" className={`dark-mode text-dblack flex-1 min-h-0 overflow-x-hidden overflow-y-auto animate-search-results-in [scrollbar-gutter:stable] overscroll-contain flex flex-col ${GAP} ${PAGE_PX} py-4 xl:py-6`}>
                 {results}
             </div>
         </>);
