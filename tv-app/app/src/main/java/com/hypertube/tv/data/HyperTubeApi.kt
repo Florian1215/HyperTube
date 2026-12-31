@@ -106,12 +106,6 @@ interface HyperTubeApi {
         @Query("episode_number") episode: Int?,
     ): Response<ResponseBody>
 
-    @POST("torrents/{id}/preview/")
-    suspend fun joinPreview(@Path("id") id: String, @Body body: JsonObject): PreviewState
-
-    @HTTP(method = "DELETE", path = "torrents/{id}/preview/", hasBody = true)
-    suspend fun leavePreview(@Path("id") id: String, @Body body: JsonObject): Response<ResponseBody>
-
     @POST("series/{id}/pause/")
     suspend fun pauseSeries(@Path("id") id: String): Response<ResponseBody>
 

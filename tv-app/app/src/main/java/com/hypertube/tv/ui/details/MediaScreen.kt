@@ -61,10 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.LocalContentColor
@@ -121,7 +118,6 @@ import com.hypertube.tv.ui.theme.LocalAccent
 import com.hypertube.tv.util.formatDate
 import com.hypertube.tv.util.formatRuntime
 import com.hypertube.tv.util.formatTime
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -141,18 +137,6 @@ fun MediaScreen(nav: Navigator, type: String, id: String, play: Boolean = false,
     var seasonTab by rememberSaveable { mutableIntStateOf(-1) }
     val media = state.media
     val streamUrl = state.streamUrl
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-
-    LaunchedEffect(lifecycle, user?.id) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.show()
-            try {
-                awaitCancellation()
-            } finally {
-                viewModel.hide()
-            }
-        }
-    }
 
     if (media != null && streamUrl != null) {
         DarkMode {

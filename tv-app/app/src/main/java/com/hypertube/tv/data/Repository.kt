@@ -215,14 +215,6 @@ class Repository(private val api: HyperTubeApi, private val http: OkHttpClient, 
             api.setDefaultTorrent(media.type, media.id, seasonNumber, episodeNumber, buildJsonObject { put("torrent_id", torrentId) }).check()
     }
 
-    suspend fun joinPreview(torrentId: String, viewer: String, season: Int?, episode: Int?) = api.joinPreview(torrentId, buildJsonObject {
-        put("viewer", viewer)
-        season?.let { put("season_number", it) }
-        episode?.let { put("episode_number", it) }
-    })
-
-    suspend fun leavePreview(torrentId: String, viewer: String) = api.leavePreview(torrentId, buildJsonObject { put("viewer", viewer) }).check()
-
     suspend fun comments(type: String, id: String, page: Int) = api.comments(type, id, NEWEST_COMMENTS, page)
 
     suspend fun userComments(userId: Int, page: Int) = api.userComments(userId, NEWEST_COMMENTS, page)

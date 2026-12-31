@@ -293,12 +293,6 @@ data class TorrentStream(
 )
 
 @Serializable
-data class PreviewState(
-    val status: String = "",
-    @SerialName("is_preview") val isPreview: Boolean = false,
-)
-
-@Serializable
 data class Comment(
     val id: Int,
     val user: User,
