@@ -20,7 +20,8 @@ from torrents.fetch import to_int
 from torrents.models import DownloadMedia, PreviewViewer, Torrent, TorrentReplacement
 from torrents.native_hls import MASTER_PLAYLIST, NATIVE_PLAYLIST, get_native_file
 from torrents.pack_seasons import recall_season
-from torrents.preview import get_download, has_free_worker, has_preview_left, is_automatic_download_allowed, join_preview, remember_opened, was_opened
+from torrents.preview import get_download, has_free_worker, has_preview_left, is_automatic_download_allowed, is_tv, join_preview, \
+    remember_opened, was_opened
 from torrents.subtitles import TRACKS_FILE, get_tracks, read_subtitle
 from torrents.tasks import UNAVAILABLE_STATUSES, expire_inactive_downloads, get_download_language, start_download
 from torrents.viewing import mark_as_viewed
@@ -159,7 +160,7 @@ class PreviewApiView(TorrentsApiView):
         expire_inactive_downloads()
         torrent, season_number, episode_number = self.get_target(request.data)
         download = None
-        if request.user.is_authenticated:
+        if request.user.is_authenticated and not is_tv(request):
             download = self.open(torrent, PreviewViewer(id=viewer_id, user=request.user), episode_number, season_number)
         return Response({
             'status': download.status if download else 'not-downloaded',

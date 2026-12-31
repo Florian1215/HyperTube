@@ -15,6 +15,12 @@ MAX_PREVIEWS_PER_USER = 3
 SWEEP_DELAY = timedelta(minutes=1)
 MAX_OTHER_DOWNLOADS = 3
 MAX_BUSY_WORKERS = CELERY_WORKER_CONCURRENCY - 2
+TV_AGENTS = ('okhttp', 'web0s')
+
+
+def is_tv(request):
+    agent = request.headers.get('User-Agent', '').lower()
+    return any(name in agent for name in TV_AGENTS)
 
 
 def has_free_worker():

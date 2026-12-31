@@ -196,6 +196,13 @@ class PreviewTests(TestCase):
         self.assertEqual((self.get_download().status, self.get_download().is_preview), ('downloading', False))
         self.assertEqual(self.delay.call_count, 2)
 
+    def test_never_on_a_tv(self):
+        for agent in ('okhttp/4.12.0', 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/79.0.3945.79 Safari/537.36'):
+            self.client.credentials(HTTP_USER_AGENT=agent)
+            self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
+            self.assertFalse(DownloadMedia.objects.exists())
+        self.assertEqual(self.watch().status_code, 201)
+
     def test_kept_after_leaving_the_page(self):
         self.open()
         self.assertEqual(self.client.delete('/api/v1/torrents/t/preview/', {'viewer': 'a'}, format='json').status_code, 204)
