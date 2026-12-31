@@ -821,11 +821,13 @@ function HomeScreen(el) {
         if (slides.length > 1)
             timer = setInterval(() => slide(1), 6000);
     };
-    const unwatched = (medias) => (medias || []).filter((media) => !media.complete && media.backdrop_url);
+    const HERO_COUNT = 5;
+    const withBackdrop = (medias) => (medias || []).filter((media) => media.backdrop_url);
+    const unwatched = (medias) => withBackdrop(medias).filter((media) => !media.complete);
     const newest = (key) => (a, b) => (b[key] || '').localeCompare(a[key] || '');
 
-    function hero(featured) {
-        slides = featured.slice(0, 5);
+    function hero(medias) {
+        slides = medias;
         index = 0;
         const bgs = slides.map(() => h('div.bg'));
         const text = h('div');
@@ -872,17 +874,17 @@ function HomeScreen(el) {
                     focusFirst(screen);
                     return;
                 }
-                const featured = unwatched(lists[0]).concat(unwatched(lists[1])).sort(newest('feature_at'));
+                const featured = withBackdrop(lists[0]).concat(withBackdrop(lists[1])).sort(newest('feature_at'));
                 const popular = shuffle(unwatched(lists[2]).concat(unwatched(lists[3])), seed);
                 const direct = unwatched(lists[5]).concat(unwatched(lists[6])).sort(newest('last_watched_at'));
                 const friends = (lists[9] || []).filter((media) => media.backdrop_url && media.user);
                 const update = lists[10] && lists[10].update;
                 const typeOf = (list) => list && list[0] ? list[0].type : 'movies';
-                fill(el, hero(featured), update && store.get('update') !== update.version && updateNotice(update),
+                fill(el, hero(featured.slice(0, HERO_COUNT)), update && store.get('update') !== update.version && updateNotice(update),
                     friends.length > 0 && h('div.section', null, h('h2', null, t('home_friends_activity')), h('div.row.cards', null, groupActivities(friends).map(friendCard),
                         seeAllCard(t('home_friends_activity'), [typeOf(friends), 'friends-activity']))),
                     section(t('home_continue_watching'), lists[7], {episode: true}, [typeOf(lists[7]), 'continue-watching']),
-                    section(t('home_featured'), featured.slice(5, 10), null, ['movies', 'featured']),
+                    section(t('home_featured'), unwatched(featured.slice(HERO_COUNT)).slice(0, 5), null, ['movies', 'featured']),
                     section(t('home_popular'), popular, null, [typeOf(popular), '']),
                     section(t('home_most_rated'), shuffle(unwatched(lists[4]), seed), null, ['movies', 'top-rated']),
                     section(t('home_coming_soon'), lists[8], {episode: true, noProgress: true, label: (media) => formatDate(media.release_date)}, [typeOf(lists[8]), 'upcoming']),
