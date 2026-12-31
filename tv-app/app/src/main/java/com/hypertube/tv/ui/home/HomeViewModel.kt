@@ -22,7 +22,10 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val HERO_COUNT = 5
+
 data class HomeState(
+    val heroes: List<Media>? = null,
     val featured: List<Media>? = null,
     val popular: List<Media>? = null,
     val mostRated: List<Media>? = null,
@@ -65,19 +68,20 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             val update = async { runCatching { repository.currentUpdate() }.getOrNull() }
             val friends = async { user?.let { runCatching { repository.followingActivity() }.getOrNull() } ?: emptyList() }
 
-            val featured = (notWatched(featuredMovies.await()) + notWatched(featuredSeries.await())).sortedByDescending { it.featureAt.orEmpty() }
+            val allFeatured = (withBackdrop(featuredMovies.await()) + withBackdrop(featuredSeries.await())).sortedByDescending { it.featureAt.orEmpty() }
             val popular = (notWatched(movies.await()) + notWatched(series.await())).shuffled(Random(seed))
             val failed = featuredMovies.await() == null && movies.await() == null
 
             _state.update {
                 it.copy(
-                    featured = featured,
+                    heroes = allFeatured.take(HERO_COUNT),
+                    featured = notWatched(allFeatured.drop(HERO_COUNT)),
                     popular = popular,
                     mostRated = notWatched(topRated.await()).shuffled(Random(seed)),
                     continueWatching = continueWatching.await(),
                     comingSoon = comingSoon.await(),
                     directStream = (notWatched(streamMovies.await()) + notWatched(streamSeries.await())).sortedByDescending { media -> media.lastWatchedAt.orEmpty() },
-                    friends = groupActivities(friends.await().filter { activity -> !activity.backdropUrl.isNullOrBlank() }),
+                    friends = groupActivities(withBackdrop(friends.await())),
                     error = failed,
                     update = update.await(),
                 )
@@ -87,5 +91,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private suspend fun list(type: String, query: String?): List<Media>? = runCatching { repository.medias(type, query).results }.getOrNull()
 
-    private fun notWatched(medias: List<Media>?) = medias.orEmpty().filter { !it.complete && !it.backdropUrl.isNullOrBlank() }
+    private fun notWatched(medias: List<Media>?) = withBackdrop(medias).filter { !it.complete }
+
+    private fun withBackdrop(medias: List<Media>?) = medias.orEmpty().filter { !it.backdropUrl.isNullOrBlank() }
 }

@@ -143,7 +143,7 @@ fun HomeScreen(nav: Navigator) {
     var updateOpen by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Hero(nav, state.featured?.take(5), onPlay = { nav.media(it.type, it.id, play = true) }, focusRequester = heroFocus) }
+        item { Hero(nav, state.heroes, onPlay = { nav.media(it.type, it.id, play = true) }, focusRequester = heroFocus) }
         if (update != null)
             item {
                 HtButton(stringResource(R.string.update_new, update.version), icon = Icons.Default.Star, variant = ButtonVariant.Outline, onClick = { updateOpen = true }, modifier = Modifier.padding(horizontal = SCREEN_PADDING))
@@ -169,10 +169,9 @@ fun HomeScreen(nav: Navigator) {
                 MediaSection(stringResource(R.string.home_continue_watching), state.continueWatching, onSeeAll = { nav.search(state.continueWatching.first().type, SEARCH_CONTINUE) },
                     onOpen = open, onMenu = { menu = it.menuTarget(showEpisode = true) }, showEpisode = true)
             }
-        val featured = state.featured
-        if (featured == null || featured.size > 5)
+        if (state.featured?.isEmpty() != true)
             item {
-                MediaSection(stringResource(R.string.home_featured), featured?.drop(5)?.take(5), onSeeAll = { nav.search(MOVIES, SEARCH_FEATURED) },
+                MediaSection(stringResource(R.string.home_featured), state.featured?.take(5), onSeeAll = { nav.search(MOVIES, SEARCH_FEATURED) },
                     onOpen = open, onMenu = { menu = it.menuTarget() })
             }
         if (state.popular?.isEmpty() != true)
@@ -203,8 +202,8 @@ fun HomeScreen(nav: Navigator) {
         UpdateDialog(update, onHide = { container.theme.hideUpdate(update.version) }, onDismiss = { updateOpen = false })
 
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(state.featured) {
-        if (!focused && !state.featured.isNullOrEmpty()) {
+    LaunchedEffect(state.heroes) {
+        if (!focused && !state.heroes.isNullOrEmpty()) {
             delay(100)
             focused = runCatching { heroFocus.requestFocus() }.isSuccess
         }
