@@ -27,6 +27,7 @@ import {RetryError} from "@/components/LoadError";
 const LOGO_HEIGHTS = {xs: 100, md: 200, lg: 250, xl: 300};
 const LOGO_PLACE = "h-25 md:h-50 lg:h-62.5 xl:h-75";
 
+const HERO_COUNT = 5;
 const GENRE_COUNT = 8;
 function getGenreClass(index: number) {
     if (index < 3)
@@ -58,11 +59,13 @@ export default function HomePage() {
     const {data: featuredSeries, isLoading: featuredSeriesLoading} = useItems("series", "featured");
     const sortedFeatured = useMemo(() => {
         const featured = [
-            ...filterAlreadyWatch(featuredMovies?.results),
-            ...filterAlreadyWatch(featuredSeries?.results),
+            ...(featuredMovies?.results ?? []),
+            ...(featuredSeries?.results ?? []),
         ] as iMediaDetails[];
-        return featured.sort((a, b) => (b.feature_at ?? "").localeCompare(a.feature_at ?? ""));
+        return featured.filter((media) => media.backdrop_url).sort((a, b) => (b.feature_at ?? "").localeCompare(a.feature_at ?? ""));
     }, [featuredMovies?.results, featuredSeries?.results]);
+    const heroFeatured = sortedFeatured.slice(0, HERO_COUNT);
+    const featuredToWatch = filterAlreadyWatch(sortedFeatured.slice(HERO_COUNT));
 
     const {data: mostRatedMovies, isLoading: mostRatedMoviesLoading} = useItems("movies", "top-rated");
     const mostRated = useMemo(() => shuffleArray(filterAlreadyWatch(mostRatedMovies?.results)), [mostRatedMovies?.results]);
@@ -88,7 +91,7 @@ export default function HomePage() {
     return (<div>
         <PageMeta title={tMeta("home")} description={tMeta("homeDescription")}/>
         <AnimateLogo maxHeight={heightAnimationLogo} />
-        {(featuredLoading || sortedFeatured.length > 0) && <SliderHero medias={featuredLoading ? [] : sortedFeatured.slice(0, 5)}/>}
+        {(featuredLoading || heroFeatured.length > 0) && <SliderHero medias={featuredLoading ? [] : heroFeatured}/>}
         <div className="my-6 md:my-8 min-h-8.5">
             <GenreTags genreCount={GENRE_COUNT} tagClassName={getGenreClass} className="justify-center w-full max-md:flex-nowrap"/>
         </div>
@@ -110,9 +113,9 @@ export default function HomePage() {
             </Section>}
 
             {
-                !featuredLoading && sortedFeatured.length > 5 &&
+                !featuredLoading && featuredToWatch.length > 0 &&
                 <Section title={t("featured")} href="/search?type=movies&q=featured">
-                    <MediasGrid mediaSets={sortedFeatured.slice(5, 10)} setLimit={true}/>
+                    <MediasGrid mediaSets={featuredToWatch} setLimit={true}/>
                 </Section>
             }
 
