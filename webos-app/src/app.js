@@ -1446,30 +1446,6 @@ function LoginScreen(el) {
     };
 }
 
-function joinPreview(torrentId, place) {
-    const viewer = [1, 2, 3, 4].map(() => Math.floor(Math.random() * 4294967296).toString(36)).join('-');
-    const path = 'torrents/' + torrentId + '/preview/';
-    let joined = false;
-    let stopped = false;
-    let pending = Promise.resolve();
-    let timer;
-    const beat = () => {
-        joined = true;
-        pending = orNull(api(path, 'POST', Object.assign({viewer}, place))).then((res) => {
-            stopped = stopped || !!res && !res.is_preview && res.status !== 'not-downloaded';
-            if (!stopped)
-                timer = setTimeout(beat, 30000);
-        });
-    };
-    timer = setTimeout(beat, 1000);
-    return () => {
-        stopped = true;
-        clearTimeout(timer);
-        if (joined)
-            pending.then(() => orNull(api(path, 'DELETE', {viewer})));
-    };
-}
-
 const selectedTorrent = (torrents) => (torrents || []).filter((torrent) => torrent.is_selected)[0] || (torrents || [])[0] || null;
 
 function MediaScreen(el, type, id, options) {
@@ -1486,8 +1462,6 @@ function MediaScreen(el, type, id, options) {
     let request = null;
     let resumeMissing = false;
     let fromStart = false;
-    let previewed = null;
-    let leavePreview = () => {};
     let starting = 0;
     let startCount = 0;
     let startError = null;
@@ -1507,15 +1481,6 @@ function MediaScreen(el, type, id, options) {
     const place = (target) => series ? {season_number: target.season, episode_number: target.episode} : {};
     const best = () => selectedTorrent(torrents);
     const resumeAt = () => series ? watched.progress : media.complete ? 0 : media.progress || 0;
-
-    function preview(torrent) {
-        const key = torrent ? torrent.id + '/' + episodeKey() : null;
-        if (key === previewed)
-            return;
-        leavePreview();
-        previewed = key;
-        leavePreview = torrent ? joinPreview(torrent.id, place(watched)) : () => {};
-    }
 
     const getSeason = (number, force) => seasons[number] && !force ? Promise.resolve(seasons[number]) : orNull(api(base + 'season/' + number + '/')).then((season) => {
         if (season)
@@ -1545,8 +1510,6 @@ function MediaScreen(el, type, id, options) {
         startError = null;
         resumeMissing = false;
         fromStart = false;
-        if (user())
-            preview(best() && best().id === torrent.id ? torrent : null);
         drawStage();
 
         const poll = (left) => api('torrents/' + torrent.id + '/' + query(body)).catch((error) => {
@@ -1654,7 +1617,6 @@ function MediaScreen(el, type, id, options) {
         starting = 0;
         startError = null;
         resumeMissing = false;
-        preview(null);
         autoPlay = !!start;
         el.scrollTop = 0;
         loadEpisode();
@@ -1843,8 +1805,6 @@ function MediaScreen(el, type, id, options) {
             if (old())
                 return;
             torrents = found;
-            if (user() && screen === current())
-                preview(best());
             const start = autoPlay;
             autoPlay = false;
             drawStage();
@@ -1901,28 +1861,18 @@ function MediaScreen(el, type, id, options) {
             return true;
         },
         key: (key) => player ? player.key(key) : false,
-        show() {
-            if (media && torrents && user())
-                preview(best());
-        },
         hide() {
             starting = 0;
             resumeMissing = false;
-            if (media)
-                preview(null);
             stopPlayer();
         },
         sleep() {
             if (player)
                 player.sleep();
-            else if (media)
-                preview(null);
         },
         wake() {
             if (player)
                 player.wake();
-            else
-                screen.show();
         },
         scope: () => player && player.el,
     };
