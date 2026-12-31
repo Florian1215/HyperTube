@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from config.exceptions import InsufficientStorage
 from torrents import tasks
-from torrents.models import DownloadMedia, DownloadSettings, PreviewViewer, Torrent
+from torrents.models import DownloadMedia, PreviewViewer, Torrent
 from torrents.preview import get_preview_size
 from torrents.selection import get_best_torrent
 from torrents.tests_launch import SETTINGS, create_media, create_torrent
@@ -262,16 +262,28 @@ class PreviewTests(TestCase):
         for number in range(count):
             DownloadMedia.objects.create(id=f'real-{number}', torrent=create_torrent(self.media, f'real-{number}'))
 
-    def test_disabled_in_the_admin(self):
-        admin = User.objects.create_superuser('admin')
-        self.client.force_login(admin)
-        url = '/admin/torrents/downloadsettings/'
-        self.assertContains(self.client.get(url), 'Download settings')
-        self.assertEqual(self.client.get(f'{url}add/').status_code, 403)
-        self.assertEqual(self.client.post(f'{url}1/change/', {}).status_code, 302)
-        self.assertFalse(DownloadSettings.objects.get().automatic_download)
+    def test_disabled_for_a_user(self):
+        self.assertTrue(self.user.automatic_download)
+        self.user.automatic_download = False
+        self.user.save()
         self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
+        self.assertFalse(DownloadMedia.objects.exists())
+        self.assertTrue(self.open('b')['is_preview'])
+        self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
+        self.assertEqual(PreviewViewer.objects.get().id, 'b')
         self.assertEqual(self.watch().status_code, 201)
+        self.assertEqual(self.open(), {'status': 'downloading', 'is_preview': False})
+
+    def test_checkbox_in_the_admin(self):
+        self.client.force_login(User.objects.create_superuser('admin'))
+        url = f'/admin/users/user/{self.user.pk}/change/'
+        form = self.client.get(url).context['adminform'].form
+        self.assertTrue(form['automatic_download'].value())
+        data = {name: form[name].value() for name in form.fields if form[name].value() not in (None, False)}
+        del data['automatic_download']
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.automatic_download)
 
     def test_other_downloads(self):
         self.enter(patch('torrents.preview.MAX_BUSY_WORKERS', 9))

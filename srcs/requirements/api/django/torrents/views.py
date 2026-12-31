@@ -148,7 +148,7 @@ class PreviewApiView(TorrentsApiView):
         is_real = download is not None and not download.is_preview
         if is_real or was_opened(viewer.id):
             return download
-        if not has_preview_left(viewer.user, stream_id):
+        if not viewer.user.automatic_download or not has_preview_left(viewer.user, stream_id):
             return None
         download = join_preview(stream_id, viewer) or self.start(torrent, viewer, episode_number, season_number)
         if download is not None and download.is_preview:

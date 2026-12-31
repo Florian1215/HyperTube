@@ -1424,7 +1424,7 @@ Downloads the first 3% in advance (20 MB at least) when a page is opened (`torre
 only a new `viewer` starts them again, or gives 15 more minutes. `POST /torrents/{id}/` unlocks the rest and keeps it.
 
 **Response:** `200 OK`, `{"status": "downloading", "is_preview": true}`. `not-downloaded` when the server is too busy or too full,
-when 4 other downloads are in progress, or when `automatic_download` is off in the Django admin (Download settings).
+when 4 other downloads are in progress, or when `automatic_download` is off for the user in the Django admin (on by default).
 
 Only with an account and not on a TV: a guest, the Android TV app and the LG app (known by their `User-Agent`) always get `not-downloaded`. A user has 3 previews in progress at most: the next pages get `not-downloaded`
 until one of them is deleted or watched. The same request can be sent again to retry, every 30 seconds for example.

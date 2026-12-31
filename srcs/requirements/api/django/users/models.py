@@ -46,6 +46,7 @@ class User(AbstractUser):
     preferred_language = models.CharField(max_length=2, choices=PREFERRED_LANGUAGE_CHOICES, default='vo')
     history_visibility = models.CharField(max_length=10, choices=HISTORY_VISIBILITY_CHOICES, default=HISTORY_PUBLIC)
     show_own_activity = models.BooleanField(default=False)
+    automatic_download = models.BooleanField(default=True, help_text='Download the start of a video when this user opens its page.')
     created_at = models.DateTimeField(auto_now_add=True)
     sessions_closed_at = models.DateTimeField(null=True, blank=True)
 

@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from config.limits import Limit
 from config.settings import CELERY_WORKER_CONCURRENCY
-from torrents.models import IN_PROGRESS, DownloadMedia, DownloadSettings, PreviewViewer
+from torrents.models import IN_PROGRESS, DownloadMedia, PreviewViewer
 
 PREVIEW_SHARE = 0.03
 MIN_PREVIEW_SIZE = 20 * 1024 * 1024
@@ -28,8 +28,6 @@ def has_free_worker():
 
 
 def is_automatic_download_allowed():
-    if DownloadSettings.objects.filter(automatic_download=False).exists():
-        return False
     return DownloadMedia.objects.filter(status__in=IN_PROGRESS, is_preview=False).count() <= MAX_OTHER_DOWNLOADS
 
 
