@@ -6,11 +6,9 @@ struct HomeView: View {
     @State private var heroIndex = 0
 
     var body: some View {
-        let heroes = model.featured.map { Array($0.prefix(5)) }
-
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 36) {
-                Hero(medias: heroes, index: $heroIndex)
+                Hero(medias: model.heroes, index: $heroIndex)
                 if let update = model.update, update.version != app.hiddenUpdate {
                     Button(L("update_new", update.version), systemImage: "sparkles") { app.dialog = .update(update) }
                         .buttonStyle(.glass)
@@ -30,8 +28,8 @@ struct HomeView: View {
                         seeAll(model.continueWatching[0].type, SEARCH_CONTINUE)
                     })
                 }
-                if model.featured == nil || model.featured!.count > 5 {
-                    MediaShelf(title: L("home_featured"), medias: model.featured.map { Array($0.dropFirst(5).prefix(10)) }, onShowAll: {
+                if model.featured?.isEmpty != true {
+                    MediaShelf(title: L("home_featured"), medias: model.featured.map { Array($0.prefix(10)) }, onShowAll: {
                         seeAll(MOVIES, SEARCH_FEATURED)
                     })
                 }

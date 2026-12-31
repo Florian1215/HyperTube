@@ -8,7 +8,7 @@ struct HomeView: View {
     @State private var heroFocusedOnce = false
 
     var body: some View {
-        let heroes = model.featured.map { Array($0.prefix(5)) }
+        let heroes = model.heroes
 
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 70) {
@@ -33,8 +33,8 @@ struct HomeView: View {
                         seeAll(model.continueWatching[0].type, SEARCH_CONTINUE)
                     }
                 }
-                if model.featured == nil || model.featured!.count > 5 {
-                    MediaRow(title: L("home_featured"), medias: model.featured.map { Array($0.dropFirst(5).prefix(5)) }) { seeAll(MOVIES, SEARCH_FEATURED) }
+                if model.featured?.isEmpty != true {
+                    MediaRow(title: L("home_featured"), medias: model.featured.map { Array($0.prefix(5)) }) { seeAll(MOVIES, SEARCH_FEATURED) }
                 }
                 if model.popular?.isEmpty != true {
                     MediaRow(title: L("home_popular"), medias: model.popular) { seeAll(model.popular?.first?.type ?? MOVIES, SEARCH_POPULAR) }
@@ -56,7 +56,7 @@ struct HomeView: View {
         .scrollClipDisabled()
         .background(AppBackground(ambient: heroes.flatMap { $0.isEmpty ? nil : $0[heroIndex % $0.count].backdropUrl }))
         .task(id: app.changes) { await model.load(app) }
-        .onChange(of: model.featured?.isEmpty == false) { _, ready in
+        .onChange(of: model.heroes?.isEmpty == false) { _, ready in
             guard ready && !heroFocusedOnce else { return }
             heroFocusedOnce = true
             Task {

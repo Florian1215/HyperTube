@@ -1,9 +1,12 @@
 import Foundation
 import Observation
 
+private let HERO_COUNT = 5
+
 @MainActor
 @Observable
 final class HomeModel {
+    var heroes: [Media]?
     var featured: [Media]?
     var popular: [Media]?
     var mostRated: [Media]?
@@ -41,19 +44,25 @@ final class HomeModel {
         guard !Task.isCancelled else { return }
 
         var random = SeededRandom(seed: seed)
-        featured = (notWatched(fm) + notWatched(fs)).sorted { ($0.featureAt ?? "") > ($1.featureAt ?? "") }
+        let allFeatured = (withBackdrop(fm) + withBackdrop(fs)).sorted { ($0.featureAt ?? "") > ($1.featureAt ?? "") }
+        heroes = Array(allFeatured.prefix(HERO_COUNT))
+        featured = notWatched(Array(allFeatured.dropFirst(HERO_COUNT)))
         popular = (notWatched(mv) + notWatched(sr)).shuffled(using: &random)
         mostRated = notWatched(tr).shuffled(using: &random)
         self.continueWatching = cw
         self.comingSoon = cs
         self.update = news ?? nil
         directStream = (notWatched(sm) + notWatched(ss)).sorted { ($0.lastWatchedAt ?? "") > ($1.lastWatchedAt ?? "") }
-        self.friends = groupActivities(fr.filter { $0.backdropUrl?.isEmpty == false })
+        self.friends = groupActivities(withBackdrop(fr))
         error = fm == nil && mv == nil
     }
 
     private func notWatched(_ medias: [Media]?) -> [Media] {
-        (medias ?? []).filter { !$0.complete && $0.backdropUrl?.isEmpty == false }
+        withBackdrop(medias).filter { !$0.complete }
+    }
+
+    private func withBackdrop(_ medias: [Media]?) -> [Media] {
+        (medias ?? []).filter { $0.backdropUrl?.isEmpty == false }
     }
 }
 
