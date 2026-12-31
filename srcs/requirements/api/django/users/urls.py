@@ -8,7 +8,7 @@ from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView
     LetterboxdSuggestionsApiView
 from medias.urls import get_media_path
 from users.admin_api import AdminDownloadDeleteApiView, AdminDownloadImdbApiView, AdminDownloadsApiView, AdminRequestDeleteApiView, AdminRequestImportApiView, AdminRequestsApiView, \
-    AdminRequestUserApiView, AdminSubtitleApiView, AdminSubtitlesApiView, AdminUsersApiView
+    AdminRequestUserApiView, AdminSubtitleApiView, AdminSubtitlesApiView, AdminUsersApiView, AdminViewClearApiView, AdminViewWatchedApiView
 from users.sessions import CloseSessionsView, PasswordView
 
 router = DefaultRouter()
@@ -20,6 +20,8 @@ urlpatterns = [
     path('admin-panel/downloads/<path:pk>/subtitles/', AdminSubtitlesApiView.as_view(), name='admin-subtitles'),
     path('admin-panel/downloads/<path:pk>/subtitles/<str:file>/', AdminSubtitleApiView.as_view(), name='admin-subtitle'),
     path('admin-panel/downloads/<path:pk>/', AdminDownloadDeleteApiView.as_view(), name='admin-download-delete'),
+    path('admin-panel/views/<int:pk>/', AdminViewClearApiView.as_view(), name='admin-view-clear'),
+    path('admin-panel/views/<int:pk>/watched/', AdminViewWatchedApiView.as_view(), name='admin-view-watched'),
     path('admin-panel/requests/', AdminRequestsApiView.as_view(), name='admin-requests'),
     path('admin-panel/requests/<int:pk>/', AdminRequestDeleteApiView.as_view(), name='admin-request-delete'),
     path('admin-panel/requests/<int:pk>/import/', AdminRequestImportApiView.as_view(), name='admin-request-import'),

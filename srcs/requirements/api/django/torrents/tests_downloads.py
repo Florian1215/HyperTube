@@ -16,7 +16,7 @@ from config.exceptions import InsufficientStorage, external_service
 from medias.models import Media
 from torrents.models import DownloadMedia, Torrent
 from torrents.tasks import TorrentFileError, download_and_transcode, replace_unavailable_torrent
-from users.models import User, UserHistory
+from users.models import User, UserHistory, UserWatchlist
 
 LOCAL = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
 KEY = 'C411-KEY'
@@ -234,6 +234,64 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual(self.get_viewers(), {'t0': []})
         UserHistory.objects.create(user=self.other, media=self.media, progress=400, pourcent=6)
         self.assertEqual([view['watched_pourcent'] for view in self.get()['results'][0]['views']], [6])
+
+    def mark_as_watched(self, view_id):
+        return self.client.post(f'/api/v1/admin-panel/views/{view_id}/watched/').status_code
+
+    def test_mark_as_watched(self):
+        self.download(0, 10)
+        view_id = self.watch(self.other, 2, pourcent=79, complete=False, watched_minutes=[0, 1])
+        UserHistory.objects.filter(id=view_id).update(watched_at=None)
+        UserWatchlist.objects.create(user=self.other, media=self.media)
+        UserWatchlist.objects.create(user=self.user, media=self.media)
+        self.assertEqual(self.mark_as_watched(view_id), 204)
+        view = UserHistory.objects.get(id=view_id)
+        date = self.now - timedelta(hours=2)
+        self.assertEqual((view.complete, view.pourcent, view.rewatch, view.watched_at, view.updated_at), (True, 100, False, date, date))
+        self.assertEqual(list(UserWatchlist.objects.values_list('user', flat=True)), [self.user.id])
+        row = self.get()['results'][0]['views'][0]
+        self.assertEqual((row['id'], row['watched_pourcent'], row['is_watching']), (view_id, 100, False))
+
+    def test_mark_a_second_view_as_watched(self):
+        self.watch(self.other, 20)
+        view_id = self.watch(self.other, 2, pourcent=79, complete=False)
+        self.assertEqual(self.mark_as_watched(view_id), 204)
+        self.assertTrue(UserHistory.objects.get(id=view_id).rewatch)
+
+    def test_mark_as_watched_twice_keeps_the_date(self):
+        view_id = self.watch(self.other, 2)
+        UserHistory.objects.filter(id=view_id).update(updated_at=self.now)
+        self.assertEqual(self.mark_as_watched(view_id), 204)
+        self.assertEqual(UserHistory.objects.get(id=view_id).watched_at, self.now - timedelta(hours=2))
+
+    def test_mark_as_watched_refused(self):
+        view_id = self.watch(self.other, 2, pourcent=79, complete=False)
+        self.assertEqual(self.mark_as_watched(view_id + 1), 404)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.mark_as_watched(view_id), 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.mark_as_watched(view_id), 401)
+        self.assertFalse(UserHistory.objects.get(id=view_id).complete)
+
+    def clear(self, view_id):
+        return self.client.delete(f'/api/v1/admin-panel/views/{view_id}/').status_code
+
+    def test_clear(self):
+        self.download(0, 10)
+        watched = self.watch(self.other, 20)
+        started = self.watch(self.other, 2, pourcent=99, complete=False)
+        kept = self.watch(self.user, 2, pourcent=50, complete=False)
+        self.assertEqual((self.clear(started), self.clear(started), self.clear(watched)), (204, 404, 404))
+        self.assertEqual(set(UserHistory.objects.values_list('id', flat=True)), {watched, kept})
+        self.assertEqual(self.get_viewers(), {'t0': ['user']})
+
+    def test_clear_refused(self):
+        view_id = self.watch(self.other, 2, pourcent=99, complete=False)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.clear(view_id), 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.clear(view_id), 401)
+        self.assertTrue(UserHistory.objects.filter(id=view_id).exists())
 
     def test_episode(self):
         self.media.type = 'series'

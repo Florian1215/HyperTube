@@ -1,20 +1,22 @@
 import React, {Fragment, useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {useQueryClient} from "@tanstack/react-query";
-import {deleteAdminDownload, useAdminDownloads} from "@/services/admin.service";
+import {clearView, deleteAdminDownload, markViewAsWatched, refreshAfterViewChange, useAdminDownloads} from "@/services/admin.service";
 import useApiMutation from "@/hooks/useApiMutation";
 import {removeQuery} from "@/hooks/useApiQuery";
 import useModal from "@/contexts/ModalContext";
 import {ApiError} from "@/services/apiClient";
 import {iAdminView, iAdminViewedDownload, iDownloadList, tDownloadSort} from "@/types/admin";
-import {MEDIA_TYPES} from "@/types/utils";
+import {iAxe, MEDIA_TYPES} from "@/types/utils";
+import {menuExit} from "@/utils/exitAnimation";
 import formatDuration from "@/utils/formatDuration";
 import computeTotalPage from "@/utils/computeTotalPage";
 import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
 import IconButton from "@/components/ui/Button/IconButton";
 import RadioButton from "@/components/ui/Button/RadioButton";
-import {SortIcon, TrashIcon} from "@/components/Icons";
+import {EditIcon, EyeIcon, SortIcon, TrashIcon} from "@/components/Icons";
+import {MenuAction, useCloseContextMenu} from "@/components/MediaRightClick";
 import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
 
@@ -127,6 +129,55 @@ function WatchingNow() {
     </p>);
 }
 
+const BADGE_CLASSNAME = "rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap";
+
+const MENU_SIZE = {width: 230, height: 110};
+
+function ViewMenu({position, setPosition, onWatched, onClear}: {position: iAxe, setPosition: (position?: iAxe) => void, onWatched: () => void, onClear: () => void}) {
+    const t = useTranslations("media");
+
+    useCloseContextMenu(setPosition);
+
+    return (<div data-context-menu ref={menuExit} className="animate-menu-in origin-top-left fixed z-50 overflow-hidden custom-shadow-m rounded-media bg-dwhite text-dblack p-1 border" style={{left: position.x, top: position.y}}>
+        <MenuAction Icon={EyeIcon} onClick={onWatched}>{t("setAsWatched")}</MenuAction>
+        <MenuAction Icon={TrashIcon} onClick={onClear}>{t("clearProgression")}</MenuAction>
+    </div>);
+}
+
+function StartedViewButton({view}: {view: iAdminView}) {
+    const t = useTranslations("adminPanel");
+    const locale = useLocale();
+    const {execute} = useApiMutation();
+    const queryClient = useQueryClient();
+    const [position, setPosition] = useState<iAxe>();
+    const [saving, setSaving] = useState(false);
+
+    const openMenu = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        const {left, bottom} = e.currentTarget.getBoundingClientRect();
+        setPosition({x: Math.max(0, Math.min(left, window.innerWidth - MENU_SIZE.width)), y: Math.min(bottom + 4, window.innerHeight - MENU_SIZE.height)});
+    };
+
+    const changeView = async (change: typeof markViewAsWatched) => {
+        setPosition(undefined);
+        setSaving(true);
+        await execute(async () => {
+            await change(locale, view.id);
+            await refreshAfterViewChange(queryClient);
+        });
+        setSaving(false);
+    };
+
+    return (<>
+        <button type="button" onClick={openMenu} disabled={saving} aria-haspopup="menu" aria-expanded={!!position}
+                className={`inline-flex items-center gap-1.5 transition enabled:hover:text-accent disabled:opacity-50 ${BADGE_CLASSNAME}`}>
+            {t("watchedPourcent", {pourcent: view.watched_pourcent})}
+            <EditIcon size={12} color="current"/>
+        </button>
+        {position && <ViewMenu position={position} setPosition={setPosition} onWatched={() => void changeView(markViewAsWatched)} onClear={() => void changeView(clearView)}/>}
+    </>);
+}
+
 function ViewerRow({view, isLast}: {view: iAdminView, isLast: boolean}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
@@ -139,9 +190,11 @@ function ViewerRow({view, isLast}: {view: iAdminView, isLast: boolean}) {
         <AdminCell className={`whitespace-nowrap ${className}`}>{view.is_watching ? <WatchingNow/> : formatMonthDate(view.seen_at, locale, true)}</AdminCell>
         <AdminCell className={className}/>
         <AdminCell className={className}>
-            <span className="inline-block rounded-media border px-2 py-0.5 text-xs uppercase font-semibold whitespace-nowrap">
-                {view.watched_pourcent < 100 ? t("watchedPourcent", {pourcent: view.watched_pourcent}) : t("seen")}
-            </span>
+            {view.watched_pourcent < 100 && !view.is_watching ?
+                <StartedViewButton view={view}/> :
+                <span className={`inline-block ${BADGE_CLASSNAME}`}>
+                    {view.watched_pourcent < 100 ? t("watchedPourcent", {pourcent: view.watched_pourcent}) : t("seen")}
+                </span>}
         </AdminCell>
         <AdminCell className={className}/>
     </AdminRow>);

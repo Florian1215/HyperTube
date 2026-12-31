@@ -1,3 +1,4 @@
+import {QueryClient} from "@tanstack/react-query";
 import useApiQuery from "@/hooks/useApiQuery";
 import apiClient, {getApiFileUrl} from "@/services/apiClient";
 import {tListResponse} from "@/types/api";
@@ -69,6 +70,19 @@ export function deleteSubtitle(locale: string, downloadId: string, file: string)
 
 export function deleteAdminDownload(locale: string, downloadId: string) {
     return apiClient<void>(`admin-panel/downloads/${downloadPath(downloadId)}/`, locale, {method: "DELETE"});
+}
+
+export function markViewAsWatched(locale: string, viewId: number) {
+    return apiClient<void>(`admin-panel/views/${viewId}/watched/`, locale, {method: "POST"});
+}
+
+export function clearView(locale: string, viewId: number) {
+    return apiClient<void>(`admin-panel/views/${viewId}/`, locale, {method: "DELETE"});
+}
+
+export async function refreshAfterViewChange(queryClient: QueryClient) {
+    ["admin-users", "media", "medias", "series", "people", "person", "user-media-history", "user-watchlist", "user-library"].forEach((key) => void queryClient.invalidateQueries({queryKey: [key]}));
+    await queryClient.invalidateQueries({queryKey: ["admin-downloads"]});
 }
 
 export function useAdminRequests(page: number, enabled = true) {

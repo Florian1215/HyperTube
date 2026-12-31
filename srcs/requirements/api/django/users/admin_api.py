@@ -15,10 +15,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.cache import old_release_cutoff
-from config.errors import MEDIA_NOT_FOUND, SUBTITLE_FILE_REQUIRED, SUBTITLE_FILE_TOO_LARGE, SUBTITLE_LANGUAGE_INVALID, SUBTITLE_NOT_FOUND, \
-    SUBTITLE_OFFSET_INVALID, TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND, USER_NOT_FOUND, USER_REQUIRED
+from config.errors import MEDIA_NOT_FOUND, PROGRESS_NOT_FOUND, SUBTITLE_FILE_REQUIRED, SUBTITLE_FILE_TOO_LARGE, SUBTITLE_LANGUAGE_INVALID, \
+    SUBTITLE_NOT_FOUND, SUBTITLE_OFFSET_INVALID, TORRENT_FILE_REQUIRED, TORRENT_FILE_TOO_LARGE, TORRENT_REQUEST_NOT_FOUND, USER_NOT_FOUND, USER_REQUIRED
 from config.exceptions import external_service
 from medias.models import Media
+from medias.progress import remove_watched_from_watchlist
 from medias.services.tmdb import TMDBService
 from torrents.imports import import_torrent
 from torrents.models import STREAM_EPISODE_RE, DownloadMedia, FileDeletionError, StreamSubtitle, Torrent, TorrentRequest
@@ -265,6 +266,31 @@ class AdminDownloadsApiView(generics.ListAPIView):
         return self.get_paginated_response([
             {**row, 'views': [viewers[view_id] for view_id in view_ids[row['id']] if view_id in viewers]}
             for row in self.get_serializer(page, many=True).data])
+
+
+class AdminViewWatchedApiView(APIView):
+    permission_classes = [IsSiteAdmin]
+
+    @staticmethod
+    def post(request, pk):
+        with transaction.atomic():
+            view = UserHistory.objects.select_for_update().filter(pk=pk).first()
+            if view is None:
+                raise NotFound(PROGRESS_NOT_FOUND)
+            if not view.complete:
+                UserHistory.objects.filter(pk=pk).update(complete=True, pourcent=100, watched_at=view.updated_at, rewatch=view.has_been_watched_before())
+                remove_watched_from_watchlist(view.user, view.media)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminViewClearApiView(APIView):
+    permission_classes = [IsSiteAdmin]
+
+    @staticmethod
+    def delete(request, pk):
+        if not UserHistory.objects.filter(pk=pk, complete=False).delete()[0]:
+            raise NotFound(PROGRESS_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminDownloadDeleteApiView(generics.DestroyAPIView):
