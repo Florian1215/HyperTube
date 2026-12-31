@@ -15,7 +15,7 @@ import Pagination from "@/components/ui/Pagination";
 import SmallText from "@/components/ui/SmallText";
 import IconButton from "@/components/ui/Button/IconButton";
 import RadioButton from "@/components/ui/Button/RadioButton";
-import {EditIcon, EyeIcon, SortIcon, TrashIcon} from "@/components/Icons";
+import {EyeIcon, SortIcon, TrashIcon} from "@/components/Icons";
 import {MenuAction, useCloseContextMenu} from "@/components/MediaRightClick";
 import DownloadStatus from "@/components/admin/DownloadStatus";
 import {AdminCell, AdminRow, AdminTable, episodeCode, formatMonthDate, getMediaHref, MediaThumbnail, MediaTitle, UserCell} from "@/components/admin/AdminTable";
@@ -170,9 +170,8 @@ function StartedViewButton({view}: {view: iAdminView}) {
 
     return (<>
         <button type="button" onClick={openMenu} disabled={saving} aria-haspopup="menu" aria-expanded={!!position}
-                className={`inline-flex items-center gap-1.5 transition enabled:hover:text-accent disabled:opacity-50 ${BADGE_CLASSNAME}`}>
+                className={`inline-block transition enabled:hover:bg-dwhite disabled:opacity-50 ${BADGE_CLASSNAME}`}>
             {t("watchedPourcent", {pourcent: view.watched_pourcent})}
-            <EditIcon size={12} color="current"/>
         </button>
         {position && <ViewMenu position={position} setPosition={setPosition} onWatched={() => void changeView(markViewAsWatched)} onClear={() => void changeView(clearView)}/>}
     </>);
