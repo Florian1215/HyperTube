@@ -262,10 +262,6 @@ export function joinPreview(torrentId: string, viewer: string, episode_number?: 
     return apiClient<tPreview>(`torrents/${torrentId}/preview/`, undefined, {method: "POST", body: JSON.stringify({viewer, episode_number, season_number})});
 }
 
-export function leavePreview(torrentId: string, viewer: string) {
-    return apiClient<null>(`torrents/${torrentId}/preview/`, undefined, {method: "DELETE", body: JSON.stringify({viewer}), keepalive: true});
-}
-
 export function torrentStreamStatus(torrentId: string, episode_number?: number, season_number?: number) {
     const params = new URLSearchParams();
     if (episode_number !== undefined)

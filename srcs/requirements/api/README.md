@@ -1419,19 +1419,19 @@ Playlist of the native iOS player, built on request from the files of the stream
 
 ### POST /torrents/{id}/preview/
 
-Downloads the first 5% in advance while a page is open (`torrents/preview.py`): `{"viewer", "season_number", "episode_number"}`,
-`viewer` being a random id of the page. To send again every 30 seconds: without news for 150 seconds, the viewer has left.
-`POST /torrents/{id}/` unlocks the rest. Without any viewer left, the download and its files are deleted.
+Downloads the first 3% in advance (20 MB at least) when a page is opened (`torrents/preview.py`): `{"viewer", "season_number", "episode_number"}`,
+`viewer` being a random id of the page. The download and its files are deleted 15 minutes later, even if the page is still open:
+only a new `viewer` starts them again, or gives 15 more minutes. `POST /torrents/{id}/` unlocks the rest and keeps it.
 
 **Response:** `200 OK`, `{"status": "downloading", "is_preview": true}`. `not-downloaded` when the server is too busy or too full,
 when 4 other downloads are in progress, or when `automatic_download` is off in the Django admin (Download settings).
 
-Only with an account: a guest always gets `not-downloaded`. A user has one preview at a time, a new `viewer` cancels the previous one.
-After 3 different movies or series in the day (Paris time), the others get `not-downloaded` until the next day.
+Only with an account: a guest always gets `not-downloaded`. A user has 3 previews in progress at most: the next pages get `not-downloaded`
+until one of them is deleted or watched. The same request can be sent again to retry, every 30 seconds for example.
 
 ### DELETE /torrents/{id}/preview/
 
-`{"viewer"}` left the page. Always `204`.
+`{"viewer"}` left the page. Always `204`, without any effect: kept for the installed apps.
 
 ### PATCH /downloads/{id}/progress/
 

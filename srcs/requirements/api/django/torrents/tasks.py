@@ -23,7 +23,7 @@ from config.settings import DOWNLOAD_RETENTION, STREAM_DIR, TORRENT_DIR, TRANSCO
 from series.models import Episode
 from torrents.fetch import fetch_torrents, get_or_fetch_torrent
 from torrents.models import IN_PROGRESS, DownloadMedia, FileDeletionError, Torrent, TorrentReplacement, TorrentRequest
-from torrents.preview import PREVIEW_SHARE, add_viewer, get_stopped_previews, is_preview, stop_unwanted_preview, unlock_preview
+from torrents.preview import add_viewer, get_preview_size, get_stopped_previews, is_preview, stop_unwanted_preview, unlock_preview
 from torrents.selection import get_best_torrent
 from torrents.storage import MIN_FREE_SPACE, check_disk_space, ensure_disk_space, get_watched_previous_downloads, make_room, notify_not_enough_space
 from users.models import User
@@ -139,7 +139,7 @@ def read_video(handle, info, video, path, torrent, stream_id, state, job=None):
     piece_length = info.piece_length()
     last_piece = (offset + size - 1) // piece_length
     first_piece = next_deadline = offset // piece_length
-    preview_last_piece = (offset + max(1, int(size * PREVIEW_SHARE)) - 1) // piece_length
+    preview_last_piece = (offset + get_preview_size(size) - 1) // piece_length
     previewing = False
     playlist = STREAM_DIR / stream_id / 'stream.m3u8'
     transcoding = False
@@ -288,7 +288,7 @@ def replace_unavailable_torrent(torrent, stream_id, download_dir, lang, episode_
         drop_unavailable_torrent(torrent, stream_id, download_dir)
         return
     old = DownloadMedia.objects.filter(id=stream_id).first()
-    viewers = list(old.viewers.values_list('id', flat=True)) if old and old.is_preview else None
+    viewers = list(old.viewers.all()) if old and old.is_preview else None
     try:
         download, _ = start_download(replacement, lang, old.requested_by if old else None,
                                      episode_number, season_number, replacements + 1, viewers)

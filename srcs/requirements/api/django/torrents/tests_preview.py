@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from config.exceptions import InsufficientStorage
 from torrents import tasks
 from torrents.models import DownloadMedia, DownloadSettings, PreviewViewer, Torrent
+from torrents.preview import get_preview_size
 from torrents.selection import get_best_torrent
 from torrents.tests_launch import SETTINGS, create_media, create_torrent
 from users.models import User
@@ -70,7 +71,7 @@ class PreviewTests(TestCase):
         self.enter(override_settings(STREAM_DIR=self.streams, TORRENT_DIR=self.torrents))
         for name, value in (('torrents.tasks.STREAM_DIR', self.streams), ('torrents.views.settings.STREAM_DIR', self.streams),
                             ('torrents.tasks.TORRENT_DIR', self.torrents), ('torrents.preview.MAX_BUSY_WORKERS', 2),
-                            ('torrents.tasks.PREVIEW_STOP_DELAY', 0)):
+                            ('torrents.tasks.PREVIEW_STOP_DELAY', 0), ('torrents.preview.MIN_PREVIEW_SIZE', 1)):
             self.enter(patch(name, value))
         self.delay = self.enter(patch('torrents.tasks.download_and_transcode.delay'))
         self.make_room = self.enter(patch('torrents.tasks.ensure_disk_space'))
@@ -94,9 +95,8 @@ class PreviewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json()
 
-    def leave(self, viewer='a'):
-        self.assertEqual(self.client.delete('/api/v1/torrents/t/preview/', {'viewer': viewer}, format='json').status_code, 204)
-        PreviewViewer.objects.filter(id=viewer).update(seen_at=timezone.now() - timedelta(hours=1))
+    def expire(self, viewer='a'):
+        PreviewViewer.objects.filter(id=viewer).update(opened_at=timezone.now() - timedelta(minutes=16))
 
     def watch(self, client=None, id='t'):
         return (client or self.client).post(f'/api/v1/torrents/{id}/', {}, format='json')
@@ -133,7 +133,7 @@ class PreviewTests(TestCase):
         download = self.get_download()
         self.assertEqual((download.is_preview, download.requested_by, download.viewers.count()), (False, self.user, 0))
         self.assertEqual(self.open(), {'status': 'downloading', 'is_preview': False})
-        self.leave()
+        self.expire()
         self.assertFalse(tasks.stop_unwanted_preview('t', download.job))
 
     def test_blocked_then_watched(self):
@@ -146,18 +146,18 @@ class PreviewTests(TestCase):
                 self.watch()
 
         content = self.read(on_sleep)
-        self.assertEqual((seen['blocked'], seen['progress']), (5 * PIECE, 5))
+        self.assertEqual((seen['blocked'], seen['progress']), (3 * PIECE, 3))
         self.assertEqual(self.received, content)
 
-    def test_left(self):
+    def test_expired(self):
         self.open()
         self.open('b')
-        self.leave()
+        self.expire()
         with self.assertRaises(tasks.PreviewAbandoned):
-            self.read(lambda count: self.leave('b') if count == 5 else None)
-        self.assertEqual(len(self.received), 5 * PIECE)
+            self.read(lambda count: self.expire('b') if count == 5 else None)
+        self.assertEqual(len(self.received), 3 * PIECE)
 
-    def test_files_deleted_once_left(self):
+    def test_files_deleted_once_expired(self):
         self.open()
         (self.streams / 't').mkdir(parents=True)
 
@@ -178,9 +178,9 @@ class PreviewTests(TestCase):
         self.assertFalse((self.streams / 't').exists() or (self.torrents / 't').exists())
         self.assertEqual(Torrent.objects.get(id='t').status, 'not-downloaded')
 
-    def test_left_before_the_start(self):
+    def test_expired_before_the_start(self):
         self.open()
-        self.leave()
+        self.expire()
         with patch('torrents.tasks.fetch_torrent_file') as fetch:
             tasks.download_and_transcode(*self.delay.call_args.args)
         fetch.assert_not_called()
@@ -189,24 +189,47 @@ class PreviewTests(TestCase):
     def test_watched_while_being_stopped(self):
         self.open()
         job = self.get_download().job
-        self.leave()
+        self.expire()
         self.assertTrue(tasks.stop_unwanted_preview('t', job))
         self.assertEqual(self.watch().status_code, 201)
         tasks.discard_preview(self.torrent, 't', job)
         self.assertEqual((self.get_download().status, self.get_download().is_preview), ('downloading', False))
         self.assertEqual(self.delay.call_count, 2)
 
-    def test_reloaded_page(self):
+    def test_kept_after_leaving_the_page(self):
         self.open()
-        self.client.delete('/api/v1/torrents/t/preview/', {'viewer': 'a'}, format='json')
+        self.assertEqual(self.client.delete('/api/v1/torrents/t/preview/', {'viewer': 'a'}, format='json').status_code, 204)
         self.assertFalse(tasks.stop_unwanted_preview('t', self.get_download().job))
 
-    def test_closed_without_a_word(self):
+    def test_deleted_after_fifteen_minutes_on_the_page(self):
+        self.open()
+        job = self.get_download().job
+        PreviewViewer.objects.update(opened_at=timezone.now() - timedelta(minutes=14))
+        self.open()
+        self.assertFalse(tasks.stop_unwanted_preview('t', job))
+        self.expire()
+        self.open()
+        self.assertTrue(tasks.stop_unwanted_preview('t', job))
+        tasks.discard_preview(self.torrent, 't', job)
+        self.assertEqual(self.open(), {'status': 'not-downloaded', 'is_preview': False})
+        self.assertTrue(self.browse('again', 't'))
+
+    def test_opened_again_gives_more_time(self):
+        self.open()
+        self.expire()
+        self.assertTrue(self.browse('again', 't'))
+        self.assertFalse(tasks.stop_unwanted_preview('t', self.get_download().job))
+
+    def test_preview_size(self):
+        with patch('torrents.preview.MIN_PREVIEW_SIZE', 20):
+            self.assertEqual([get_preview_size(size) for size in (10, 100, 1000)], [10, 20, 30])
+
+    def test_failed_preview_is_deleted(self):
         self.open()
         DownloadMedia.objects.update(status='error', error='failed', active_at=timezone.now() - timedelta(minutes=5))
         tasks.expire_inactive_downloads()
         self.assertIsNotNone(self.get_download())
-        PreviewViewer.objects.update(seen_at=timezone.now() - timedelta(minutes=3))
+        PreviewViewer.objects.update(opened_at=timezone.now() - timedelta(minutes=16))
         tasks.expire_inactive_downloads()
         self.assertIsNone(self.get_download())
 
@@ -264,7 +287,7 @@ class PreviewTests(TestCase):
             if count == 5:
                 self.add_downloads(4)
             elif count == 50:
-                self.assertEqual(len(self.received), 5 * PIECE)
+                self.assertEqual(len(self.received), 3 * PIECE)
                 self.watch()
 
         self.assertEqual(self.read(on_sleep), self.received)
@@ -279,49 +302,42 @@ class PreviewTests(TestCase):
     def browse(self, viewer, id):
         return self.open(viewer, id, self.client)['is_preview']
 
-    def get_watched_previews(self):
-        return set(PreviewViewer.objects.values_list('download', flat=True))
-
     def add_medias(self):
         for number, id in enumerate(('u', 'v', 'w'), 2):
             create_torrent(create_media(tmdb_id=number), id)
         self.enter(patch('torrents.preview.MAX_BUSY_WORKERS', 9))
 
-    def test_next_media_cancels_the_previous_one(self):
+    def fill_previews(self):
         self.add_medias()
-        self.open('b')
         for viewer, id in (('1', 't'), ('2', 'u'), ('3', 'v')):
             self.assertTrue(self.browse(viewer, id))
-            self.assertEqual(self.get_watched_previews(), {'t', id})
-        self.assertFalse(tasks.stop_unwanted_preview('t', self.get_download().job))
-        self.assertTrue(tasks.stop_unwanted_preview('u', DownloadMedia.objects.get(id='u').job))
-        self.assertFalse(self.browse('1', 't'))
-        self.assertEqual(self.get_watched_previews(), {'t', 'v'})
 
-    def test_blocked_after_three_medias(self):
-        self.add_medias()
-        for viewer, id in (('1', 't'), ('2', 'u'), ('3', 'v')):
-            self.assertTrue(self.browse(viewer, id))
+    def test_three_previews_per_user(self):
+        self.fill_previews()
+        self.assertEqual(DownloadMedia.objects.filter(is_preview=True, status='downloading').count(), 3)
         self.assertFalse(self.browse('4', 'w'))
-        self.assertEqual(self.get_watched_previews(), set())
         self.assertFalse(DownloadMedia.objects.filter(id='w').exists())
+        self.assertTrue(self.browse('5', 't'))
         self.assertTrue(self.open('b', 'w')['is_preview'])
-        self.assertFalse(self.browse('5', 'w'))
-        self.assertTrue(self.browse('6', 't'))
+        self.assertFalse(self.browse('4', 'w'))
         self.assertEqual(self.watch(id='w').status_code, 201)
 
-    def test_blocked_until_the_next_day(self):
-        self.add_medias()
-        for viewer, id in (('1', 't'), ('2', 'u'), ('3', 'v')):
-            self.browse(viewer, id)
+    def test_next_preview_once_one_expired(self):
+        self.fill_previews()
         self.assertFalse(self.browse('4', 'w'))
-        with patch('torrents.preview.timezone.localdate', return_value='tomorrow'):
-            self.assertTrue(self.browse('4', 'w'))
+        self.expire('1')
+        self.assertTrue(self.browse('4', 'w'))
+        self.assertFalse(self.browse('5', 't'))
+
+    def test_next_preview_once_one_is_watched(self):
+        self.fill_previews()
+        self.watch(id='u')
+        self.assertTrue(self.browse('4', 'w'))
 
     def test_opened_again_while_being_stopped(self):
         self.open()
         job = self.get_download().job
-        self.leave()
+        self.expire()
         self.assertTrue(tasks.stop_unwanted_preview('t', job))
         self.assertTrue(self.browse('again', 't'))
         tasks.discard_preview(self.torrent, 't', job)

@@ -154,7 +154,8 @@ class DownloadSettings(models.Model):
 class PreviewViewer(models.Model):
     id = models.CharField(primary_key=True, max_length=64)
     download = models.ForeignKey(DownloadMedia, on_delete=models.CASCADE, related_name='viewers')
-    seen_at = models.DateTimeField(default=timezone.now)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='previews', null=True)
+    opened_at = models.DateTimeField(default=timezone.now)
 
     def __str__(self):
         return f'{self.download_id} - {self.id}'
