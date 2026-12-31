@@ -34,12 +34,10 @@ struct MediaView: View {
         .task {
             let model = model ?? MediaModel(app: app, type: type, id: id, play: play, playEpisode: playEpisode)
             self.model = model
-            model.show()
             if model.media == nil && !model.notFound && !model.error {
                 await model.load()
             }
         }
-        .onDisappear { model?.hide() }
         .onChange(of: app.changes) {
             Task { await model?.refresh() }
         }
