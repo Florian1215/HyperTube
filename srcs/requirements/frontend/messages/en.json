@@ -25,7 +25,6 @@
   },
   "search": {
     "allSearchPlaceholder": "Search for a movie, a series...",
-    "all": "Movies and series",
     "moviesSearchPlaceholder": "Search for a movie...",
     "movies": "Movies",
     "seriesSearchPlaceholder": "Search for a series...",

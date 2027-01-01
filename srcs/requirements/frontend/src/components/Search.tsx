@@ -41,14 +41,7 @@ import {Link} from "@/i18n/navigation";
 
 const NO_PARAMS = new URLSearchParams();
 
-const TYPE_SHORTCUTS: Record<string, tSearch> = {"!": "movies", "@": "series", "#": "people", "$": "users"};
-
-function setTypeParam(params: URLSearchParams, type: tSearch) {
-    if (type === "all")
-        params.delete("type");
-    else
-        params.set("type", type);
-}
+const TYPE_SHORTCUTS: Record<string, tSearch> = {"!": "all", "#": "people", "$": "users"};
 
 export default function Search({modal = false}: {modal?: boolean}) {
     const urlParams = useSearchParams();
@@ -73,8 +66,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const hasModal = activeModal.type !== null;
     const isUsersSearch = typeSearch === "users";
     const isPeopleSearch = typeSearch === "people";
-    const isMediaPage = !modal && (typeSearch === "movies" || typeSearch === "series");
-    const searchTypes = SEARCH_TYPES.filter((name) => name !== "all" || !isMediaPage);
+    const showTypes = !modal && typeSearch !== "all";
     const [page, setPage] = useState(1);
     const hasResults = !modal || searchValue.trim().length > 0;
     const {medias, firstPage, error: mediasError, hasMore, isLoadingMore, loadMore, retry: retryMedias} = useSearchMedias(typeSearch, searchValue.trim(), hasResults && !isUsersSearch && !isPeopleSearch);
@@ -86,6 +78,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const foundError = isUsersSearch ? usersError : peopleError;
     const [debouncedSearch] = useDebounce(searchValue.trim(), 200);
     const showResults = !modal || (hasResults && debouncedSearch.length > 0);
+    const showViewTypes = showResults && !isUsersSearch && !isPeopleSearch && debouncedSearch !== SEARCH_UPCOMING && debouncedSearch !== SEARCH_FRIENDS;
     const t = useTranslations("search");
     const inputRef = useRef<HTMLInputElement>(null);
     const resultsRef = useRef<HTMLDivElement>(null);
@@ -151,7 +144,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
         else
             params.delete("q");
         if (chosenType.current)
-            setTypeParam(params, chosenType.current);
+            params.set("type", chosenType.current);
         router.push(`${pathname}?${params.toString()}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [firstPage, users, people]);
@@ -167,7 +160,7 @@ export default function Search({modal = false}: {modal?: boolean}) {
         if (!modal) {
             chosenType.current = value;
             const params = new URLSearchParams(searchParams.toString());
-            setTypeParam(params, value);
+            params.set("type", value);
             router.replace(`${pathname}?${params.toString()}`);
         }
     };
@@ -191,17 +184,14 @@ export default function Search({modal = false}: {modal?: boolean}) {
         </div>
     </>);
     const results = (<>
-        <div className="flex justify-between gap-4">
-            <div className="min-w-0">
+        {(showTypes || showViewTypes) && <div className="flex justify-between gap-4">
+            {showTypes && <div className="min-w-0">
                 <HorizontalScroll className="gap-2 sm:gap-4">
-                    {searchTypes.map((type) => <RadioButton key={type} selected={typeSearch === type} onClick={() => handleChangeSearchType(type)}>{t(type)}</RadioButton>)}
+                    {SEARCH_TYPES.map((type) => <RadioButton key={type} selected={typeSearch === type} onClick={() => handleChangeSearchType(type)}>{t(type)}</RadioButton>)}
                 </HorizontalScroll>
-            </div>
-            {
-                showResults && !isUsersSearch && !isPeopleSearch && debouncedSearch !== SEARCH_UPCOMING && debouncedSearch !== SEARCH_FRIENDS &&
-                <ViewTypeButtons viewType={viewType} onChange={handleSetViewType}/>
-            }
-        </div>
+            </div>}
+            {showViewTypes && <div className="ml-auto"><ViewTypeButtons viewType={viewType} onChange={handleSetViewType}/></div>}
+        </div>}
 
         {showResults && (isUsersSearch || isPeopleSearch) && <Pagination currentIndex={page} onClick={setPage} totalPage={computeTotalPage(found)} variableMT={true}>
             <div ref={resultsRef} data-search-results>
