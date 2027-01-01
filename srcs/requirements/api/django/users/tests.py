@@ -1148,8 +1148,10 @@ class LibraryTests(TestCase):
         self.assertEqual({media['id']: (media['watched_episodes'], media['number_of_episodes']) for media in results}, {'2': (1, 3), '4': (None, None)})
 
     def test_viewed_episodes(self):
-        def get_results(**params):
-            return self.client.get(f'/api/v1/users/{self.user.id}/library/history/', params, headers={'Accept-Language': 'en'}).data['results']
+        def get_episodes():
+            response = self.client.get(f'/api/v1/users/{self.user.id}/series/2/episodes/', headers={'Accept-Language': 'en'})
+            self.assertEqual(response.status_code, 200)
+            return response.data
 
         elite = Media.objects.get(tmdb_id=2)
         other = User.objects.create_user('other', password='x')
@@ -1163,18 +1165,18 @@ class LibraryTests(TestCase):
         for key, watched_at, complete, pourcent in (((2, 1), at(20), True, 100), ((0, 1), None, True, 100), ((1, 2), at(12), True, 100), ((1, 1), at(10), True, 100),
                                                     ((1, 1), at(15), True, 100), ((1, 1), None, False, 5), ((2, 2), None, False, 40), ((0, 2), None, False, 0)):
             UserHistory.objects.create(user=self.user, media=elite, episode=episodes[key], complete=complete, pourcent=pourcent, watched_at=watched_at)
-        UserHistory.objects.create(user=self.user, media=Media.objects.get(tmdb_id=4), complete=True)
         UserHistory.objects.create(user=other, media=elite, episode=episodes[0, 2], complete=True)
         self.client.force_authenticate(other)
-        self.assertNotIn('episodes', get_results()[0])
-        viewed = {media['id']: media['episodes'] for media in get_results(episodes='1')}
-        self.assertEqual(viewed['4'], [])
-        self.assertEqual([(episode['season_number'], episode['episode_number'], episode['name'], episode['pourcent']) for episode in viewed['2']],
+        viewed = get_episodes()
+        self.assertEqual([(episode['season_number'], episode['episode_number'], episode['name'], episode['pourcent']) for episode in viewed],
                          [(1, 1, 'Name 1-1', 100), (1, 2, 'Name 1-2', 100), (2, 1, 'Name 2-1', 100), (2, 2, 'Name 2-2', 40), (0, 1, 'Name 0-1', 100)])
-        self.assertEqual([len(episode['views']) for episode in viewed['2']], [2, 1, 1, 0, 1])
-        self.assertGreater(*viewed['2'][0]['views'])
+        self.assertEqual([len(episode['views']) for episode in viewed], [2, 1, 1, 0, 1])
+        self.assertGreater(*viewed[0]['views'])
         User.objects.filter(id=self.user.id).update(history_visibility='private')
-        self.assertEqual(get_results(episodes='1'), [])
+        self.assertEqual(get_episodes(), [])
+        self.client.force_authenticate(self.user)
+        self.assertEqual(len(get_episodes()), 5)
+        self.assertEqual(self.client.get(f'/api/v1/users/{self.user.id}/series/4/episodes/').status_code, 404)
 
     def test_views(self):
         zodiac, amelie, existenz = (Media.objects.get(tmdb_id=tmdb_id) for tmdb_id in (1, 4, 3))

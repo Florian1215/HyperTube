@@ -1,9 +1,15 @@
+import {useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 import {Link} from "@/i18n/navigation";
+import {useViewedEpisodes} from "@/services/users.service";
+import {iUser} from "@/types/user";
 import {iLibraryMedia} from "@/types/media";
 import {iViewedEpisode} from "@/types/serie";
 import formatURL from "@/utils/formatURL";
 import {ViewsCount} from "@/app/users/[id]/LibraryDate";
+import {RetryError} from "@/components/LoadError";
+import MediaWatchProgress from "@/components/MediaWatchProgress";
+import WatchedOverlay from "@/components/WatchedOverlay";
 import HoverEffect from "@/components/ui/HoverEffect";
 import LoadingImage from "@/components/ui/LoadingImage";
 
@@ -14,7 +20,21 @@ function groupBySeason(episodes: iViewedEpisode[]) {
     return [...seasons];
 }
 
-export default function LibraryEpisodes({media, episodes}: {media: iLibraryMedia, episodes: iViewedEpisode[]}) {
+export default function LibraryEpisodes({user, media, opened}: {user: iUser, media: iLibraryMedia, opened: boolean}) {
+    const [requested, setRequested] = useState(opened);
+    const {data: episodes, error, refetch} = useViewedEpisodes(user.id, media.id, requested);
+    const visible = opened && (!!episodes || !!error);
+
+    if (opened && !requested)
+        setRequested(true);
+    return (<div inert={!visible} className={`grid transition-[grid-template-rows,opacity] duration-400 ease-in-out motion-reduce:transition-none ${visible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+        <div className="min-h-0 overflow-hidden">
+            {episodes ? <SeasonsList user={user} media={media} episodes={episodes}/> : error && <RetryError error={error} retryAction={() => void refetch()}/>}
+        </div>
+    </div>);
+}
+
+function SeasonsList({user, media, episodes}: {user: iUser, media: iLibraryMedia, episodes: iViewedEpisode[]}) {
     const t = useTranslations("profile.library");
     const tSerie = useTranslations("serie");
 
@@ -26,13 +46,13 @@ export default function LibraryEpisodes({media, episodes}: {media: iLibraryMedia
                 <span className="text-xs sm:text-sm text-gray">{tSerie("episodesCount", {count: seasonEpisodes.length})}</span>
             </div>
             <ul>
-                {seasonEpisodes.map((episode) => <li key={episode.id}><EpisodeRow media={media} episode={episode}/></li>)}
+                {seasonEpisodes.map((episode) => <li key={episode.id}><EpisodeRow user={user} media={media} episode={episode}/></li>)}
             </ul>
         </section>)}
     </div>);
 }
 
-function EpisodeRow({media, episode}: {media: iLibraryMedia, episode: iViewedEpisode}) {
+function EpisodeRow({user, media, episode}: {user: iUser, media: iLibraryMedia, episode: iViewedEpisode}) {
     const tSerie = useTranslations("serie");
 
     return (<Link href={formatURL(media, episode)} className="group flex items-center gap-3 sm:gap-4 py-2">
@@ -40,6 +60,8 @@ function EpisodeRow({media, episode}: {media: iLibraryMedia, episode: iViewedEpi
             <LoadingImage className="size-full object-cover" width={320} height={214} src={episode.poster_url || media.backdrop_url}
                           alt={tSerie("altEpisode", {episode: episode.episode_number, season: episode.season_number, title: media.title})}/>
             <div className="custom-noise opacity-30"/>
+            <WatchedOverlay complete={episode.pourcent >= 100}/>
+            <MediaWatchProgress user={user} media={episode}/>
         </HoverEffect>
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 flex-1 min-w-0">
             <p className="flex items-baseline gap-2 flex-1 min-w-0 max-w-full">
@@ -52,12 +74,11 @@ function EpisodeRow({media, episode}: {media: iLibraryMedia, episode: iViewedEpi
 }
 
 function EpisodeViews({episode}: {episode: iViewedEpisode}) {
-    const t = useTranslations("profile.library");
     const locale = useLocale();
     const dates = episode.views.filter((date) => date !== null);
 
     if (episode.views.length === 0)
-        return (<p className="shrink-0 text-xs sm:text-sm text-gray">{t("inProgress")} · {episode.pourcent} %</p>);
+        return null;
     return (<div className="flex items-center gap-3 shrink-0 text-xs sm:text-sm">
         <ViewsCount count={episode.views.length}/>
         <div className="sm:text-right empty:hidden">

@@ -15,8 +15,9 @@ from config.errors import CANNOT_BLOCK_YOURSELF, CANNOT_FOLLOW_BLOCKED, CANNOT_F
 from medias.context import LangHistoryContext
 from medias.models import Media
 from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaContinueWatchingSerializer, MediaHistorySerializer, \
-    MediaLibraryEpisodesSerializer, MediaLibrarySerializer, SmallMediaSerializer
-from users.library import filter_library, get_library, get_options
+    MediaLibrarySerializer, SmallMediaSerializer
+from series.serializers import ViewedEpisodeSerializer
+from users.library import filter_library, get_library, get_options, get_viewed_episodes
 from users.models import LETTERBOXD_OPINIONS, LetterboxdAccount, User, UserBlock, UserFollow, UserHistory, UserLike, UserRating
 from users.permissions import IsUserOwner
 from users.visibility import blocked_viewer, can_see_history, history_visible
@@ -215,11 +216,6 @@ class UserWatchlistApiView(LangHistoryContext, generics.ListAPIView):
 class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
     serializer_class = MediaLibrarySerializer
 
-    def get_serializer_class(self):
-        if self.kwargs['list'] == 'history' and self.request.query_params.get('episodes') == '1':
-            return MediaLibraryEpisodesSerializer
-        return super().get_serializer_class()
-
     def get_queryset(self):
         library = get_library(self.kwargs['user_id'], self.kwargs['list'])
         return library if can_see_history(self.request.user, self.kwargs['user_id']) else library.none()
@@ -234,6 +230,16 @@ class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
         response.data.update(get_options(self.get_queryset(), request.query_params, request.user, user_id))
         response.data['has_letterboxd'] = can_see_history(request.user, user_id) and LetterboxdAccount.objects.filter(user=user_id).exists()
         return response
+
+
+class UserViewedEpisodesApiView(LangHistoryContext):
+    serializer_class = ViewedEpisodeSerializer
+
+    def get(self, request, user_id, media_id):
+        if not can_see_history(request.user, user_id):
+            return Response([])
+        serie = generics.get_object_or_404(Media, type='series', tmdb_id=media_id)
+        return Response(self.get_serializer(get_viewed_episodes(serie, user_id), many=True).data)
 
 
 class UserFollowingActivityApiView(LangHistoryContext, generics.ListAPIView):

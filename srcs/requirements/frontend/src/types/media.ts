@@ -1,6 +1,6 @@
 import {tListResponse} from "@/types/api";
 import {tMedia} from "@/types/utils";
-import {iSmallEpisode, iViewedEpisode} from "@/types/serie";
+import {iSmallEpisode} from "@/types/serie";
 import {iUser} from "@/types/user";
 
 export interface iMedia {
@@ -42,7 +42,6 @@ export interface iLibraryMedia extends iMedia {
     watched_episodes: number | null
     number_of_episodes: number | null
     listed_at: string
-    episodes?: iViewedEpisode[]
     viewer_watched: boolean
     user_rating: number | null
     owner_rating: number | null

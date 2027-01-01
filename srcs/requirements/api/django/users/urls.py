@@ -2,7 +2,7 @@ from django.urls import path, include, re_path
 from rest_framework.routers import DefaultRouter
 
 from users.views import UserViewSet, UserHistoryApiView, UserFollowingActivityApiView, UserWatchlistApiView, \
-    UserContinueWatchingApiView, UserComingSoonApiView, UserLibraryApiView
+    UserContinueWatchingApiView, UserComingSoonApiView, UserLibraryApiView, UserViewedEpisodesApiView
 
 from users.letterboxd_api import LetterboxdApiView, LetterboxdDifferencesApiView, LetterboxdImportApiView, LetterboxdNotFoundApiView, \
     LetterboxdSuggestionsApiView
@@ -40,6 +40,7 @@ urlpatterns = [
     path('users/<int:user_id>/coming-soon/', UserComingSoonApiView.as_view(), name='user-coming-soon'),
     path('users/<int:user_id>/watchlist/', UserWatchlistApiView.as_view(), name='user-watchlist'),
     re_path(r'^users/(?P<user_id>\d+)/library/(?P<list>history|watchlist)/$', UserLibraryApiView.as_view(), name='user-library'),
+    path('users/<int:user_id>/series/<int:media_id>/episodes/', UserViewedEpisodesApiView.as_view(), name='user-viewed-episodes'),
     get_media_path(UserContinueWatchingApiView, 'continue-watching', name='medias-continue-watching'),
     get_media_path(UserComingSoonApiView, 'upcoming', name='medias-upcoming'),
     get_media_path(UserFollowingActivityApiView, 'friends-activity', name='medias-friends-activity'),

@@ -4,6 +4,7 @@ import {tListResponse} from "@/types/api";
 import apiClient, {ApiError} from "@/services/apiClient";
 import {saveTokens} from "@/services/auth.service";
 import {iLibraryMedia, iMedia, iMediaActivity} from "@/types/media";
+import {iViewedEpisode} from "@/types/serie";
 import {useDebounce} from "use-debounce";
 import {iSort, tMedia} from "@/types/utils";
 
@@ -102,10 +103,10 @@ export interface iLibraryFilters {
     user_rating: string
 }
 
-type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort, episodes?: boolean};
+type tLibraryParams = iLibraryFilters & {search: string, type?: tMedia, genres: number[], sort: iSort};
 type tLibraryResponse = tListResponse<iLibraryMedia> & {years: string[], languages: string[], viewed_years: number[], has_letterboxd: boolean, has_user_ratings: boolean, has_owner_ratings: boolean};
 
-export function useUserLibrary(userId: number, list: tLibrary, {search, type, genres, sort, episodes, ...filters}: tLibraryParams) {
+export function useUserLibrary(userId: number, list: tLibrary, {search, type, genres, sort, ...filters}: tLibraryParams) {
     const [debouncedSearch] = useDebounce(search.trim(), 200);
     const params = new URLSearchParams();
     if (debouncedSearch)
@@ -114,8 +115,6 @@ export function useUserLibrary(userId: number, list: tLibrary, {search, type, ge
         params.set("type", type);
     if (genres.length > 0)
         params.set("genres", genres.join(","));
-    if (episodes)
-        params.set("episodes", "1");
     Object.entries(filters).forEach(([name, value]) => value && params.set(name, value));
     if (!sort.type && !sort.side)
         params.set("order", "asc");
@@ -130,6 +129,14 @@ export function useUserLibrary(userId: number, list: tLibrary, {search, type, ge
         (locale, page, signal) => apiClient(`users/${userId}/library/${list}/?${query}&page=${page}`, locale, {signal}),
         true,
         true
+    );
+}
+
+export function useViewedEpisodes(userId: number, serieId: string, enabled: boolean) {
+    return useApiQuery(
+        ["user-library", userId, "episodes", serieId],
+        (locale, signal) => apiClient<iViewedEpisode[]>(`users/${userId}/series/${serieId}/episodes/`, locale, {signal}),
+        enabled
     );
 }
 

@@ -11,7 +11,7 @@ import LibraryEpisodes from "@/app/users/[id]/LibraryEpisodes";
 import LibraryDate from "@/app/users/[id]/LibraryDate";
 import Rating from "@/components/Rating";
 import MediasList from "@/app/search/MediasList";
-import {FilterIcon, HeartIcon} from "@/components/Icons";
+import {FilterIcon, HeartIcon, RightIcon} from "@/components/Icons";
 import Stars, {getStarsText} from "@/components/Stars";
 import LoadingText from "@/components/LoadingText";
 import CloseButton from "@/components/ui/Button/CloseButton";
@@ -54,11 +54,11 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     const {year} = filters;
     const setFilter = (name: keyof iLibraryFilters, value: string) => setFilters((prev) => ({...prev, [name]: value}));
     const [fadeWatched, setFadeWatched] = useState(() => typeof window !== "undefined" && localStorage.getItem("fadeWatched") === "true");
-    const [showEpisodes, setShowEpisodes] = useState(false);
+    const [openedSeries, setOpenedSeries] = useState<string[]>([]);
     const hasEpisodes = type === "series" && list === "history";
     const [sort, setSort] = useState<iSort>(DEFAULT_SORT);
     const [chosenSources, setChosenSources] = useState<tRatingSource[]>();
-    const {data, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage} = useUserLibrary(user.id, list, {search, type: type ?? filterType, genres: genres.map((genre) => genre.id), sort, episodes: hasEpisodes && showEpisodes, ...filters});
+    const {data, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage} = useUserLibrary(user.id, list, {search, type: type ?? filterType, genres: genres.map((genre) => genre.id), sort, ...filters});
     const medias = useMemo(() => {
         const byId = new Map(data?.pages.flatMap((page) => page.results).map((media) => [`${media.type}-${media.id}`, media]));
         return data && [...byId.values()];
@@ -90,6 +90,8 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     };
 
     const getEpisodes = (media: iLibraryMedia) => `${media.watched_episodes ?? 0}/${media.number_of_episodes ?? "?"}`;
+    const toggleEpisodes = (id: string) => setOpenedSeries((opened) => opened.includes(id) ? opened.filter((other) => other !== id) : [...opened, id]);
+    const renderEpisodesButton = (media: iLibraryMedia, text: string) => <EpisodesButton opened={openedSeries.includes(media.id)} onClick={() => toggleEpisodes(media.id)}>{text}</EpisodesButton>;
     const hasLetterboxd = !!data?.pages[0].has_letterboxd;
     const canFilterByRating = isSelf && list === "history" && hasLetterboxd;
 
@@ -155,7 +157,6 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                 {viewedYears.map((value) => <option key={value} value={value}>{tLibrary("viewedIn", {year: value})}</option>)}
             </FilterSelect>}
             {hasLetterboxd && <RadioButton selected={!!filters.liked} onClick={() => setFilter("liked", filters.liked ? "" : "1")}>{tLibrary("likedOnly")}</RadioButton>}
-            {hasEpisodes && <RadioButton selected={showEpisodes} onClick={() => setShowEpisodes(!showEpisodes)}>{tLibrary("showEpisodes")}</RadioButton>}
             {canFade && <RadioButton selected={fadeWatched} onClick={toggleFade}>{tLibrary("fadeWatched")}</RadioButton>}
             {data && <span aria-live="polite" className="ml-auto text-xs sm:text-sm text-gray">{tLibrary("count", {count: data.pages[0].count})}</span>}
         </div>
@@ -167,15 +168,24 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                         isFaded={(media) => canFade && fadeWatched && media.viewer_watched}
                         dateColumn={{label: tLibrary(`dateColumn.${list}`), onSort: (side) => setSort({side}), getDate: (media) => <LibraryDate media={media} list={list}/>}}
                         ratingColumn={{label: severalRatings ? tLibrary("rating") : ratingLabels[displayedSources[0]], sort: RATING_SORTS[sortedSource], getContent: getRating}}
-                        extraColumns={hasEpisodes ? [{label: tLibrary("episodes"), from: "md", getContent: (media) => <span className="font-medium">{getEpisodes(media)}</span>}] : []}
-                        getExpanded={(media) => showEpisodes && !!media.episodes?.length && <LibraryEpisodes media={media} episodes={media.episodes}/>}
+                        extraColumns={hasEpisodes ? [{label: tLibrary("episodes"), from: "md", getContent: (media) => <div className="font-medium">{renderEpisodesButton(media, getEpisodes(media))}</div>}] : []}
+                        getExpanded={hasEpisodes ? (media) => <LibraryEpisodes user={user} media={media} opened={openedSeries.includes(media.id)}/> : undefined}
                         getDetails={(media) => <>
-                            {hasEpisodes && <p className="md:hidden mt-1 text-xs sm:text-sm text-gray">{tLibrary("watchedEpisodes", {episodes: getEpisodes(media)})}</p>}
+                            {hasEpisodes && <div className="md:hidden mt-1 text-xs sm:text-sm text-gray">{renderEpisodesButton(media, tLibrary("watchedEpisodes", {episodes: getEpisodes(media)}))}</div>}
                             <div className="sm:hidden mt-1 text-xs">{getRating(media)}</div>
                             <div className="sm:hidden mt-1"><LibraryDate media={media} list={list}/></div>
                         </>}/>
         </InfiniteScroll></div>
     </div>);
+}
+
+function EpisodesButton({children, opened, onClick}: {children: string, opened: boolean, onClick: () => void}) {
+    const t = useTranslations("profile.library");
+
+    return (<button type="button" title={t("showEpisodes")} aria-expanded={opened} onClick={onClick} className="flex items-center gap-2 py-1 transition-colors hover:text-accent">
+        {children}
+        <span className={`transition-transform duration-300 motion-reduce:transition-none ${opened ? "-rotate-90" : "rotate-90"}`}><RightIcon color="current" size={10}/></span>
+    </button>);
 }
 
 function GivenRating({rating, liked=false, withNumber=false}: {rating: number | null, liked?: boolean, withNumber?: boolean}) {

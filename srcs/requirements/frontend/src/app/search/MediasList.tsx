@@ -139,14 +139,11 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
             </thead>
             <tbody className="divide-gray divide-y [&>tr:has(+tr[data-expanded])]:border-b-0">
             {sortedMedias ?
-                sortedMedias.map((media) => {
-                    const expanded = getExpanded?.(media);
-                    return (<Fragment key={`${media.type}-${media.id}`}>
-                        <MediaCardList media={media} setFilterGenre={setFilterGenre} user={user} details={getDetails?.(media)}
-                            date={dateColumn?.getDate(media)} rating={ratingColumn?.getContent(media)} extras={extraColumns.map(({from, getContent}) => ({from, content: getContent(media)}))} faded={isFaded?.(media)}/>
-                        {expanded && <tr data-expanded><td colSpan={6 + extraColumns.length}>{expanded}</td></tr>}
-                    </Fragment>);
-                }) :
+                sortedMedias.map((media) => (<Fragment key={`${media.type}-${media.id}`}>
+                    <MediaCardList media={media} setFilterGenre={setFilterGenre} user={user} details={getDetails?.(media)}
+                        date={dateColumn?.getDate(media)} rating={ratingColumn?.getContent(media)} extras={extraColumns.map(({from, getContent}) => ({from, content: getContent(media)}))} faded={isFaded?.(media)}/>
+                    {getExpanded && <tr data-expanded><td colSpan={6 + extraColumns.length}>{getExpanded(media)}</td></tr>}
+                </Fragment>)) :
                 [...Array(6)].map((_, i) => (<MediaCardList key={i} setFilterGenre={setFilterGenre} date={dateColumn && null} extras={extraColumns.map(({from}) => ({from, content: null}))}/>))
             }
             </tbody>
