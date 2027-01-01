@@ -1,15 +1,16 @@
 "use client";
 
 import {iGenre} from "@/types/genre";
-import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import ViewTypeButtons from "@/components/ViewTypeButtons";
 import startViewTransition from "@/utils/viewTransition";
 import {useLocale, useTranslations} from "next-intl";
 import {useDebounce} from "use-debounce";
 import useGenres from "@/hooks/useGenres";
+import useSearchMedias from "@/hooks/useSearchMedias";
 import {tLocale} from "@/i18n/routing";
-import {SEARCH_CONTINUE, SEARCH_DIRECTSTREAM, SEARCH_FRIENDS, SEARCH_UPCOMING, useInfiniteItems} from "@/services/medias.service";
-import {FriendsActivityList, getViewKey} from "@/components/FriendsActivity";
+import {SEARCH_CONTINUE, SEARCH_DIRECTSTREAM, SEARCH_FRIENDS, SEARCH_UPCOMING} from "@/services/medias.service";
+import {FriendsActivityList} from "@/components/FriendsActivity";
 import formatReleaseDate from "@/utils/formatReleaseDate";
 import CloseButton from "@/components/ui/Button/CloseButton";
 import MediasGrid from "@/components/MediasGrid";
@@ -42,6 +43,13 @@ const NO_PARAMS = new URLSearchParams();
 
 const TYPE_SHORTCUTS: Record<string, tSearch> = {"!": "movies", "@": "series", "#": "people", "$": "users"};
 
+function setTypeParam(params: URLSearchParams, type: tSearch) {
+    if (type === "all")
+        params.delete("type");
+    else
+        params.set("type", type);
+}
+
 export default function Search({modal = false}: {modal?: boolean}) {
     const urlParams = useSearchParams();
     const searchParams = modal ? NO_PARAMS : urlParams;
@@ -59,27 +67,19 @@ export default function Search({modal = false}: {modal?: boolean}) {
     const [searchValue, setSearchValue] = useState(query ?? "");
     const [viewType, setViewType] = useState<tViewType>("grid");
     const [sort, setSort] = useState<iSort>({type: mostRated ? "grade" : undefined, side: true});
-    const [typeSearch, setTypeSearch] = useState<tSearch>(type as tSearch ?? "movies");
+    const [typeSearch, setTypeSearch] = useState<tSearch>(type as tSearch ?? "all");
     const {user: authUser} = useAuth();
     const {closeSearch, activeModal} = useModal();
     const hasModal = activeModal.type !== null;
     const isUsersSearch = typeSearch === "users";
     const isPeopleSearch = typeSearch === "people";
+    const isMediaPage = !modal && (typeSearch === "movies" || typeSearch === "series");
+    const searchTypes = SEARCH_TYPES.filter((name) => name !== "all" || !isMediaPage);
     const [page, setPage] = useState(1);
     const hasResults = !modal || searchValue.trim().length > 0;
-    const {data: mediasPages, error: mediasError, isError, isFetchNextPageError, refetch: refetchMedias, hasNextPage, isFetchingNextPage, fetchNextPage} = useInfiniteItems(typeSearch, searchValue.trim(), hasResults && !isUsersSearch && !isPeopleSearch);
-    const medias = useMemo(() => {
-        if (!mediasPages)
-            return undefined;
-        const ids = new Set<string>();
-        return mediasPages.pages.flatMap((p) => p.results).filter((m) => {
-            const id = "user" in m ? getViewKey(m as iMediaActivity) : `${m.type}-${m.id}`;
-            return !ids.has(id) && !!ids.add(id);
-        });
-    }, [mediasPages]);
-    const loadMore = useCallback(() => void fetchNextPage({cancelRefetch: false}), [fetchNextPage]);
+    const {medias, firstPage, error: mediasError, hasMore, isLoadingMore, loadMore, retry: retryMedias} = useSearchMedias(typeSearch, searchValue.trim(), hasResults && !isUsersSearch && !isPeopleSearch);
     const [filterEmpty, setFilterEmpty] = useState(false);
-    const hasMoreMedias = !isError && !!hasNextPage && !filterEmpty;
+    const hasMoreMedias = hasMore && !filterEmpty;
     const {data: people, error: peopleError, refetch: refetchPeople} = usePeopleSearch(searchValue.trim(), hasResults && isPeopleSearch, page);
     const {data: users, error: usersError, refetch: refetchUsers} = useUsersSearch(searchValue.trim(), hasResults && isUsersSearch, authUser?.id, page);
     const found = isUsersSearch ? users : people;
@@ -98,7 +98,6 @@ export default function Search({modal = false}: {modal?: boolean}) {
             const shortcut = TYPE_SHORTCUTS[e.key];
             if (shortcut && !e.isComposing && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault();
-                localStorage.setItem("searchType", shortcut);
                 setTypeSearch(shortcut);
                 setPage(1);
                 return;
@@ -137,10 +136,9 @@ export default function Search({modal = false}: {modal?: boolean}) {
     useEffect(() => {
         chosenType.current = null;
         const savedViewType = localStorage.getItem("searchViewType") as tViewType;
-        const savedSearchType = localStorage.getItem("searchType") as tSearch;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setViewType((genre === undefined && mostRated === null ? (savedViewType ?? "grid") : "list"));
-        setTypeSearch(type as tSearch ?? savedSearchType ?? "movies");
+        setTypeSearch(type as tSearch ?? "all");
     }, [genre, mostRated, type]);
 
     useEffect(() => {
@@ -152,14 +150,11 @@ export default function Search({modal = false}: {modal?: boolean}) {
             params.set("q", q);
         else
             params.delete("q");
-        const savedType = localStorage.getItem("searchType");
         if (chosenType.current)
-            params.set("type", chosenType.current);
-        else if (!params.has("type") && savedType && savedType !== "movies")
-            params.set("type", savedType);
+            setTypeParam(params, chosenType.current);
         router.push(`${pathname}?${params.toString()}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mediasPages?.pages[0], users, people]);
+    }, [firstPage, users, people]);
 
     const handleSearchChange = (e?: React.ChangeEvent<HTMLInputElement>) => {
         const newValue = e?.target.value.toLowerCase() ?? "";
@@ -167,13 +162,12 @@ export default function Search({modal = false}: {modal?: boolean}) {
         setPage(1);
     }
     const handleChangeSearchType = (value: tSearch) => {
-        localStorage.setItem("searchType", value);
         setTypeSearch(value);
         setPage(1);
         if (!modal) {
             chosenType.current = value;
             const params = new URLSearchParams(searchParams.toString());
-            params.set("type", value);
+            setTypeParam(params, value);
             router.replace(`${pathname}?${params.toString()}`);
         }
     };
@@ -200,11 +194,11 @@ export default function Search({modal = false}: {modal?: boolean}) {
         <div className="flex justify-between gap-4">
             <div className="min-w-0">
                 <HorizontalScroll className="gap-2 sm:gap-4">
-                    {SEARCH_TYPES.map((type) => <RadioButton key={type} selected={typeSearch === type} onClick={() => handleChangeSearchType(type)}>{t(type)}</RadioButton>)}
+                    {searchTypes.map((type) => <RadioButton key={type} selected={typeSearch === type} onClick={() => handleChangeSearchType(type)}>{t(type)}</RadioButton>)}
                 </HorizontalScroll>
             </div>
             {
-                showResults && (typeSearch === "movies" || typeSearch === "series") && debouncedSearch !== SEARCH_UPCOMING && debouncedSearch !== SEARCH_FRIENDS &&
+                showResults && !isUsersSearch && !isPeopleSearch && debouncedSearch !== SEARCH_UPCOMING && debouncedSearch !== SEARCH_FRIENDS &&
                 <ViewTypeButtons viewType={viewType} onChange={handleSetViewType}/>
             }
         </div>
@@ -218,11 +212,11 @@ export default function Search({modal = false}: {modal?: boolean}) {
             }
             </div>
         </Pagination>}
-        {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={hasMoreMedias} loading={isFetchingNextPage && !filterEmpty} onLoadMore={loadMore}
+        {showResults && !isUsersSearch && !isPeopleSearch && <InfiniteScroll hasMore={hasMoreMedias} loading={isLoadingMore && !filterEmpty} onLoadMore={loadMore}
                 loader={viewType === "grid" && debouncedSearch !== SEARCH_FRIENDS ? <MediasGrid className="mt-4 xl:mt-6"/> : <LoadingText/>}>
             <div ref={resultsRef} data-search-results>
                 {(medias || !mediasError) && <div key={viewType} data-view={viewName}><Results t={t} medias={medias} search={debouncedSearch} viewType={viewType} sort={sort} changeSort={changeSort} genre={genre} hasMore={hasMoreMedias} onFilterEmptyChange={setFilterEmpty}/></div>}
-                {mediasError && !isFetchingNextPage && <RetryError error={mediasError} retryAction={() => isFetchNextPageError ? loadMore() : void refetchMedias()}/>}
+                {mediasError && !isLoadingMore && <RetryError error={mediasError} retryAction={retryMedias}/>}
             </div>
         </InfiniteScroll>}
     </>);

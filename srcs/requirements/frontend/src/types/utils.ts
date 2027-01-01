@@ -23,7 +23,7 @@ export type fieldType = "login" | "username" | "password" | "current-password" |
 
 export const MEDIA_TYPES = ["movies", "series"] as const;
 export type tMedia = (typeof MEDIA_TYPES)[number];
-export const SEARCH_TYPES = [...MEDIA_TYPES, "people", "users"] as const;
+export const SEARCH_TYPES = ["all", ...MEDIA_TYPES, "people", "users"] as const;
 export type tSearch = (typeof SEARCH_TYPES)[number];
 
 export type tT = (key: string, values?: Record<string, string | number>) => string;

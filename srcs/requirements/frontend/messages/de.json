@@ -24,6 +24,8 @@
     "friendsActivity": "Aktivität deiner Freunde"
   },
   "search": {
+    "allSearchPlaceholder": "Nach einem Film, einer Serie suchen...",
+    "all": "Filme und Serien",
     "moviesSearchPlaceholder": "Nach einem Film suchen...",
     "movies": "Filme",
     "seriesSearchPlaceholder": "Nach einer Serie suchen...",
