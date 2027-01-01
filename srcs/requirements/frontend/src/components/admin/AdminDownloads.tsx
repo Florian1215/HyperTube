@@ -144,7 +144,7 @@ function ViewMenu({position, setPosition, onWatched, onClear}: {position: iAxe, 
     </div>);
 }
 
-function StartedViewButton({view}: {view: iAdminView}) {
+function StartedViewButton({view}: {view: Pick<iAdminView, "id" | "watched_pourcent">}) {
     const t = useTranslations("adminPanel");
     const locale = useLocale();
     const {execute} = useApiMutation();
@@ -221,6 +221,7 @@ function DownloadRow({download, disabled}: {download: iAdminViewedDownload, disa
     const showPlayback = download.launch === "launched" && download.watched_pourcent === 0 && download.played_seconds !== 0 && !download.is_watching;
     const seenAt = download.seen_at ?? (neverLaunched ? null : download.last_watched_at);
     const requesterListed = download.views.some(({user}) => user.id === download.requested_by?.id);
+    const showPourcent = !requesterListed && download.watched_pourcent > 0 && download.watched_pourcent < 100;
     const watchedByUnlisted = download.is_watching && !download.views.some(({is_watching}) => is_watching);
     const episode = episodeCode(download.season_number, download.episode_number);
     const href = getMediaHref(media, download.season_number, download.episode_number);
@@ -254,7 +255,9 @@ function DownloadRow({download, disabled}: {download: iAdminViewedDownload, disa
             {showPlayback && <p className="text-xs mt-1 whitespace-normal text-gray">
                 {download.played_seconds ? t("launch.played", {duration: formatDuration(download.played_seconds)}) : t("launch.unconfirmed")}
             </p>}
-            {!requesterListed && download.watched_pourcent > 0 && download.watched_pourcent < 100 && <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>}
+            {showPourcent && (download.started_view !== null && !download.is_watching ?
+                <div className="mt-1"><StartedViewButton view={{id: download.started_view, watched_pourcent: download.watched_pourcent}}/></div> :
+                <p className="text-xs mt-1 text-gray">{t("watchedPourcent", {pourcent: download.watched_pourcent})}</p>)}
         </AdminCell>
         <AdminCell className="w-0 text-right pr-6">
             <IconButton onClick={handleDelete} disabled={deleting || disabled} hoverColor="red" className="disabled:opacity-50" title={t("deleteDownload")}>

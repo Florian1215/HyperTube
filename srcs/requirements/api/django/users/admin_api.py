@@ -59,17 +59,17 @@ def get_requester_views(downloads):
     for view in UserHistory.objects.filter(user__in={d.requested_by_id for d in downloads if d.requested_by_id},
                                            media__in={d.torrent.media_id for d in downloads}) \
             .order_by('updated_at').values_list('user_id', 'media_id', 'episode__season__season_number', 'episode__episode_number',
-                                                'complete', 'pourcent', Coalesce('watched_at', 'updated_at')):
+                                                'complete', 'pourcent', Coalesce('watched_at', 'updated_at'), 'id'):
         views.setdefault(view[:4], []).append(view[4:])
     requester_views = {}
     for download in downloads:
         if download.requested_by_id is None:
-            requester_views[download.id] = download.visitor_pourcent, None
+            requester_views[download.id] = download.visitor_pourcent, None, None
             continue
         since = download.created_at - timedelta(days=1)
-        watched = [(100 if complete else pourcent, seen_at if seen_at >= download.created_at else None)
-                   for complete, pourcent, seen_at in views.get((download.requested_by_id, *get_video(download)), []) if not complete or seen_at >= since]
-        requester_views[download.id] = watched[-1] if watched else (0, None)
+        watched = [(100 if complete else pourcent, seen_at if seen_at >= download.created_at else None, None if complete else view_id)
+                   for complete, pourcent, seen_at, view_id in views.get((download.requested_by_id, *get_video(download)), []) if not complete or seen_at >= since]
+        requester_views[download.id] = watched[-1] if watched else (0, None, None)
     return requester_views
 
 
@@ -101,6 +101,7 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     is_imported = serializers.BooleanField()
     watched_pourcent = serializers.SerializerMethodField()
     seen_at = serializers.SerializerMethodField()
+    started_view = serializers.SerializerMethodField()
     left_after = serializers.IntegerField()
     is_watching = serializers.SerializerMethodField()
 
@@ -108,7 +109,7 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
         model = DownloadMedia
         fields = ['kind', 'id', 'media', 'torrent_title', 'quality', 'season_number', 'episode_number', 'requested_by', 'language',
                   'status', 'progress', 'error', 'size', 'created_at', 'last_watched_at', 'is_imported', 'watched_pourcent', 'seen_at',
-                  'launch', 'left_after', 'played_seconds', 'is_watching', 'is_preview']
+                  'started_view', 'launch', 'left_after', 'played_seconds', 'is_watching', 'is_preview']
 
     def get_is_watching(self, obj):
         return obj.id in self.context['watching']
@@ -119,6 +120,9 @@ class AdminDownloadSerializer(serializers.ModelSerializer):
     def get_seen_at(self, obj):
         seen_at = self.context['watched'][obj.id][1]
         return seen_at and serializers.DateTimeField().to_representation(seen_at)
+
+    def get_started_view(self, obj):
+        return self.context['watched'][obj.id][2]
 
     @staticmethod
     def get_episode_match(obj):

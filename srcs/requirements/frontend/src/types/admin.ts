@@ -38,6 +38,7 @@ export interface iAdminDownload {
     is_imported: boolean
     watched_pourcent: number
     seen_at: string | null
+    started_view: number | null
     launch: "launched" | "waiting" | "left" | null
     left_after: number | null
     played_seconds: number | null

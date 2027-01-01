@@ -252,6 +252,23 @@ class ViewsInDownloadsTests(TestCase):
         row = self.get()['results'][0]['views'][0]
         self.assertEqual((row['id'], row['watched_pourcent'], row['is_watching']), (view_id, 100, False))
 
+    def test_mark_a_view_older_than_its_download(self):
+        def get_row():
+            row = self.get()['results'][0]
+            return row['watched_pourcent'], row['started_view'], row['views']
+
+        self.download(0, 10)
+        self.watch(self.other, 50, pourcent=30, complete=False)
+        self.assertEqual(get_row(), (0, None, []))
+        view_id = self.watch(self.user, 50, pourcent=56, complete=False)
+        self.assertEqual(get_row(), (56, view_id, []))
+        self.assertEqual(self.mark_as_watched(view_id), 204)
+        self.assertEqual(get_row(), (0, None, []))
+        view = UserHistory.objects.get(id=view_id)
+        self.assertEqual((view.complete, view.watched_at), (True, self.now - timedelta(hours=50)))
+        DownloadMedia.objects.update(requested_by=None, visitor_pourcent=42)
+        self.assertEqual(get_row(), (42, None, []))
+
     def test_mark_a_second_view_as_watched(self):
         self.watch(self.other, 20)
         view_id = self.watch(self.other, 2, pourcent=79, complete=False)
