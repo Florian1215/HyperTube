@@ -11,7 +11,7 @@ export default function LibraryDate({media, list}: {media: iLibraryMedia, list: 
     const watched = media.views.length > 0;
     const onlyEpisodes = watched && media.type === "series" && !media.complete;
     const views = watched && !onlyEpisodes && <div className={`grid grid-cols-[auto_auto] items-center w-fit sm:ml-auto text-center sm:text-right ${list === "watchlist" ? "" : "sm:text-dblack"}`}>
-        <Views count={media.views.length}/>
+        <ViewsCount count={media.views.length}/>
         {dates[0] && <p className={`pl-2 ${list === "watchlist" ? "text-[0.6875rem] sm:text-xs" : "text-sm sm:text-base"}`}>{dates[0]}</p>}
         {dates.slice(1).map((date, i) => <p key={i} className="col-start-2 pl-2 text-[0.6875rem] sm:text-xs text-gray">{date}</p>)}
     </div>;
@@ -29,7 +29,7 @@ export default function LibraryDate({media, list}: {media: iLibraryMedia, list: 
     </div>);
 }
 
-function Views({count}: {count: number}) {
+export function ViewsCount({count}: {count: number}) {
     const t = useTranslations("profile.library");
     const label = t("viewedTimes", {count});
 

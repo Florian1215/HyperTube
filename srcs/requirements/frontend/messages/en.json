@@ -287,6 +287,8 @@
       "lastEpisode": "Last episode",
       "episodes": "Episodes",
       "watchedEpisodes": "{episodes} episodes watched",
+      "showEpisodes": "Show the episodes",
+      "specials": "Specials",
       "resetFilters": "Reset the filters",
       "rating": "Rating",
       "displayedRating": "Displayed rating",

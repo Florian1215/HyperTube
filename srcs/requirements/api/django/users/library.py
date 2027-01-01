@@ -41,6 +41,20 @@ def rated_by(user_id):
     return Subquery(UserRating.objects.filter(user=user_id, media=OuterRef('pk'), **LETTERBOXD_OPINIONS).values('half_stars'), output_field=IntegerField())
 
 
+def get_viewed_episodes(media, user):
+    history = UserHistory.objects.filter(Q(complete=True) | Q(pourcent__gt=0), user=user, media=media, episode__isnull=False)
+    views = {}
+    for view in history.select_related('episode__season').prefetch_related('episode__languages').order_by('-id'):
+        views.setdefault(view.episode_id, []).append(view)
+    episodes = []
+    for episode_views in views.values():
+        episode = episode_views[0].episode
+        episode.viewed = [view.watched_at for view in episode_views if view.complete]
+        episode.pourcent = 100 if episode.viewed else episode_views[0].pourcent
+        episodes.append(episode)
+    return sorted(episodes, key=lambda episode: (episode.season.season_number == 0, episode.season.season_number, episode.episode_number))
+
+
 def filter_type(queryset, params):
     if params.get('type') in ('movies', 'series'):
         return queryset.filter(type=params['type'])

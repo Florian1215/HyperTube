@@ -15,7 +15,7 @@ from config.errors import CANNOT_BLOCK_YOURSELF, CANNOT_FOLLOW_BLOCKED, CANNOT_F
 from medias.context import LangHistoryContext
 from medias.models import Media
 from medias.serializers import MediaActivitySerializer, MediaComingSoonSerializer, MediaContinueWatchingSerializer, MediaHistorySerializer, \
-    MediaLibrarySerializer, SmallMediaSerializer
+    MediaLibraryEpisodesSerializer, MediaLibrarySerializer, SmallMediaSerializer
 from users.library import filter_library, get_library, get_options
 from users.models import LETTERBOXD_OPINIONS, LetterboxdAccount, User, UserBlock, UserFollow, UserHistory, UserLike, UserRating
 from users.permissions import IsUserOwner
@@ -214,6 +214,11 @@ class UserWatchlistApiView(LangHistoryContext, generics.ListAPIView):
 
 class UserLibraryApiView(LangHistoryContext, generics.ListAPIView):
     serializer_class = MediaLibrarySerializer
+
+    def get_serializer_class(self):
+        if self.kwargs['list'] == 'history' and self.request.query_params.get('episodes') == '1':
+            return MediaLibraryEpisodesSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         library = get_library(self.kwargs['user_id'], self.kwargs['list'])

@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from config.tmdb_media import format_tmdb_image
-from series.serializers import SmallEpisodeSerializer
+from series.serializers import SmallEpisodeSerializer, ViewedEpisodeSerializer
 from torrents.models import DownloadMedia, Torrent
 from medias.fetch import get_or_fetch_media_lang
 from medias.models import Media, Cast, Crew
@@ -10,6 +10,7 @@ from medias.next_episode import get_next_episode
 from medias.progress import count_watched_serie_episodes, get_views, get_watched_by, MediaProgressMixin, MediaWatchlistMixin, \
     is_to_log_on_letterboxd, remove_watched_from_watchlist
 from medias.watched_minutes import is_entirely_watched
+from users.library import get_viewed_episodes
 from users.models import LETTERBOXD_OPINIONS, UserHistory, UserRating
 from users.serializers import UserSerializer
 
@@ -81,6 +82,18 @@ class MediaLibrarySerializer(SmallMediaSerializer):
     @staticmethod
     def get_genres(obj):
         return [g.genre_id for g in obj.genres.all()]
+
+
+class MediaLibraryEpisodesSerializer(MediaLibrarySerializer):
+    episodes = serializers.SerializerMethodField()
+
+    class Meta(MediaLibrarySerializer.Meta):
+        fields = MediaLibrarySerializer.Meta.fields + ['episodes']
+
+    def get_episodes(self, obj):
+        if obj.type != 'series':
+            return []
+        return ViewedEpisodeSerializer(get_viewed_episodes(obj, self.context['user_history']), many=True, context=self.context).data
 
 
 class MediaDirectStreamSerializer(SmallMediaSerializer):

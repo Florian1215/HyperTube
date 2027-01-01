@@ -1,4 +1,4 @@
-import React, {Dispatch, ReactNode, SetStateAction, useEffect, useState} from "react";
+import React, {Dispatch, Fragment, ReactNode, SetStateAction, useEffect, useState} from "react";
 import useModal from "@/contexts/ModalContext";
 import {iGenre} from "@/types/genre";
 import {useTranslations} from "next-intl";
@@ -39,7 +39,7 @@ export interface iExtraColumn<T> {
 export const EXTRA_CELL_CLASS = {md: "*:hidden md:*:block"};
 const EXTRA_WIDTH_CLASS = {md: "w-0 md:w-24"};
 
-export default function MediasList<T extends iMedia>({mediaSets, sort, changeSort, genre, onFilterEmptyChange, apiFilter, getDetails, dateColumn, extraColumns = [], ratingColumn, isFaded} : {extraColumns?: iExtraColumn<T>[], ratingColumn?: iRatingColumn<T>, dateColumn?: iDateColumn<T>, isFaded?: (media: T) => boolean, mediaSets?: T[], getDetails?: (media: T) => ReactNode, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre?: iGenre, onFilterEmptyChange?: (empty: boolean) => void, apiFilter?: iApiFilter}) {
+export default function MediasList<T extends iMedia>({mediaSets, sort, changeSort, genre, onFilterEmptyChange, apiFilter, getDetails, dateColumn, extraColumns = [], ratingColumn, isFaded, getExpanded} : {getExpanded?: (media: T) => ReactNode, extraColumns?: iExtraColumn<T>[], ratingColumn?: iRatingColumn<T>, dateColumn?: iDateColumn<T>, isFaded?: (media: T) => boolean, mediaSets?: T[], getDetails?: (media: T) => ReactNode, sort: iSort, changeSort: (type: tSort, side: boolean) => void, genre?: iGenre, onFilterEmptyChange?: (empty: boolean) => void, apiFilter?: iApiFilter}) {
     const {openModal} = useModal();
     const {user} = useAuth();
     const [localGenres, setLocalGenres] = useState<iGenre[]>(genre === undefined ? [] : [genre])
@@ -137,10 +137,16 @@ export default function MediasList<T extends iMedia>({mediaSets, sort, changeSor
                 <th className="*:hidden sm:*:flex sm:*:ml-auto">{dateHeader}</th>
             </tr>
             </thead>
-            <tbody className="divide-gray divide-y">
+            <tbody className="divide-gray divide-y [&>tr:has(+tr[data-expanded])]:border-b-0">
             {sortedMedias ?
-                sortedMedias.map((media) => (<MediaCardList key={`${media.type}-${media.id}`} media={media} setFilterGenre={setFilterGenre} user={user} details={getDetails?.(media)}
-                    date={dateColumn?.getDate(media)} rating={ratingColumn?.getContent(media)} extras={extraColumns.map(({from, getContent}) => ({from, content: getContent(media)}))} faded={isFaded?.(media)}/>)) :
+                sortedMedias.map((media) => {
+                    const expanded = getExpanded?.(media);
+                    return (<Fragment key={`${media.type}-${media.id}`}>
+                        <MediaCardList media={media} setFilterGenre={setFilterGenre} user={user} details={getDetails?.(media)}
+                            date={dateColumn?.getDate(media)} rating={ratingColumn?.getContent(media)} extras={extraColumns.map(({from, getContent}) => ({from, content: getContent(media)}))} faded={isFaded?.(media)}/>
+                        {expanded && <tr data-expanded><td colSpan={6 + extraColumns.length}>{expanded}</td></tr>}
+                    </Fragment>);
+                }) :
                 [...Array(6)].map((_, i) => (<MediaCardList key={i} setFilterGenre={setFilterGenre} date={dateColumn && null} extras={extraColumns.map(({from}) => ({from, content: null}))}/>))
             }
             </tbody>

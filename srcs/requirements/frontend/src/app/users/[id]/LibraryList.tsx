@@ -7,6 +7,7 @@ import {iLibraryMedia} from "@/types/media";
 import {iGenre} from "@/types/genre";
 import {iSort, MEDIA_TYPES, tMedia} from "@/types/utils";
 import {GAP} from "@/utils/spacing";
+import LibraryEpisodes from "@/app/users/[id]/LibraryEpisodes";
 import LibraryDate from "@/app/users/[id]/LibraryDate";
 import Rating from "@/components/Rating";
 import MediasList from "@/app/search/MediasList";
@@ -53,9 +54,11 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     const {year} = filters;
     const setFilter = (name: keyof iLibraryFilters, value: string) => setFilters((prev) => ({...prev, [name]: value}));
     const [fadeWatched, setFadeWatched] = useState(() => typeof window !== "undefined" && localStorage.getItem("fadeWatched") === "true");
+    const [showEpisodes, setShowEpisodes] = useState(false);
+    const hasEpisodes = type === "series" && list === "history";
     const [sort, setSort] = useState<iSort>(DEFAULT_SORT);
     const [chosenSources, setChosenSources] = useState<tRatingSource[]>();
-    const {data, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage} = useUserLibrary(user.id, list, {search, type: type ?? filterType, genres: genres.map((genre) => genre.id), sort, ...filters});
+    const {data, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage} = useUserLibrary(user.id, list, {search, type: type ?? filterType, genres: genres.map((genre) => genre.id), sort, episodes: hasEpisodes && showEpisodes, ...filters});
     const medias = useMemo(() => {
         const byId = new Map(data?.pages.flatMap((page) => page.results).map((media) => [`${media.type}-${media.id}`, media]));
         return data && [...byId.values()];
@@ -87,7 +90,6 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
     };
 
     const getEpisodes = (media: iLibraryMedia) => `${media.watched_episodes ?? 0}/${media.number_of_episodes ?? "?"}`;
-    const hasEpisodes = type === "series" && list === "history";
     const hasLetterboxd = !!data?.pages[0].has_letterboxd;
     const canFilterByRating = isSelf && list === "history" && hasLetterboxd;
 
@@ -153,6 +155,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                 {viewedYears.map((value) => <option key={value} value={value}>{tLibrary("viewedIn", {year: value})}</option>)}
             </FilterSelect>}
             {hasLetterboxd && <RadioButton selected={!!filters.liked} onClick={() => setFilter("liked", filters.liked ? "" : "1")}>{tLibrary("likedOnly")}</RadioButton>}
+            {hasEpisodes && <RadioButton selected={showEpisodes} onClick={() => setShowEpisodes(!showEpisodes)}>{tLibrary("showEpisodes")}</RadioButton>}
             {canFade && <RadioButton selected={fadeWatched} onClick={toggleFade}>{tLibrary("fadeWatched")}</RadioButton>}
             {data && <span aria-live="polite" className="ml-auto text-xs sm:text-sm text-gray">{tLibrary("count", {count: data.pages[0].count})}</span>}
         </div>
@@ -165,6 +168,7 @@ export default function LibraryList({user, list, type, viewButtons}: {user: iUse
                         dateColumn={{label: tLibrary(`dateColumn.${list}`), onSort: (side) => setSort({side}), getDate: (media) => <LibraryDate media={media} list={list}/>}}
                         ratingColumn={{label: severalRatings ? tLibrary("rating") : ratingLabels[displayedSources[0]], sort: RATING_SORTS[sortedSource], getContent: getRating}}
                         extraColumns={hasEpisodes ? [{label: tLibrary("episodes"), from: "md", getContent: (media) => <span className="font-medium">{getEpisodes(media)}</span>}] : []}
+                        getExpanded={(media) => showEpisodes && !!media.episodes?.length && <LibraryEpisodes media={media} episodes={media.episodes}/>}
                         getDetails={(media) => <>
                             {hasEpisodes && <p className="md:hidden mt-1 text-xs sm:text-sm text-gray">{tLibrary("watchedEpisodes", {episodes: getEpisodes(media)})}</p>}
                             <div className="sm:hidden mt-1 text-xs">{getRating(media)}</div>

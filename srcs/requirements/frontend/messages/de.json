@@ -287,6 +287,8 @@
       "lastEpisode": "Letzte Folge",
       "episodes": "Folgen",
       "watchedEpisodes": "{episodes} Folgen gesehen",
+      "showEpisodes": "Folgen anzeigen",
+      "specials": "Specials",
       "resetFilters": "Filter zurücksetzen",
       "rating": "Bewertung",
       "displayedRating": "Angezeigte Bewertung",

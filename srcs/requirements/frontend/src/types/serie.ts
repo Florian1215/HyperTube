@@ -44,6 +44,11 @@ export interface iEpisode extends iProgress {
     watched_by: iWatchedBy[]
 }
 
+export interface iViewedEpisode extends iSmallEpisode {
+    views: (string | null)[]
+    pourcent: number
+}
+
 export interface iSmallEpisode {
     id: number
     poster_url: string

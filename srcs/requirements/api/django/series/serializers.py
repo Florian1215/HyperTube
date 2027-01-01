@@ -70,3 +70,11 @@ class SmallEpisodeSerializer(serializers.ModelSerializer):
     def get_name(self, obj):
         names = {language.lang: language.name for language in obj.languages.all()}
         return names.get(self.context.get('lang')) or next(iter(names.values()), '')
+
+
+class ViewedEpisodeSerializer(SmallEpisodeSerializer):
+    views = serializers.ListField(child=serializers.DateTimeField(allow_null=True), source='viewed')
+    pourcent = serializers.IntegerField()
+
+    class Meta(SmallEpisodeSerializer.Meta):
+        fields = SmallEpisodeSerializer.Meta.fields + ['views', 'pourcent']
