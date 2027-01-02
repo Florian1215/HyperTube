@@ -190,7 +190,16 @@ def get_download_views():
         download = find_viewed_download(downloads.get(tuple(video), []), user_id, seen_at, updated_at)
         if download is not None:
             res.setdefault(download.id, {}).setdefault(user_id, (seen_at, view_id))
-    return {download_id: list(viewers.values()) for download_id, viewers in res.items()}
+    return {download_id: [(user_id, *view) for user_id, view in viewers.items()] for download_id, viewers in res.items()}
+
+
+REQUESTER_FIRST_VIEW_DELAY = timedelta(days=2)
+
+
+def get_last_activity(download, views):
+    first_view_end = download.created_at + REQUESTER_FIRST_VIEW_DELAY
+    return max([download.created_at, *(seen_at for user_id, seen_at, _ in views
+                                       if user_id != download.requested_by_id or seen_at > first_view_end)])
 
 
 def get_visible_downloads():
@@ -259,12 +268,11 @@ class AdminDownloadsApiView(generics.ListAPIView):
         descending = params.get('order') != 'asc'
         get_value = DOWNLOAD_SORTS.get(params.get('sort'))
         lang = self.get_serializer_context()['lang']
-        downloads = sort_downloads(downloads, lambda d: max([d.created_at, *(seen_at for seen_at, _ in views.get(d.id, []))]),
-                                   descending or get_value is not None)
+        downloads = sort_downloads(downloads, lambda d: get_last_activity(d, views.get(d.id, [])), descending or get_value is not None)
         if get_value is not None:
             downloads = sort_downloads(downloads, lambda d: get_value(d, lang), descending)
         page = self.paginate_queryset(downloads)
-        view_ids = {d.id: [view_id for _, view_id in views.get(d.id, [])] for d in page}
+        view_ids = {d.id: [view_id for *_, view_id in views.get(d.id, [])] for d in page}
         played = get_played_views().filter(id__in=[view_id for ids in view_ids.values() for view_id in ids]).select_related('user')
         viewers = {row['id']: row for row in AdminViewSerializer(played, many=True, context=self.get_serializer_context()).data}
         return self.get_paginated_response([

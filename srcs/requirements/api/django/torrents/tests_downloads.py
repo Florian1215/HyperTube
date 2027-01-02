@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 
 from config.exceptions import InsufficientStorage, external_service
 from medias.models import Media
+from series.models import Episode, Season
 from torrents.models import DownloadMedia, Torrent
 from torrents.tasks import TorrentFileError, download_and_transcode, replace_unavailable_torrent
 from users.models import User, UserHistory, UserWatchlist
@@ -186,6 +187,30 @@ class ViewsInDownloadsTests(TestCase):
         self.assertEqual(self.get_ids(), ['t1', 't0'])
         self.watch(self.other, 1)
         self.assertEqual((self.get_ids(), self.get_viewers()), (['t0', 't1'], {'t0': ['other'], 't1': []}))
+
+    def test_the_first_view_of_the_requester_does_not_move_the_download(self):
+        serie = Media.objects.create(type='series', tmdb_id=2, original_title='Serie', year='2025', rating=8, vote_count=8, status='Released',
+                                     original_language='en', runtime=50, fetched_at=self.now)
+        season = Season.objects.create(serie=serie, season_number=1, rating=8)
+        episode = Episode.objects.create(serie=serie, season=season, episode_number=1, runtime=50, rating=8)
+        Torrent.objects.update(media=serie, season_number=1)
+        Torrent.objects.filter(id='t0').update(episode_number=1)
+        Torrent.objects.filter(id='t1').update(episode_number=2)
+        self.download(0, 3)
+        self.download(1, 2)
+        self.watch(self.user, 1, media=serie, episode=episode)
+        self.assertEqual((self.get_ids(), self.get_viewers()), (['t1', 't0'], {'t1': [], 't0': ['user']}))
+        self.watch(self.other, 1, media=serie, episode=episode)
+        self.assertEqual(self.get_ids(), ['t0', 't1'])
+
+    def test_a_late_view_of_the_requester_moves_the_download(self):
+        self.download(0, 100)
+        self.download(1, 60)
+        DownloadMedia.objects.filter(id='t1').update(requested_by=self.other)
+        self.watch(self.user, 90)
+        self.assertEqual(self.get_ids(), ['t1', 't0'])
+        self.watch(self.user, 1)
+        self.assertEqual(self.get_ids(), ['t0', 't1'])
 
     def test_sort_and_filter(self):
         self.download(0, 10)
